@@ -3,6 +3,7 @@
 const $ = id => document.getElementById(id);
 const rnd = n => Math.floor(Math.random() * n);
 const PRE = 'ctd2-v1-';
+const V = '?v=3';
 let MF = null, MAP = null, CW = 48, CH = 36.77, OFFY = 0, MAPW = 432, MAPH = 1786;
 
 // ---------------- data ----------------
@@ -481,7 +482,7 @@ function showLobby(id) { $('lobby').classList.remove('hide'); ['lHome', 'lWait',
 function showSelect() { showLobby('sel'); renderSelect(); }
 function renderSelect() {
   const g = $('selGrid');
-  g.innerHTML = HKEYS.map(k => { const H = HEROES[k]; return `<button class="hc ${k === myHero ? 'me' : ''} ${role !== 'solo' && k === partnerHero ? 'them' : ''}" data-h="${k}"><span class="tag">${H.e}</span><img src="p_${k}.webp"><b>${H.n}</b><small>${H.role}</small></button>`; }).join('');
+  g.innerHTML = HKEYS.map(k => { const H = HEROES[k]; return `<button class="hc ${k === myHero ? 'me' : ''} ${role !== 'solo' && k === partnerHero ? 'them' : ''}" data-h="${k}"><span class="tag">${H.e}</span><img src="p_${k}.webp${V}"><b>${H.n}</b><small>${H.role}</small></button>`; }).join('');
   g.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { myHero = b.dataset.h; try { localStorage.setItem('ctd2-hero', myHero); } catch (e) {} send({ t: 'pick', hero: myHero }); renderSelect(); });
   const H = HEROES[myHero];
   $('selInfo').innerHTML = `<b>${H.e} ${H.n}</b> — ${H.desc}<br>${H.sp.map(s => `${s.e}${s.n}<small>(Lv${s.lv})</small>`).join(' · ')}` + (role !== 'solo' ? `<br>あいて: ${partnerHero ? HEROES[partnerHero].e + ' ' + HEROES[partnerHero].n : 'えらびちゅう…'}` : '');
@@ -528,7 +529,7 @@ function closeSheet() { $('sheet').classList.add('hide'); sel = null; scene && s
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function towerIcon(t, look, w) {
   const fw = MF.towers.fw, fh = MF.towers.fh, k = w / fw, H = fh * k;
-  return `background-image:url(towers.webp);background-size:${5 * w}px ${10 * H}px;background-position:${-look * w}px ${-(t * H) - H * .1}px;height:${H * .82}px`;
+  return `background-image:url(towers.webp${V});background-size:${5 * w}px ${10 * H}px;background-position:${-look * w}px ${-(t * H) - H * .1}px;height:${H * .82}px`;
 }
 const lookOf = tw => tw.lv < 4 ? tw.lv - 1 : 3 + tw.br;
 
@@ -574,7 +575,7 @@ let spBtns = [];
 function buildSpellBar() {
   const box = $('spells'); box.innerHTML = '';
   const H = HEROES[myHero];
-  $('portImg').src = `p_${myHero}.webp`;
+  $('portImg').src = `p_${myHero}.webp${V}`;
   spBtns = [...H.sp, LOVE].map((sp, i) => {
     const b = document.createElement('button'); b.className = 'sp';
     b.innerHTML = `${sp.e}<small>${sp.n}</small><div class="cd"></div><div class="cdt"></div>`;
@@ -652,7 +653,7 @@ function renderHud() {
   const ov = $('over'), box = $('overBox');
   if (!['lose', 'win'].includes(S.status)) { ov.classList.add('hide'); return; }
   closeSheet(); Snd.play(S.status === 'win' ? 'win' : 'lose');
-  const ports = `<div class="heroes6">${S.heroes.map(h => `<img src="p_${h.k}.webp">`).join('')}</div>`;
+  const ports = `<div class="heroes6">${S.heroes.map(h => `<img src="p_${h.k}.webp${V}">`).join('')}</div>`;
   box.innerHTML = S.status === 'win'
     ? `${ports}<h1>ぜんぶクリア！🎉</h1><p>Wave ${MAXW} までまもりきった！<br>ふたりなら なんでものりこえられる 💞</p><button class="pink" data-r>🔁 もういちど</button>`
     : `${ports}<h1>まけちゃった…</h1><p>Wave ${S.wave} でおしろがこわれた。<br>タワーのコンボ（❄️+たいほう、⚡+🔥、💤+カタパルト）や まほうをためしてみて！</p><button class="pink" data-r>🔁 さいしょから</button><button class="lav" data-c>💾 Wave ${Math.max(0, S.wave - 1)} からやりなおす</button>`;
@@ -669,7 +670,7 @@ function cutin(f) {
   if (f.love) { key = S.heroes[me] ? S.heroes[me].k : 'momo'; txt = '💞 ラブパワー！'; c1 = '#ff8cc6'; c2 = '#ffd1e6'; }
   else { key = f.h; const sp = HEROES[f.h].sp[f.s]; txt = `${sp.e} ${sp.n}！`; const c = '#' + sp.col.toString(16).padStart(6, '0'); c1 = c; c2 = '#ffffff'; }
   el.style.setProperty('--c1', c1); el.style.setProperty('--c2', c2);
-  img.src = `c_${key}.webp`; nm.textContent = txt;
+  img.src = `c_${key}.webp${V}`; nm.textContent = txt;
   el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
   clearTimeout(cutT); cutT = setTimeout(() => el.classList.remove('on'), 1200);
   if (navigator.vibrate) try { navigator.vibrate([30, 40, 60]); } catch (e) {}
@@ -707,11 +708,11 @@ class Main extends Phaser.Scene {
   constructor() { super('main'); }
   preload() {
     this.load.on('progress', v => $('loadBar').style.width = (v * 100) + '%');
-    this.load.image('map', 'map.webp');
-    this.load.spritesheet('towers', 'towers.webp', { frameWidth: MF.towers.fw, frameHeight: MF.towers.fh });
-    for (const [k, v] of Object.entries(MF.heroes)) this.load.spritesheet('h_' + k, `h_${k}.webp`, { frameWidth: v.fw, frameHeight: v.fh });
-    for (const [k, v] of Object.entries(MF.monsters)) this.load.spritesheet('m_' + k, `m_${k}.webp`, { frameWidth: v.fw, frameHeight: v.fh });
-    for (const f of MF.fx) this.load.image('fx_' + f, `fx_${f}.webp`);
+    this.load.image('map', 'map.webp' + V);
+    this.load.spritesheet('towers', 'towers.webp' + V, { frameWidth: MF.towers.fw, frameHeight: MF.towers.fh });
+    for (const [k, v] of Object.entries(MF.heroes)) this.load.spritesheet('h_' + k, `h_${k}.webp${V}`, { frameWidth: v.fw, frameHeight: v.fh });
+    for (const [k, v] of Object.entries(MF.monsters)) this.load.spritesheet('m_' + k, `m_${k}.webp${V}`, { frameWidth: v.fw, frameHeight: v.fh });
+    for (const f of MF.fx) this.load.image('fx_' + f, `fx_${f}.webp${V}`);
   }
   create() {
     scene = this;
@@ -738,7 +739,7 @@ class Main extends Phaser.Scene {
     window.addEventListener('resize', () => setTimeout(() => this.layout(), 60));
     this.layout();
     miniInit();
-    const hp = $('heroRow'); hp.innerHTML = HKEYS.map(k => `<img src="p_${k}.webp">`).join('');
+    const hp = $('heroRow'); hp.innerHTML = HKEYS.map(k => `<img src="p_${k}.webp${V}">`).join('');
   }
   layout() {
     const el = $('map'), w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
@@ -1063,7 +1064,7 @@ class Main extends Phaser.Scene {
 }
 
 // ---------------- boot ----------------
-fetch('manifest.json').then(r => r.json()).then(m => {
+fetch('manifest.json' + V).then(r => r.json()).then(m => {
   MF = m; MAP = m.map; CW = MAP.CW; CH = MAP.CH; OFFY = MAP.offY; MAPW = MAP.w; MAPH = MAP.h;
   buildPath();
   new Phaser.Game({ type: Phaser.AUTO, parent: 'map', width: 480, height: 640, backgroundColor: '#7ecef4', scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH }, render: { antialias: true }, scene: Main, banner: false });
