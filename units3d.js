@@ -1,0 +1,262 @@
+// ===== live 3D monsters (Quaternius, animated) and towers (KayKit) =====
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+const V = '?v=12';
+const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+let scene, ground = () => 0, atlasMat = null;
+// target world height per monster (≈ old sprite px / 38)
+export const MON_H = { blob: .9, pblob: .9, spiky: .95, mush: .95, mush2: 1.15, cact: 1.25, orc: 1.37, orc2: 1.42, tribal: 1.32, alien: 1.32, ninja: 1.32, fish: 1.26, ghost: 1.1, bee: 1.05, hywirl: 1.1, squid: 1.1, ghost2: 1.2, bee2: 1.26, frog: 1.84, monk: 1.9, demon: 1.95, birb: 1.84, gole: 1.84, king: 2.75, yeti: 2.85, glub: 2.75, bdemon: 2.95, dragon: 3.2 };
+export const TOWER3D = [
+  { m: 'building_tower_A_green', b: 'building_tower_base_green', gem: 0x9be15d },
+  { m: 'building_tower_B_red', b: 'building_tower_base_red', gem: 0x8a8f98 },
+  { m: 'building_tower_catapult_yellow', b: 'building_tower_base_yellow', gem: 0xc08a5a },
+  { m: 'building_tower_B_green', b: 'building_tower_base_green', gem: 0xe9ecef },
+  { m: 'building_tower_A_blue', b: 'building_tower_base_blue', gem: 0x74c0fc },
+  { m: 'building_tower_B_yellow', b: 'building_tower_base_yellow', gem: 0xffe066 },
+  { m: 'building_tower_A_red', b: 'building_tower_base_red', gem: 0xff6b3d },
+  { m: 'building_market_yellow', b: 'building_market_yellow', gem: 0xffd43b, s: 1.15 },
+  { m: 'building_barracks_blue', b: 'building_barracks_blue', gem: 0xd0bfff, s: 1.05 },
+  { m: 'building_tower_B_blue', b: 'building_tower_base_blue', gem: 0xb197fc },
+];
+const BR = [0xffd36b, 0xff7ab8];
+const cache = new Map();
+function drop(grp) { scene.remove(grp); const sk = new Set(); grp.traverse(o => { if (o.isSkinnedMesh && o.skeleton) sk.add(o.skeleton); }); sk.forEach(k => k.dispose()); }
+function load(url) { if (!cache.has(url)) cache.set(url, new Promise((res, rej) => loader.load(url, g => res(g), undefined, rej))); return cache.get(url); }
+// ---------- monsters ----------
+const MON = new Map(); // ty -> { scene, clips, scale, yoff }
+const live = new Map(); // id -> inst
+const dying = [];
+export function monReady(ty) { return MON.has(ty); }
+export function preloadMonsters(types) {
+  for (const ty of types) if (!MON.has(ty) && !cache.has('mon_' + ty)) {
+    cache.set('mon_' + ty, load('mon_' + ty + '.glb' + V).then(g => {
+      const root = g.scene; root.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(root), h = Math.max(.01, box.max.y - Math.max(0, box.min.y));
+      root.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; if (o.material) { o.material.roughness = .7; o.material.metalness = 0; } } });
+      MON.set(ty, { scene: root, clips: Object.fromEntries(g.animations.map(a => [a.name, a])), scale: (MON_H[ty] || 1.2) / h, yoff: -box.min.y });
+    }).catch(e => console.warn('mon', ty, e)));
+  }
+}
+function makeInst(ty) {
+  const M = MON.get(ty), obj = SkeletonUtils.clone(M.scene), mats = [];
+  obj.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0x1c1c1c); if (o.material.map) o.material.emissiveMap = o.material.map; mats.push(o.material); } });
+  const grp = new THREE.Group(); grp.add(obj); obj.position.y = M.yoff * M.scale; obj.scale.setScalar(M.scale);
+  const mixer = new THREE.AnimationMixer(obj), act = {};
+  for (const [k, c] of Object.entries(M.clips)) act[k] = mixer.clipAction(c);
+  if (act.move) act.move.play();
+  if (act.death) { act.death.setLoop(THREE.LoopOnce); act.death.clampWhenFinished = true; }
+  scene.add(grp);
+  return { grp, obj, mixer, act, mats, ty, cur: 'move', yaw: 0, flash: 0 };
+}
+function setAnim(I, k) { if (I.cur === k || !I.act[k]) return; const a = I.act[I.cur], b = I.act[k]; b.reset().play(); if (a) b.crossFadeFrom(a, .15, false); I.cur = k; }
+// list: [{id, ty, x, y, vx, vy, at, fly, elite, stun, slow, burn, hit}]
+export function syncMonsters(list, dt) {
+  const seen = new Set();
+  for (const e of list) {
+    if (!MON.has(e.ty)) continue; seen.add(e.id);
+    let I = live.get(e.id); if (!I) { I = makeInst(e.ty); live.set(e.id, I); I.grp.scale.setScalar(.01); I.born = 0; }
+    I.born = Math.min(1, I.born + dt * 4); const sc = (e.elite ? 1.35 : 1) * I.born; I.grp.scale.setScalar(sc);
+    const g = ground(e.x, e.y), wy = e.fly ? Math.max(0, g) + 1.3 + Math.sin(performance.now() / 300 + e.id) * .12 : g;
+    I.grp.position.set(2 * e.x, wy, 2 * e.y);
+    const sp = Math.hypot(e.vx, e.vy);
+    if (sp > .02) { const yaw = Math.atan2(e.vx, e.vy); let d = yaw - I.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); I.yaw += d * Math.min(1, dt * 10); }
+    I.grp.rotation.y = I.yaw;
+    setAnim(I, e.at ? 'atk' : 'move');
+    I.mixer.timeScale = e.stun ? 0 : e.slow ? .5 : 1;
+    if (e.hit) I.flash = .1; I.flash = Math.max(0, I.flash - dt);
+    const em = I.flash > 0 ? 0xaaaaaa : e.stun ? 0x6080c0 : e.burn ? 0xb05020 : e.slow ? 0x5090c0 : e.elite ? 0x907020 : 0x404040;
+    if (I.em !== em) { I.em = em; for (const m of I.mats) m.emissive.setHex(em); }
+    I.mixer.update(dt);
+  }
+  for (const [id, I] of live) if (!seen.has(id)) { live.delete(id); if (I.dieReq && I.act.death) { setAnim(I, 'death'); I.t = 0; dying.push(I); } else { drop(I.grp); } }
+  for (let i = dying.length - 1; i >= 0; i--) { const I = dying[i]; I.t += dt; I.mixer.update(dt); if (I.t > .8) { const k = Math.max(0, 1 - (I.t - .8) / .4); I.grp.scale.setScalar(k * I.grp.scale.x / Math.max(.01, I.lastK || 1)); I.lastK = k; } if (I.t > 1.2) { drop(I.grp); dying.splice(i, 1); } }
+}
+export function monsterDie(id) { const I = live.get(id); if (I) I.dieReq = 1; }
+export function monsterClear() { for (const I of live.values()) drop(I.grp); live.clear(); for (const I of dying) drop(I.grp); dying.length = 0; }
+// ---------- towers ----------
+const TWM = new Map(); let towersReady = false;
+const tlive = new Map();
+export function preloadTowers() {
+  const urls = new Set(); TOWER3D.forEach(d => { urls.add(d.m); urls.add(d.b); });
+  return Promise.all([...urls].map(u => load(u + '.gltf' + V).then(g => { g.scene.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(g.scene); TWM.set(u, { scene: g.scene, top: box.max.y }); }))).then(() => { towersReady = true; }).catch(e => console.warn('towers', e));
+}
+export const towersOK = () => towersReady;
+function towerMats(root) { root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (atlasMat) o.material = atlasMat; } }); }
+function buildTower(t, lv, br) {
+  const D = TOWER3D[t], name = lv <= 1 ? D.b : D.m, M = TWM.get(name), grp = new THREE.Group();
+  const body = M.scene.clone(true); towerMats(body); grp.add(body);
+  const s = (D.s || 1) * [0, 1, 1.05, 1.15, 1.25][lv]; body.scale.setScalar(s);
+  const top = M.top * s, gs = .16 + lv * .05;
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(gs, 0), new THREE.MeshStandardMaterial({ color: D.gem, emissive: D.gem, emissiveIntensity: .9 + lv * .25, roughness: .2, metalness: .1 }));
+  gem.scale.y = 1.6; gem.position.y = top + .35 + gs; grp.add(gem);
+  let ring = null;
+  if (lv >= 4) { ring = new THREE.Mesh(new THREE.TorusGeometry(gs * 1.8, gs * .18, 8, 28), new THREE.MeshStandardMaterial({ color: BR[br ? 1 : 0], emissive: BR[br ? 1 : 0], emissiveIntensity: 1.2, metalness: .6, roughness: .3 })); ring.position.copy(gem.position); ring.rotation.x = 1.2; grp.add(ring); }
+  scene.add(grp);
+  return { grp, body, gem, ring, top: gem.position.y, key: t + ':' + lv + ':' + br, base: s, rec: 0, pop: 1 };
+}
+// list: [{id, t, lv, br, x, y, hit}]
+export function syncTowers(list, dt) {
+  if (!towersReady) return false;
+  const seen = new Set(), now = performance.now() / 1000;
+  for (const tw of list) {
+    seen.add(tw.id); let I = tlive.get(tw.id); const key = tw.t + ':' + tw.lv + ':' + (tw.br || 0);
+    if (I && I.key !== key) { scene.remove(I.grp); I = null; tlive.delete(tw.id); }
+    if (!I) { I = buildTower(tw.t, tw.lv, tw.br || 0); tlive.set(tw.id, I); I.pop = 0; }
+    I.pop = Math.min(1, I.pop + dt * 3); const k = I.pop < 1 ? 1 - Math.pow(1 - I.pop, 3) * (1 - .3 * Math.sin(I.pop * 9)) : 1;
+    I.rec = Math.max(0, I.rec - dt * 6);
+    I.grp.position.set(2 * tw.x, ground(tw.x, tw.y), 2 * tw.y); I.grp.scale.set(k, k * (1 - I.rec * .12), k);
+    I.gem.rotation.y = now * 1.6 + tw.id; I.gem.position.y = I.top + Math.sin(now * 2 + tw.id) * .08;
+    if (I.ring) { I.ring.rotation.z = now * 2; I.ring.position.y = I.gem.position.y; }
+    const hitC = tw.hit ? 0x552222 : 0; if (I.hc !== hitC) { I.hc = hitC; I.body.traverse(o => { if (o.isMesh && o.material.emissive) { if (!o.userData.own) { o.material = o.material.clone(); o.userData.own = 1; } o.material.emissive.setHex(hitC); } }); }
+  }
+  for (const [id, I] of tlive) if (!seen.has(id)) { scene.remove(I.grp); tlive.delete(id); }
+  return true;
+}
+export function towerRecoil(id) { const I = tlive.get(id); if (I) I.rec = 1; }
+export function towerTop(id) { const I = tlive.get(id); return I ? I.top : 2.4; }
+export function towersClear() { for (const I of tlive.values()) scene.remove(I.grp); tlive.clear(); }
+export function unitsInit(s, groundFn) { scene = s; if (groundFn) ground = groundFn; }
+export function unitsGround(fn) { ground = fn; }
+export function unitsMaterial(m) { atlasMat = m; }
+// ---------- heroes (SD Unity-chan © Unity Technologies Japan/UCL, recoloured per hero) ----------
+const TOON = (() => { const d = new Uint8Array([120, 200, 255]); const t = new THREE.DataTexture(d, 3, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
+const CAST = [{ b: 'Character1_RightArm', ax: [0, 1.4, 0], c: 'cast' }, { b: 'Character1_RightForeArm', ax: [0, .5, 0], c: 'cast' }, { b: 'Character1_Spine2', ax: [0, 0, .12], c: 'cast' }];
+const SWING = [{ b: 'Character1_RightArm', ax: [0, 1.5, -.4], c: 'swing' }, { b: 'Character1_Spine2', ax: [0, .35, 0], c: 'swing' }];
+const THROW = [{ b: 'Character1_RightArm', ax: [0, 1.3, -.9], c: 'throw' }, { b: 'Character1_Spine2', ax: [0, .25, 0], c: 'throw' }];
+const SPELL = [{ b: 'Character1_RightArm', ax: [0, 0, 1.9], c: 'cast' }, { b: 'Character1_LeftArm', ax: [0, 0, -1.9], c: 'cast' }, { b: 'Character1_Spine2', ax: [-.18, 0, 0], c: 'cast' }];
+export const HERO3D = {
+  mike: { hair: { hue: -.02, sat: 1, val: .5 }, ears: { kind: 'cat', col: 0x7a4a2b, inner: 0xffb3c8 }, tail: { kind: 'cat', col: 0x7a4a2b }, weapon: { kind: 'staff', col: 0xffd43b }, atk: CAST },
+  shiro: { hair: { sat: .05, val: 1.3 }, cloth: { hue: .55, mode: 1 }, ears: { kind: 'fox', col: 0xf1f3f5, inner: 0x9fe8ff }, tail: { kind: 'fox', col: 0xf1f3f5 }, weapon: { kind: 'wand', col: 0x66d9ff }, atk: CAST },
+  momo: { hair: { hue: .86, sat: .75, val: 1.12 }, cloth: { hue: .85, mode: 1 }, ears: { kind: 'bunny', col: 0xfff0f6, inner: 0xff9cc0 }, tail: { kind: 'bunny', col: 0xfff0f6 }, weapon: { kind: 'wand', col: 0xff8cc6 }, atk: CAST },
+  kuro: { hair: { sat: .15, val: .22 }, cloth: { hue: .7, mode: 1 }, ears: { kind: 'cat', col: 0x2b2238, inner: 0x9b7bff }, tail: { kind: 'cat', col: 0x2b2238 }, weapon: { kind: 'kunai', col: 0x9b7bff, mode: 'extend' }, atk: THROW },
+  taro: { hair: { hue: -.04, sat: 1.1, val: .78 }, cloth: { hue: -.03, mode: 1, sat: .9 }, ears: { kind: 'bear', col: 0x8d5a3b, inner: 0xf3d2b3 }, tail: { kind: 'bear', col: 0x8d5a3b }, weapon: { kind: 'sword', col: 0xffd43b, mode: 'extend' }, atk: SWING },
+  shino: { hair: { sat: .12, val: .62 }, cloth: { hue: -.06, mode: 1, sat: 1.2 }, ears: { kind: 'fox', col: 0x6c757d, inner: 0xff8787 }, tail: { kind: 'fox', col: 0x6c757d }, weapon: { kind: 'staff', col: 0xff6b3d }, atk: CAST },
+};
+const EARS = { up: 28, side: 15, s: 1, tilt: .2, fwd: -4, lean: -.1 };
+export const HERO_H = 1.8;
+let HERO = null, heroP = null;
+export function preloadHero() { if (!heroP) heroP = load('hero_sd.glb' + V).then(g => { const root = g.scene; root.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(root); HERO = { scene: root, clips: Object.fromEntries(g.animations.map(a => [a.name, a])), scale: HERO_H / (box.max.y - box.min.y), yoff: -box.min.y }; }).catch(e => console.warn('hero', e)); return heroP; }
+export const heroReady = () => !!HERO;
+const HSV = `vec3 rgb2hsv(vec3 c){vec4 K=vec4(0.,-1./3.,2./3.,-1.);vec4 p=mix(vec4(c.bg,K.wz),vec4(c.gb,K.xy),step(c.b,c.g));vec4 q=mix(vec4(p.xyw,c.r),vec4(c.r,p.yzx),step(p.x,c.r));float d=q.x-min(q.w,q.y);float e=1.0e-10;return vec3(abs(q.z+(q.w-q.y)/(6.*d+e)),d/(q.x+e),q.x);}
+vec3 hsv2rgb(vec3 c){vec4 K=vec4(1.,2./3.,1./3.,3.);vec3 p=abs(fract(c.xxx+K.xyz)*6.-K.www);return c.z*mix(K.xxx,clamp(p-K.xxx,0.,1.),c.y);}
+`;
+const matCache = new Map();
+function heroMat(src, rc, ghost) {
+  const key = (src.map ? src.map.uuid : '') + JSON.stringify(rc || 0) + (ghost ? 'g' : '');
+  if (matCache.has(key)) return matCache.get(key);
+  const m = new THREE.MeshToonMaterial({ map: src.map, gradientMap: TOON, alphaTest: .5, side: THREE.DoubleSide, emissive: new THREE.Color(ghost ? 0x3a2470 : 0x120e12), emissiveMap: src.map, transparent: !!ghost, opacity: ghost ? .62 : 1 });
+  if (ghost) m.color = new THREE.Color(0x9b84ff);
+  if (rc) {
+    m.onBeforeCompile = sh => {
+      sh.uniforms.uHue = { value: rc.hue || 0 }; sh.uniforms.uSat = { value: rc.sat ?? 1 }; sh.uniforms.uVal = { value: rc.val ?? 1 }; sh.uniforms.uMode = { value: rc.mode || 0 };
+      const rec = `{ vec3 h = rgb2hsv(C.rgb); bool sel = uMode==0 ? true : (h.y>.25 && (h.x<.17 || h.x>.92)); if (sel) { h.x = fract(h.x + uHue); h.y = clamp(h.y*uSat,0.,1.); h.z = clamp(h.z*uVal,0.,1.); C.rgb = hsv2rgb(h); } }`;
+      sh.fragmentShader = 'uniform float uHue,uSat,uVal; uniform int uMode;\n' + HSV + sh.fragmentShader
+        .replace('#include <map_fragment>', '#include <map_fragment>\n' + rec.replace(/C\./g, 'diffuseColor.'))
+        .replace('#include <emissivemap_fragment>', '#ifdef USE_EMISSIVEMAP\n vec4 emC = texture2D( emissiveMap, vEmissiveMapUv );\n' + rec.replace(/C\./g, 'emC.') + '\n totalEmissiveRadiance *= emC.rgb;\n#endif');
+    };
+    m.customProgramCacheKey = () => JSON.stringify(rc) + (ghost ? 'g' : '');
+  }
+  matCache.set(key, m); return m;
+}
+const OUT = new THREE.MeshBasicMaterial({ color: 0x2b2238, side: THREE.BackSide });
+OUT.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n transformed += normalize(objectNormal) * 0.9;'); };
+const toon = c => new THREE.MeshToonMaterial({ color: c, gradientMap: TOON, emissive: new THREE.Color(c).multiplyScalar(.18) });
+function earMesh(kind, col, inner) {
+  const g = new THREE.Group();
+  if (kind === 'cat' || kind === 'fox') { const h = kind === 'fox' ? 26 : 20; const o = new THREE.Mesh(new THREE.ConeGeometry(11, h, 4), toon(col)); o.rotation.y = Math.PI / 4; o.scale.z = .45; o.position.y = h / 2; g.add(o); const i = new THREE.Mesh(new THREE.ConeGeometry(6.5, h * .62, 4), toon(inner)); i.rotation.y = Math.PI / 4; i.scale.z = .3; i.position.set(0, h * .4, 2.6); g.add(i); }
+  else if (kind === 'bunny') { const o = new THREE.Mesh(new THREE.CapsuleGeometry(5.5, 26, 4, 10), toon(col)); o.scale.z = .5; o.position.y = 17; g.add(o); const i = new THREE.Mesh(new THREE.CapsuleGeometry(3, 20, 4, 10), toon(inner)); i.scale.z = .3; i.position.set(0, 17, 2.4); g.add(i); }
+  else if (kind === 'bear') { const o = new THREE.Mesh(new THREE.SphereGeometry(8.5, 14, 10), toon(col)); o.scale.z = .6; o.position.y = 4; g.add(o); const i = new THREE.Mesh(new THREE.SphereGeometry(5, 14, 10), toon(inner)); i.scale.z = .4; i.position.set(0, 4, 3.4); g.add(i); }
+  return g;
+}
+function tailMesh(t) { const g = new THREE.Group(), k = t.kind; const m = new THREE.Mesh(k === 'bunny' || k === 'bear' ? new THREE.SphereGeometry(k === 'bunny' ? 7 : 5.5, 12, 10) : new THREE.CapsuleGeometry(k === 'fox' ? 6 : 3.4, k === 'fox' ? 26 : 30, 4, 10), toon(t.col)); if (!(k === 'bunny' || k === 'bear')) m.position.y = 16; g.add(m); if (k === 'fox') { const tip = new THREE.Mesh(new THREE.SphereGeometry(5.6, 10, 8), toon(0xffffff)); tip.position.y = 31; g.add(tip); } return g; }
+function weaponMesh(w) {
+  const g = new THREE.Group(), col = w.col || 0xffd43b, glow = c => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.1 });
+  if (w.kind === 'staff' || w.kind === 'wand') { const L = w.kind === 'staff' ? 70 : 34; const s = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.8, L, 8), toon(0x8d5a3b)); s.position.y = L / 2 - 10; g.add(s); const gem = new THREE.Mesh(w.kind === 'staff' ? new THREE.OctahedronGeometry(6, 0) : new THREE.SphereGeometry(4.5, 12, 8), glow(col)); gem.position.y = L - 5; gem.scale.y = w.kind === 'staff' ? 1.5 : 1; g.add(gem); g.userData.gem = gem; if (w.kind === 'staff') { const r = new THREE.Mesh(new THREE.TorusGeometry(7.5, 1.1, 6, 20), toon(0xffd43b)); r.position.y = L - 5; g.add(r); } else { const st = new THREE.Mesh(new THREE.TorusGeometry(6, 1.2, 6, 5), toon(col)); st.position.y = L - 5; g.add(st); } }
+  else if (w.kind === 'sword') { const b = new THREE.Mesh(new THREE.BoxGeometry(5, 44, 1.6), new THREE.MeshStandardMaterial({ color: 0xe9f1ff, metalness: .6, roughness: .25, emissive: col, emissiveIntensity: .25 })); b.position.y = 30; g.add(b); const gd = new THREE.Mesh(new THREE.BoxGeometry(16, 3, 4), toon(0xffd43b)); gd.position.y = 7; g.add(gd); const h = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 10, 8), toon(0x6b3d2a)); g.add(h); }
+  else if (w.kind === 'kunai') { const b = new THREE.Mesh(new THREE.ConeGeometry(3.4, 16, 4), new THREE.MeshStandardMaterial({ color: 0xced4da, metalness: .7, roughness: .3 })); b.position.y = 14; g.add(b); const h = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 9, 6), toon(0x2b2238)); h.position.y = 2; g.add(h); const r = new THREE.Mesh(new THREE.TorusGeometry(2.4, .8, 6, 12), toon(col)); r.position.y = -4; g.add(r); }
+  return g;
+}
+function findBone(root, n) { let b = null; root.traverse(o => { if (!b && o.isBone && o.name === n) b = o; }); return b; }
+const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _m = new THREE.Matrix4(), _v = new THREE.Vector3();
+function poseCurve(c, t) {
+  if (c === 'swing') return t < .35 ? -t / .35 : t < .6 ? -1 + (t - .35) / .25 * 2 : 1 - (t - .6) / .4;
+  if (c === 'throw') return t < .4 ? -t / .4 : t < .55 ? -1 + (t - .4) / .15 * 2 : 1 - (t - .55) / .45;
+  return Math.sin(Math.min(1, t / .45) * Math.PI / 2) * (t > .7 ? Math.max(0, 1 - (t - .7) / .3) : 1);
+}
+// attach object to bone so that it sits at the given rig-local transform at bind time
+function attach(rig, bone, obj, localMat) { rig.updateMatrixWorld(true); _m.copy(bone.matrixWorld).invert().multiply(rig.matrixWorld).multiply(localMat); obj.matrixAutoUpdate = true; _m.decompose(obj.position, obj.quaternion, obj.scale); bone.add(obj); }
+function makeHero(k, ghost) {
+  const C = HERO3D[k] || HERO3D.mike, M = HERO, ch = SkeletonUtils.clone(M.scene);
+  const rig = new THREE.Group(); rig.scale.setScalar(M.scale); rig.position.y = M.yoff * M.scale; rig.add(ch);
+  const grp = new THREE.Group(); grp.add(rig);
+  const faces = [];
+  ch.traverse(m => {
+    if (!m.isMesh) return; m.frustumCulled = false; m.castShadow = !ghost;
+    const mats = Array.isArray(m.material) ? m.material : [m.material];
+    const nm = mats.map(mt => heroMat(mt, mt.name === 'hair_mat' ? C.hair : (mt.name === 'def_mat' || mt.name === 'nol_mat') ? C.cloth : null, ghost));
+    m.material = nm.length === 1 ? nm[0] : nm;
+    if (m.morphTargetDictionary) faces.push(m);
+  });
+  if (!ghost) { const outl = []; ch.traverse(m => { if (m.isSkinnedMesh) outl.push(m); }); for (const m of outl) { const o = new THREE.SkinnedMesh(m.geometry, OUT); o.bind(m.skeleton, m.bindMatrix); o.frustumCulled = false; if (m.morphTargetInfluences) o.morphTargetInfluences = m.morphTargetInfluences; m.parent.add(o); } }
+  for (const n of ['J_L_HeadRibbon_00', 'J_R_HeadRibbon_00']) { const b = findBone(ch, n); if (b) b.userData.hide = 1; }
+  const hide = []; ch.traverse(b => { if (b.userData.hide) hide.push(b); });
+  const mixer = new THREE.AnimationMixer(ch), act = {};
+  for (const [n, c] of Object.entries(M.clips)) act[n] = mixer.clipAction(c);
+  act.idle?.play(); mixer.update(0); hide.forEach(b => b.scale.setScalar(.01)); grp.updateMatrixWorld(true);
+  const head = findBone(ch, 'Character1_Head'), hips = findBone(ch, 'Character1_Hips'), hand = findBone(ch, 'Character1_RightHand');
+  const rigInv = new THREE.Matrix4().copy(rig.matrixWorld).invert();
+  const loc = b => b.getWorldPosition(new THREE.Vector3()).applyMatrix4(rigInv);
+  if (head) for (const sxn of [-1, 1]) {
+    const E = Object.assign({}, EARS, C.ears), e = earMesh(E.kind, E.col, E.inner); if (ghost) e.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = .6; } });
+    const p = loc(head).add(new THREE.Vector3(sxn * E.side, E.up, E.fwd));
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(E.lean, 0, -sxn * E.tilt, 'ZXY'));
+    attach(rig, head, e, new THREE.Matrix4().compose(p, q, new THREE.Vector3(1, 1, 1)));
+  }
+  let tail = null;
+  if (hips && C.tail) { tail = tailMesh(C.tail); const p = loc(hips).add(new THREE.Vector3(0, -6, -14)); const piv = new THREE.Group(); piv.add(tail); tail.rotation.x = -2.2; attach(rig, hips, piv, new THREE.Matrix4().compose(p, new THREE.Quaternion(), new THREE.Vector3(1, 1, 1))); tail = piv; }
+  let weap = null;
+  if (hand && C.weapon && !ghost) {
+    weap = weaponMesh(C.weapon); const W2 = C.weapon, p = loc(hand); let q;
+    if (W2.mode === 'extend') { const p0 = loc(hand.parent), d = p.clone().sub(p0).normalize(); q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); p.addScaledVector(d, -4); }
+    else { q = new THREE.Quaternion().setFromEuler(new THREE.Euler(.15, 0, .12)); p.y -= 4; }
+    attach(rig, hand, weap, new THREE.Matrix4().compose(p, q, new THREE.Vector3(1, 1, 1)));
+  }
+  const pose = C.atk.map(p => ({ ...p, bone: findBone(ch, p.b) })), spell = SPELL.map(p => ({ ...p, bone: findBone(ch, p.b) }));
+  let smile = null; for (const f of faces) for (const [n, i] of Object.entries(f.morphTargetDictionary)) { const l = n.toLowerCase(); if (l.includes('eye_sml') || l.includes('mth_sml')) (smile = smile || []).push([f, i]); }
+  scene.add(grp);
+  return { grp, rig, ch, mixer, act, cur: 'idle', yaw: 0, pose, spell, hide, tail, weap, smile, atkT: 0, spellT: 0, lx: null, ly: null, k };
+}
+function heroAnim(I, n) { if (I.cur === n || !I.act[n]) return; const a = I.act[I.cur], b = I.act[n]; b.reset().play(); if (a) b.crossFadeFrom(a, .18, false); I.cur = n; }
+const hlive = new Map();
+// list: [{id, k, x, y, f, fl, atk (0..), spell (bool), moving, ghost, cheer}]
+export function syncHeroes(list, dt) {
+  if (!HERO) { preloadHero(); return false; }
+  const seen = new Set(), now = performance.now() / 1000;
+  for (const h of list) {
+    seen.add(h.id); let I = hlive.get(h.id);
+    if (I && I.k !== h.k) { drop(I.grp); I = null; }
+    if (!I) { I = makeHero(h.k, h.ghost); hlive.set(h.id, I); }
+    const gy = ground(h.x, h.y);
+    I.grp.position.set(2 * h.x, gy, 2 * h.y);
+    let tyaw = null;
+    if (I.lx != null) { const dx = h.x - I.lx, dy = h.y - I.ly, sp = Math.hypot(dx, dy) / Math.max(dt, 1e-3); I.sp = (I.sp || 0) * .8 + sp * .2; if (Math.hypot(dx, dy) > .002) tyaw = Math.atan2(dx, dy); }
+    I.lx = h.x; I.ly = h.y;
+    if (h.atk > 0 || tyaw == null) { const fy = h.f === 'up' ? Math.PI : h.f === 'right' ? (h.fl ? -Math.PI / 2 : Math.PI / 2) : 0; if (h.atk > 0 || !(I.sp > .3)) tyaw = tyaw == null || h.atk > 0 ? fy : tyaw; }
+    let d = tyaw - I.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); I.yaw += d * Math.min(1, dt * 12); I.grp.rotation.y = I.yaw;
+    const moving = h.moving || (I.sp || 0) > .5;
+    heroAnim(I, h.cheer ? 'cheer' : moving ? ((I.sp || 0) > 1.4 ? 'run' : 'walk') : 'idle');
+    if (h.atk > 0 && I.atkT <= 0) { I.atkT = .001; I.isSpell = !!h.spell; I.atkDur = h.spell ? .55 : .38; }
+    I.mixer.update(dt);
+    if (I.atkT > 0) { const t = I.atkT / I.atkDur; for (const p of (I.isSpell ? I.spell : I.pose)) if (p.bone) { const kk = poseCurve(p.c, t); _e.set(p.ax[0] * kk, p.ax[1] * kk, p.ax[2] * kk, 'XYZ'); p.bone.quaternion.multiply(_q.setFromEuler(_e)); } I.atkT += dt; if (I.atkT > I.atkDur) I.atkT = 0; }
+    for (const b of I.hide) b.scale.setScalar(.01);
+    if (I.tail) I.tail.rotation.z = Math.sin(now * 4 + h.id) * .25;
+    if (I.smile) { const s = I.atkT > 0 && I.isSpell || h.cheer ? 1 : .35; for (const [f, i] of I.smile) f.morphTargetInfluences[i] += (s - f.morphTargetInfluences[i]) * Math.min(1, dt * 8); }
+    if (I.weap && I.weap.userData.gem) I.weap.userData.gem.rotation.y = now * 2;
+  }
+  for (const [id, I] of hlive) if (!seen.has(id)) { drop(I.grp); hlive.delete(id); }
+  return true;
+}
+export function heroesClear() { for (const I of hlive.values()) drop(I.grp); hlive.clear(); }
+export function heroHandPos(id) { const I = hlive.get(id); if (!I || !I.weap) return null; const g = I.weap.userData.gem || I.weap; return g.getWorldPosition(new THREE.Vector3()); }

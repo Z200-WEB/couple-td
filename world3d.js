@@ -1,15 +1,17 @@
 // ===== live 3D world layer (three.js): terrain, water/lava, light & shadow, post effects =====
 import * as THREE from 'three';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { vfxInit, vfx, vfxUpdate, vfxGround } from './vfx3d.js?v=9';
+import { vfxInit, vfx, vfxUpdate, vfxGround } from './vfx3d.js?v=12';
+import * as U from './units3d.js?v=12';
 
-const V = '?v=9';
-const loader = new GLTFLoader();
+const V = '?v=12';
+const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map();
 const S3 = Math.sqrt(3);
 const EL = 50 * Math.PI / 180, SN = Math.sin(EL), CS = Math.cos(EL);
@@ -18,7 +20,13 @@ let lost = false, lastMap = null, lastTheme = null, mountEl = null;
 let atlas = null, matStd = null, matTree = null, quality = 2, slowFrames = 0, lastT = 0, uTime = { value: 0 };
 const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
 
+let natureP = null;
+const NTINT = { grass: [[1, 1, 1], 0], snow: [[.92, .96, 1.04], .5], desert: [[.9, .74, .48], .38], volcano: [[.3, .22, .22], .55] };
 function loadModel(name) {
+  if (/^nf_/.test(name)) {
+    if (!natureP) natureP = new Promise((res, rej) => loader.load('nature.glb' + V, g => res(g.scene), undefined, rej));
+    return natureP.then(sc => { const n = sc.getObjectByName(name); if (!n) throw new Error('no ' + name); const c = n.clone(); return c; });
+  }
   if (!cache.has(name)) cache.set(name, new Promise((res, rej) => loader.load(name + '.gltf', g => res(g.scene), undefined, rej)));
   return cache.get(name);
 }
@@ -31,9 +39,19 @@ function patch(mat, sway) {
   mat.onBeforeCompile = sh => {
     sh.uniforms.uTime = uTime;
     sh.vertexShader = 'uniform float uTime;\nvarying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      ${sway ? `{ vec4 wp0 = modelMatrix * instanceMatrix * vec4(position, 1.); float k = max(0., position.y) * .06; transformed.x += sin(uTime * 1.6 + wp0.x * .5 + wp0.z * .3) * k; transformed.z += cos(uTime * 1.3 + wp0.z * .5) * k * .6; }` : ''}`)
+      ${sway ? `{
+      #ifdef USE_INSTANCING
+      vec4 wp0 = modelMatrix * instanceMatrix * vec4(position, 1.);
+      #else
+      vec4 wp0 = modelMatrix * vec4(position, 1.);
+      #endif
+      float k = max(0., position.y) * .06; transformed.x += sin(uTime * 1.6 + wp0.x * .5 + wp0.z * .3) * k; transformed.z += cos(uTime * 1.3 + wp0.z * .5) * k * .6; }` : ''}`)
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
-      vWP = (modelMatrix * ${'#ifdef USE_INSTANCING'.length ? 'instanceMatrix *' : ''} vec4(transformed, 1.)).xyz;`);
+      #ifdef USE_INSTANCING
+      vWP = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;
+      #else
+      vWP = (modelMatrix * vec4(transformed, 1.)).xyz;
+      #endif`);
     sh.fragmentShader = 'uniform float uTime;\nvarying vec3 vWP;\n' + CLOUD + '\n' + sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
       float cl = smoothstep(.48, .72, fbm(vWP.xz * .045 + vec2(uTime * .018, uTime * .011)));
       gl_FragColor.rgb *= 1. - cl * .22;`);
@@ -122,6 +140,8 @@ async function build(map, theme) {
   if (atlas) atlas.dispose(); atlas = makeAtlas(img, theme);
   matStd = new THREE.MeshStandardMaterial({ map: atlas, roughness: .82, metalness: 0 }); patch(matStd, false);
   matTree = new THREE.MeshStandardMaterial({ map: atlas, roughness: .85, metalness: 0 }); patch(matTree, true);
+  const natMats = {}, nt = NTINT[map.theme] || NTINT.grass;
+  const natMat = (src, sway) => { const k = sway ? 's' : 'r'; if (natMats[k]) return natMats[k]; const m = new THREE.MeshStandardMaterial({ map: src.map, roughness: .9, metalness: 0, side: sway ? THREE.DoubleSide : THREE.FrontSide }); patch(m, sway); const ob = m.onBeforeCompile; m.onBeforeCompile = sh => { ob(sh); sh.uniforms.uNT = { value: new THREE.Vector3(...nt[0]) }; sh.uniforms.uNA = { value: nt[1] }; sh.fragmentShader = 'uniform vec3 uNT; uniform float uNA;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, uNT * (.55 + .45 * dot(diffuseColor.rgb, vec3(.6))), uNA);'); }; m.customProgramCacheKey = () => 'nat' + k + map.theme; return natMats[k] = m; };
   // gather instances
   const inst = new Map(), add = (name, x, y, z, rot, s) => { if (!inst.has(name)) inst.set(name, []); inst.get(name).push([x, y, z, rot, s]); };
   for (const [q, r, h, t, to] of map.hexes) {
@@ -138,18 +158,19 @@ async function build(map, theme) {
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), Sc = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   names.forEach((name, i) => {
     const list = inst.get(name), root = models[i]; if (!root) return; root.updateMatrixWorld(true);
-    const tree = /tree|cloud/.test(name), cloud = /cloud/.test(name), tile = /^hex_/.test(name);
+    const tree = /tree|cloud/.test(name), cloud = /cloud/.test(name), tile = /^hex_/.test(name), nat = /^nf_/.test(name), tiny = /^nf_Grass|^nf_Bush_1_A|^nf_Rock_2_A/.test(name);
     root.traverse(o => {
       if (!o.isMesh) return;
-      const mat = cloud ? new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: .92 }) : tree ? matTree : matStd;
+      const mat = nat ? natMat(o.material, /Tree|Bush|Grass/.test(name)) : cloud ? new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: .92 }) : tree ? matTree : matStd;
       const im = new THREE.InstancedMesh(o.geometry, mat, list.length);
       list.forEach(([x, y, z, rot, s], k) => { Q.setFromAxisAngle(Y, rot * Math.PI / 180); P.set(x, y, z); Sc.setScalar(s); M4.compose(P, Q, Sc).multiply(o.matrixWorld); im.setMatrixAt(k, M4); });
       if (tile) { const c = new THREE.Color(); list.forEach(([x, y, z], k) => { const v = 1 + (Math.sin(x * 12.9898 + z * 78.233) * 43758.5453 % 1) * .07 + Math.max(0, y) * .035; c.setRGB(v, v, v * .98); im.setColorAt(k, c); }); }
-      im.castShadow = !tile && !cloud; im.receiveShadow = !cloud; if (cloud) im.castShadow = true;
+      im.castShadow = !tile && !cloud && !tiny; im.receiveShadow = !cloud; if (cloud) im.castShadow = true;
       im.frustumCulled = false; holder.add(im);
     });
   });
   water = makeWater(map, theme); holder.add(water);
+  U.unitsMaterial(matStd); U.towersClear(); U.monsterClear(); U.heroesClear(); U.preloadTowers(); U.preloadHero();
   const lavaGlow = theme.water === 'lava';
   bloom.strength = lavaGlow ? .55 : .32; bloom.threshold = lavaGlow ? .7 : .86;
   grade.uniforms.uTint.value.set(...(lavaGlow ? [1.06, .96, .92] : theme.water === 'ice' ? [.97, 1, 1.05] : [1.02, 1.01, .97]));
@@ -172,7 +193,7 @@ function init(el) {
   sun.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .02;
   scene.add(sun); scene.add(sun.target);
   for (let i = 0; i < 4; i++) { const l = new THREE.PointLight(0xffffff, 0, 9, 1.6); l.userData.until = 0; scene.add(l); lights.push(l); }
-  vfxInit(scene, camera, renderer);
+  vfxInit(scene, camera, renderer); U.unitsInit(scene);
   composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
   bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .32, .45, .86); composer.addPass(bloom);
@@ -229,6 +250,6 @@ function flash(x, y, col, power = 6, dur = 600, h = 1.6) {
   const l = lights.reduce((a, b) => (a.userData.until < b.userData.until ? a : b));
   l.color.set(col); l.position.set(2 * x, h + 1.2, 2 * y); power = Math.min(power, 9); l.userData.max = power; l.userData.dur = dur; l.userData.until = now + dur; l.intensity = power; l.distance = 7 + power;
 }
-const W3D = { _sc: () => scene, stats: () => ({ children: scene.children.length, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, calls: renderer.info.render.calls }), init, build, render, resize, flash, vfx, setGround: f => vfxGround(f), get lost() { return lost; }, get quality() { return quality; } };
+const W3D = { _sc: () => scene, stats: () => ({ children: scene.children.length, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, calls: renderer.info.render.calls }), init, build, render, resize, flash, vfx, setGround: f => { vfxGround(f); U.unitsGround(f); }, U: { ...U, MON_H: U.MON_H }, get lost() { return lost; }, get quality() { return quality; } };
 window.W3D = W3D;
 window.dispatchEvent(new Event('w3d-ready'));

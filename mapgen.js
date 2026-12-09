@@ -7,10 +7,10 @@ const STAGES = [
   { id: 3, n: 'かざんのしま', e: '🌋', seed: 58, N: 28, waves: 50, theme: 'volcano', hp: 1.5, desc: 'マグマにかこまれた さいごのしま。ドラゴンがまつ' },
 ];
 const THEMES = {
-  grass: { grass: [[150, 214, 96], [70, 140, 62]], side: 0xffffff, water: 'sea', sky: 0x8fd3ff, fog: 0xbfe6ff, sun: 0xfff1d6, sunI: 2.6, amb: 0.9, hemiG: 0x5a7a3a, trees: ['trees_A_large', 'trees_B_large', 'trees_A_medium', 'trees_B_medium'], mtn: ['mountain_A_grass_trees', 'mountain_B_grass_trees', 'mountain_C_grass', 'hills_A_trees'], small: ['rock_single_A', 'rock_single_B', 'tree_single_A', 'tree_single_B', 'hill_single_A'], forests: 1, mtns: 1 },
-  snow: { grass: [[245, 250, 255], [190, 210, 232]], side: 0xe8f0ff, water: 'ice', sky: 0xcfe6ff, fog: 0xe6f2ff, sun: 0xeef6ff, sunI: 2.3, amb: 1.05, hemiG: 0x8aa0c0, trees: ['trees_A_large', 'trees_A_medium', 'trees_A_small'], mtn: ['mountain_A', 'mountain_B', 'mountain_C', 'hills_B'], small: ['rock_single_C', 'rock_single_D', 'tree_single_A', 'hill_single_B'], forests: .8, mtns: 1.4 },
-  desert: { grass: [[244, 214, 150], [205, 160, 96]], side: 0xffffff, water: 'sea', sky: 0xffe6b3, fog: 0xffeccc, sun: 0xffe2b0, sunI: 2.9, amb: .85, hemiG: 0x9a7a4a, trees: ['tree_single_B', 'trees_B_small'], mtn: ['mountain_A', 'mountain_B', 'hills_A', 'hills_C'], small: ['rock_single_A', 'rock_single_E', 'rock_single_B', 'hill_single_C'], forests: .35, mtns: 1.6 },
-  volcano: { grass: [[156, 134, 122], [86, 70, 64]], side: 0xb0a0a0, water: 'lava', sky: 0x3a2238, fog: 0x5a3040, sun: 0xffc8a0, sunI: 2.7, amb: .8, hemiG: 0x401818, trees: ['trees_A_cut', 'trees_B_cut', 'tree_single_A_cut'], mtn: ['mountain_A', 'mountain_B', 'mountain_C'], small: ['rock_single_C', 'rock_single_D', 'rock_single_E'], forests: .5, mtns: 2 },
+  grass: { grass: [[150, 214, 96], [70, 140, 62]], side: 0xffffff, water: 'sea', sky: 0x8fd3ff, fog: 0xbfe6ff, sun: 0xfff1d6, sunI: 2.6, amb: 0.9, hemiG: 0x5a7a3a, trees: ['trees_A_large', 'trees_B_large', 'trees_A_medium', 'trees_B_medium'], mtn: ['mountain_A_grass_trees', 'mountain_B_grass_trees', 'mountain_C_grass', 'hills_A_trees'], small: ['rock_single_A', 'rock_single_B', 'tree_single_A', 'tree_single_B', 'hill_single_A'], forests: 1, mtns: 1, nf: { tree: ['Tree_1_A', 'Tree_1_B', 'Tree_2_B', 'Tree_2_C', 'Tree_3_A', 'Tree_3_B', 'Tree_4_A', 'Tree_4_B', 'Tree_2_A'], bush: ['Bush_1_B', 'Bush_1_C', 'Bush_2_B', 'Bush_3_A', 'Bush_4_B', 'Bush_2_A', 'Bush_4_A'], grass: ['Grass_1_Bs', 'Grass_1_Cs', 'Grass_2_Bs', 'Grass_2_Cs', 'Grass_1_Ds'], grassP: .5, rock: ['Rock_1_A', 'Rock_1_B', 'Rock_1_C', 'Rock_2_B', 'Rock_2_C'], cliff: ['Rock_3_E', 'Rock_3_F', 'Rock_3_G', 'Rock_3_H', 'Rock_3_I'], big: ['Rock_1_H', 'Rock_1_I', 'Rock_2_D'] } },
+  snow: { grass: [[245, 250, 255], [190, 210, 232]], side: 0xe8f0ff, water: 'ice', sky: 0xcfe6ff, fog: 0xe6f2ff, sun: 0xeef6ff, sunI: 2.3, amb: 1.05, hemiG: 0x8aa0c0, trees: ['trees_A_large', 'trees_A_medium', 'trees_A_small'], mtn: ['mountain_A', 'mountain_B', 'mountain_C', 'hills_B'], small: ['rock_single_C', 'rock_single_D', 'tree_single_A', 'hill_single_B'], forests: .8, mtns: 1.4, nf: { tree: ['Tree_4_A', 'Tree_4_B', 'Tree_2_A', 'Tree_2_B', 'Tree_Bare_2_A', 'Tree_Bare_2_B', 'Tree_4_A'], bush: ['Bush_2_A', 'Bush_2_B', 'Bush_4_A'], grass: ['Grass_2_As', 'Grass_2_Bs', 'Grass_1_As'], grassP: .18, rock: ['Rock_1_A', 'Rock_1_C', 'Rock_2_B', 'Rock_2_C'], cliff: ['Rock_3_E', 'Rock_3_G', 'Rock_3_I', 'Rock_3_J'], big: ['Rock_1_H', 'Rock_2_D', 'Rock_1_G'] } },
+  desert: { grass: [[244, 214, 150], [205, 160, 96]], side: 0xffffff, water: 'sea', sky: 0xffe6b3, fog: 0xffeccc, sun: 0xffe2b0, sunI: 2.9, amb: .85, hemiG: 0x9a7a4a, trees: ['tree_single_B', 'trees_B_small'], mtn: ['mountain_A', 'mountain_B', 'hills_A', 'hills_C'], small: ['rock_single_A', 'rock_single_E', 'rock_single_B', 'hill_single_C'], forests: .35, mtns: 1.6, nf: { tree: ['Tree_Bare_1_A', 'Tree_Bare_1_B', 'Tree_Bare_2_A', 'Tree_3_A', 'Tree_Bare_2_B'], bush: ['Bush_1_A', 'Bush_1_B', 'Bush_4_A', 'Bush_3_A'], grass: ['Grass_2_As', 'Grass_1_As', 'Grass_2_Bs'], grassP: .16, rock: ['Rock_1_A', 'Rock_1_B', 'Rock_1_C', 'Rock_2_B', 'Rock_2_C', 'Rock_1_D'], cliff: ['Rock_3_E', 'Rock_3_F', 'Rock_3_H', 'Rock_3_K'], big: ['Rock_1_H', 'Rock_1_I', 'Rock_1_N', 'Rock_2_D'] } },
+  volcano: { grass: [[156, 134, 122], [86, 70, 64]], side: 0xb0a0a0, water: 'lava', sky: 0x3a2238, fog: 0x5a3040, sun: 0xffc8a0, sunI: 2.7, amb: .8, hemiG: 0x401818, trees: ['trees_A_cut', 'trees_B_cut', 'tree_single_A_cut'], mtn: ['mountain_A', 'mountain_B', 'mountain_C'], small: ['rock_single_C', 'rock_single_D', 'rock_single_E'], forests: .5, mtns: 2, nf: { tree: ['Tree_Bare_1_A', 'Tree_Bare_1_B', 'Tree_Bare_1_C', 'Tree_Bare_2_A', 'Tree_Bare_2_B'], bush: ['Bush_1_A', 'Bush_4_A'], grass: ['Grass_1_As'], grassP: .06, rock: ['Rock_1_A', 'Rock_1_B', 'Rock_1_C', 'Rock_2_B', 'Rock_2_C', 'Rock_1_D', 'Rock_1_E'], cliff: ['Rock_3_G', 'Rock_3_H', 'Rock_3_I', 'Rock_3_K', 'Rock_3_L'], big: ['Rock_1_N', 'Rock_1_O', 'Rock_1_P', 'Rock_1_H'] } },
 };
 function genMap(stage) {
   const st = STAGES[stage] || STAGES[0], T = THEMES[st.theme];
@@ -81,9 +81,23 @@ function genMap(stage) {
   const put = (arr, m, x, y, z, rot = 0, s = 1) => arr.push([m, +x.toFixed(3), +y.toFixed(3), +z.toFixed(3), rot, s]);
   for (const o of all) {
     const [x, z] = wxz(o.q, o.r), top = o.h;
-    if (o.t === 'forest') { put(decor, pick(T.trees), x, top, z, ri(0, 5) * 60, 1.55 + R() * .35); if (R() < .6) put(decor, pick(T.trees), x + R() * 1.2 - .6, top, z + R() * 1.2 - .6, ri(0, 5) * 60, 1.1 + R() * .4); }
-    else if (o.t === 'mtn') put(decor, pick(T.mtn), x, top, z, ri(0, 5) * 60, 1.3 + R() * .3);
-    else if (o.t === 'land' && R() < .08) put(decor, pick(T.small), x + R() * 1.1 - .55, top, z + R() * 1.1 - .55, ri(0, 5) * 60, 1.1);
+    const F = T.nf, nf = a => 'nf_' + pick(a), edge = (n, d) => { const [nx, nz] = wxz(n.q, n.r); return [x + (nx - x) * d, z + (nz - z) * d]; };
+    if (o.t === 'forest') {
+      if (R() < .35) put(decor, pick(T.trees), x, top, z, ri(0, 5) * 60, 1.4 + R() * .3);
+      const k = 2 + (R() < .55 ? 1 : 0);
+      for (let i = 0; i < k; i++) { const a = R() * 6.28, r = i ? .35 + R() * .45 : R() * .25; put(decor, nf(F.tree), x + Math.cos(a) * r, top, z + Math.sin(a) * r, ri(0, 359), (i ? .28 : .38) + R() * .1); }
+      if (R() < .7) { const a = R() * 6.28; put(decor, nf(F.bush), x + Math.cos(a) * .7, top, z + Math.sin(a) * .7, ri(0, 359), .5 + R() * .3); }
+    }
+    else if (o.t === 'mtn') { put(decor, pick(T.mtn), x, top, z, ri(0, 5) * 60, 1.3 + R() * .3); if (R() < .35) { const a = R() * 6.28; put(decor, nf(F.big), x + Math.cos(a) * .75, top, z + Math.sin(a) * .75, ri(0, 359), .32 + R() * .12); } }
+    else if (o.t === 'land') {
+      if (R() < .05) put(decor, pick(T.small), x + R() * 1.1 - .55, top, z + R() * 1.1 - .55, ri(0, 5) * 60, 1.1);
+      if (R() < F.grassP) { const k = 1 + ri(0, 1); for (let i = 0; i < k; i++) put(decor, nf(F.grass), x + R() * 1.5 - .75, top, z + R() * 1.5 - .75, ri(0, 359), .32 + R() * .18); }
+      for (const n of nbrs(o)) {
+        if ((n.t === 'water' || n.t === 'sea') && R() < .16) { const [ex, ez] = edge(n, .78); put(decor, nf(F.cliff), ex, top - .1, ez, ri(0, 359), .32 + R() * .2); }
+        else if ((n.t === 'forest' || n.t === 'mtn') && R() < .12) { const [ex, ez] = edge(n, .62); put(decor, nf(R() < .6 ? F.bush : F.rock), ex, top, ez, ri(0, 359), .3 + R() * .15); }
+        else if (n.t === 'land' && n.h < o.h && R() < .1) { const [ex, ez] = edge(n, .72); put(decor, nf(F.rock), ex, top, ez, ri(0, 359), .3 + R() * .2); }
+      }
+    }
     else if (o.t === 'water' && R() < .06 && T.water === 'sea' && nbrs(o).some(n => n.t !== 'water' && n.t !== 'sea')) put(decor, pick(['waterlily_A', 'waterlily_B', 'waterplant_A']), x + R() * .8 - .4, -.45, z + R() * .8 - .4, ri(0, 359), .8);
   }
   const ring = all.filter(o => hd(o.q, o.r) === 2).sort((A, B) => A.q - B.q || A.r - B.r);

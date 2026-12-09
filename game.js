@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id);
 const rnd = n => Math.floor(Math.random() * n);
 const PRE = 'ctd5-v1-';
-const V = "?v=9";
+const V = "?v=12";
 let MF = null, MAP = null, MAPW = 1274, MAPH = 927, PPU = 26, SN = .766, CS = .643, CW = 52, CH = 40;
 
 // ---------------- data ----------------
@@ -307,7 +307,7 @@ function spawnEnemy(ty, pos, w = S.wave, noAffix = false) {
   S.enemies.push(e); return e;
 }
 function startWave() {
-  S.wave++; S.status = 'wave'; S.ready = [0, 0]; S.spawn = makeWave(S.wave); S.spawnT = 1; S.wt = S.spawn.length;
+  S.wave++; S.status = 'wave'; S.ready = [0, 0]; S.spawn = makeWave(S.wave); U3()?.preloadMonsters([...new Set(S.spawn.map(s => s[1]))]); S.spawnT = 1; S.wt = S.spawn.length;
   const w = S.wave, b = w % 10 === 0 ? BOSS[w / 10 - 1] : w % 5 === 0 ? MINI[(w - 5) / 10] : null, np = PORTN(w), newP = np > PORTN(w - 1) && w > 1;
   S.np = np;
   fx({ k: 'banner', s: `Wave ${w}` + (newP ? '\n⚠️ あたらしい ほうがくから てきがくる！' : '') + (b ? `\n${EN[b].boss === 2 ? '👑 ボス' : '⚠️ つよいてき'}があらわれる！` : ''), big: !!b || newP });
@@ -573,7 +573,7 @@ function step(dt) {
     const E = EN[e.ty];
     if (e.hp <= 0) {
       const g = Math.round(E.g * (e.af & 32 ? 3 : 1) * (1 + S.mods.gold)); addGold(g); gainXp(g * .7 * (1 + S.mods.xp), e.last);
-      fx({ k: 'pop', x: r2(e.x), y: r2(e.y), ty: e.ty, g, el: e.af & 32 });
+      fx({ k: 'pop', x: r2(e.x), y: r2(e.y), ty: e.ty, g, el: e.af & 32, id: e.id });
       if (E.split) for (let k = 0; k < 8; k++) keep.push(detached(E.split, e));
       continue;
     }
@@ -785,8 +785,8 @@ function toast(s, ms = 1800) { const t = $('toast'); t.textContent = s; t.classL
 function closeSheet() { $('sheet').classList.add('hide'); sel = null; scene && scene.select(null); }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function towerIcon(t, look, w) {
-  const fw = MF.towers.fw, fh = MF.towers.fh, k = w / fw, H = fh * k;
-  return `background-image:url(towers.webp${V});background-size:${5 * w}px ${10 * H}px;background-position:${-look * w}px ${-(t * H) - H * .1}px;height:${H * .82}px`;
+  const fw = 120, fh = 180, k = w / fw, H = fh * k;
+  return `background-image:url(towers3d.webp${V});background-size:${5 * w}px ${10 * H}px;background-position:${-look * w}px ${-(t * H) - H * .12}px;height:${H * .8}px`;
 }
 function structIcon(frame, w) {
   const st = MF.struct, k = w / st.fw;
@@ -968,7 +968,8 @@ function renderHud() {
   else if (S.status === 'build') { const mine = S.ready[me], other = S.ready[1 - me]; r.disabled = !!mine; r.classList.remove('hide'); r.innerHTML = mine ? '⏳ あいてをまってるよ' : (other ? `${gi('swords')} スタート（あいてOK）` : `${gi('swords')} Wave ${S.wave + 1} スタート`); }
   else r.classList.add('hide');
   $('bSpeed').classList.toggle('on', S.speed === 2);
-  renderSpells(); renderCards();
+  renderSpells(); renderCards(); tutTick();
+  if (Snd.setSong) { Snd.setSong($('app').classList.contains('hide') ? 'lobby' : MAP.theme); Snd.setIntensity(S.status === 'wave' ? (S.enemies.some(e => EN[e.ty].boss) ? 2 : 1) : 0); }
   const k = S.status + S.wave;
   if (k === overKey) return; overKey = k;
   const ov = $('over'), box = $('overBox');
@@ -1102,6 +1103,7 @@ class Main extends Phaser.Scene {
     this.scale.setGameSize(GW, GH); this.cameras.main.setSize(GW, GH); this.scale.refresh(); this.setZoom(this.cameras.main.zoom); if (window.W3D) W3D.resize(el);
   }
   resetWorld() {
+    if (U3()) { U3().monsterClear(); U3().towersClear(); }
     for (const m of [this.towers, this.walls, this.traps]) { for (const v of m.values()) (v.parts || [v]).forEach(s => s.destroy()); m.clear(); }
     for (const v of this.enemies.values()) v.destroy(); this.enemies.clear();
     for (const v of this.heroSpr) v.c.destroy(); this.heroSpr = [];
@@ -1140,7 +1142,8 @@ class Main extends Phaser.Scene {
   }
   // ---------- sync visuals ----------
   syncTowers() {
-    const seen = new Set(), bg = this.barG;
+    const seen = new Set(), bg = this.barG, U = U3(), now = this.time.now;
+    const ok3 = U && U.syncTowers(S.towers.map(t => { const s = this.towers.get(t.id); return { id: t.id, t: t.t, lv: t.lv, br: t.br, x: t.x, y: t.y, hit: s && now < (s.hitT || 0) }; }), this.game.loop.delta / 1000);
     for (const tw of S.towers) {
       seen.add(tw.id);
       let s = this.towers.get(tw.id); const look = lookOf(tw), X = sx(tw.x), Y = sy(tw.x, tw.y);
@@ -1149,7 +1152,8 @@ class Main extends Phaser.Scene {
         s.look = look; this.towers.set(tw.id, s); this.tweens.add({ targets: s, scale: TSC, duration: 320, ease: 'Back.Out' });
       }
       if (s.look !== look) { s.look = look; s.setFrame(tw.t * 5 + look); s.setScale(TSC * 1.25); this.tweens.add({ targets: s, scale: TSC, duration: 380, ease: 'Back.Out' }); this.burst(s.x, s.y - 20, 'fx_star_04', 0xffe066, 16, 140); }
-      if (tw.hp < tw.max) { if (s.lhp !== undefined && tw.hp < s.lhp - 1) s.hitT = this.time.now + 90; s.lhp = tw.hp; this.bar(X, Y - 150, 44, tw.hp / tw.max, 0x74c0fc); }
+      s.setVisible(!ok3);
+      if (tw.hp < tw.max) { if (s.lhp !== undefined && tw.hp < s.lhp - 1) s.hitT = this.time.now + 90; s.lhp = tw.hp; this.bar(X, ok3 ? sy(tw.x, tw.y, hAt(tw.x, tw.y) + U.towerTop(tw.id) + .5) : Y - 150, 44, tw.hp / tw.max, 0x74c0fc); }
       s.setTint(this.time.now < (s.hitT || 0) ? 0xff9999 : S.buffT > 0 ? 0xfff0b0 : 0xffffff);
     }
     for (const [id, s] of this.towers) if (!seen.has(id)) { this.tweens.add({ targets: s, scale: 0, alpha: 0, duration: 200, onComplete: () => s.destroy() }); this.towers.delete(id); }
@@ -1199,7 +1203,7 @@ class Main extends Phaser.Scene {
     }
   }
   syncEnemies(dt) {
-    const seen = new Set(), g = this.barG, sg = this.shadowG, now = this.time.now; sg.clear();
+    const seen = new Set(), g = this.barG, sg = this.shadowG, now = this.time.now, U = U3(), L3 = []; sg.clear();
     for (const e of S.enemies) {
       if (role === 'guest') { e.x += e.vx * dt; e.y += e.vy * dt; e.px += (e.x - e.px) * Math.min(1, dt * 10); e.py += (e.y - e.py) * Math.min(1, dt * 10); } else { e.px = e.x; e.py = e.y; }
       seen.add(e.id);
@@ -1214,19 +1218,23 @@ class Main extends Phaser.Scene {
       s.anims.timeScale = e.stunT ? 0 : e.slowT ? .5 : 1;
       const gh = E.fly ? Math.max(0, hAt(e.px, e.py)) : hAt(e.px, e.py);
       let X = sx(e.px), Y = sy(e.px, e.py, gh);
+      const is3 = U && U.monReady(e.ty); if (U && !is3) U.preloadMonsters([e.ty]);
+      s.setVisible(!is3);
+      const h3 = is3 ? (U.MON_H[e.ty] || 1.2) * (e.af & 32 ? 1.35 : 1) + (E.fly ? 1.3 : 0) : 0;
+      if (is3) L3.push({ id: e.id, ty: e.ty, x: e.px, y: e.py, vx: e.vx, vy: e.vy, at: e.at, fly: E.fly, elite: e.af & 32, stun: e.stunT, slow: e.slowT, burn: e.burnT, hit: now < (s.flashT || 0) });
       const fy = M.fly ? -16 + Math.sin(now / 250 + e.id) * 3 : 0;
       let bx = 0; if (e.at) { const ph = (now / 140 + e.id) % 2; bx = ph < .5 ? ph * 8 : 0; if (ph < .1 && Math.random() < .3) this.burst(X + (s.flip ? -12 : 12), Y - 16, 'fx_spark_01', 0xffe0a0, 2, 60, 250, .12); }
       s.setPosition(X + (s.flip ? -bx : bx), Y + fy).setDepth(Y);
       if (s.lastHp !== undefined && e.hp < s.lastHp - .5) { s.flashT = now + 70; s.dmgAcc = (s.dmgAcc || 0) + (s.lastHp - e.hp); }
       s.lastHp = e.hp;
-      if (s.dmgAcc > 0 && now - (s.dmgT || 0) > 260) { s.dmgT = now; if (this.dmgN < 28 && this.cameras.main.worldView.contains(s.x, s.y)) { const big = s.dmgAcc > 150; const t = this.text(s.x + rnd(16) - 8, s.y - M.fh * MSC * .55, Math.round(s.dmgAcc) + '', big ? 15 : 11, big ? '#ffd43b' : '#ffffff', 4).setDepth(9400); this.dmgN++; this.tweens.add({ targets: t, y: t.y - 26, alpha: 0, duration: 650, onComplete: () => { t.destroy(); this.dmgN--; } }); } s.dmgAcc = 0; }
+      if (s.dmgAcc > 0 && now - (s.dmgT || 0) > 260) { s.dmgT = now; if (this.dmgN < 28 && this.cameras.main.worldView.contains(s.x, s.y)) { const big = s.dmgAcc > 150; const t = this.text(s.x + rnd(16) - 8, is3 ? sy(e.px, e.py, gh + h3) : s.y - M.fh * MSC * .55, Math.round(s.dmgAcc) + '', big ? 15 : 11, big ? '#ffd43b' : '#ffffff', 4).setDepth(9400); this.dmgN++; this.tweens.add({ targets: t, y: t.y - 26, alpha: 0, duration: 650, onComplete: () => { t.destroy(); this.dmgN--; } }); } s.dmgAcc = 0; }
       s.setScale((e.af & 32 ? 1.35 : 1) * MSC);
       s.setTint(now < (s.flashT || 0) ? 0xffffff : e.stunT ? 0x99c9ff : e.burnT ? 0xffb38a : e.slowT ? 0xb8e6ff : e.af & 32 ? 0xffe8a0 : 0xffffff);
       if (now < (s.flashT || 0)) s.setAlpha(.6); else if (s.alpha < 1 && !s.fading) s.setAlpha(1);
       if (e.burnT && now - (s.fireT || 0) > 220) { s.fireT = now; this.burst(X + rnd(12) - 6, Y - 10, 'fx_flame_02', 0xff7b3d, 2, 40, 400, .16); }
       const R = M.fw * MSC * .32;
       sg.fillStyle(0x1d1630, M.fly ? .15 : .25).fillEllipse(X, Y + 2, R * 1.8, R * .7);
-      const bw = Math.max(24, E.boss === 2 ? 70 : E.boss ? 44 : 28), by = Y + fy - M.fh * MSC * M.origin[1] + 6;
+      const bw = Math.max(24, E.boss === 2 ? 70 : E.boss ? 44 : 28), by = is3 ? sy(e.px, e.py, gh + h3 + .25) : Y + fy - M.fh * MSC * M.origin[1] + 6;
       if (e.hp < e.max || E.boss) { g.fillStyle(0x2b2238, 1).fillRoundedRect(X - bw / 2 - 2, by - 2, bw + 4, 8, 4); const f = Math.max(0, e.hp / e.max); g.fillStyle(f > .5 ? 0x5fd38d : f > .25 ? 0xfcc419 : 0xff6b6b, 1).fillRoundedRect(X - bw / 2, by, Math.max(3, bw * f), 4, 2); }
       if (e.sh) { g.lineStyle(2.5, 0x74c0fc, .9).strokeCircle(X, Y + fy - M.fh * MSC * M.origin[1] * .5, R * 1.25); g.fillStyle(0xa5d8ff, .18).fillCircle(X, Y + fy - M.fh * MSC * M.origin[1] * .5, R * 1.25); }
       if (e.af & 16) { sg.lineStyle(2, 0x69db7c, .8).strokeEllipse(X, Y + 2, R * 2.6, R * 1.1); }
@@ -1235,6 +1243,7 @@ class Main extends Phaser.Scene {
       if (e.stunT) for (let k = 0; k < 3; k++) { const a = now / 280 + k * 2.1; g.fillStyle(0xffe066, 1).fillCircle(X + Math.cos(a) * 12, by - 6 + Math.sin(a) * 3, 2.6); }
     }
     for (const [id, s] of this.enemies) if (!seen.has(id)) { s.destroy(); this.enemies.delete(id); }
+    if (U) U.syncMonsters(L3, Math.min(dt, .1));
     this.edgeArrows();
   }
   edgeArrows() {
@@ -1266,7 +1275,7 @@ class Main extends Phaser.Scene {
     return v;
   }
   syncHeroes(dt) {
-    const now = this.time.now;
+    const now = this.time.now, H3 = [];
     S.heroes.forEach((h, i) => {
       const v = this.heroSprite(i, h.k);
       let x = h.x, y = h.y;
@@ -1280,12 +1289,17 @@ class Main extends Phaser.Scene {
       v.spr.setFlipX(!!h.fl);
       v.ring.rotation = now / 600;
       v.tag.setText(`${HEROES[h.k].e}Lv${h.lv}`);
+      H3.push({ id: i, k: h.k, x, y, f: h.f, fl: h.fl, atk: h.atkT, spell: h.atkT > .4, moving, cheer: S.status === 'win' });
+      v.ghy = sy(x, y, Math.max(0, hAt(x, y)) + 2.15) - Y;
     });
+    S.clones.forEach((c, i) => H3.push({ id: 100 + i, k: c.k, x: c.x, y: c.y, f: c.f, fl: c.fl, atk: c.atkT, ghost: 1 }));
+    const ok3 = !!(U3() && U3().syncHeroes && U3().syncHeroes(H3, dt));
+    S.heroes.forEach((h, i) => { const v = this.heroSpr[i]; if (!v) return; v.spr.setVisible(!ok3); if (ok3) v.tag.y = v.ghy; else v.tag.y = -MF.heroes[h.k].fh * HSC * MF.heroes[h.k].origin[1] + 8; });
     while (this.cloneSpr.length > S.clones.length) this.cloneSpr.pop().destroy();
     S.clones.forEach((c, i) => {
       let s = this.cloneSpr[i];
       if (!s || s.k !== c.k) { if (s) s.destroy(); const M = MF.heroes[c.k]; s = this.cloneSpr[i] = this.add.sprite(0, 0, 'h_' + c.k).setOrigin(M.origin[0], M.origin[1]).setScale(HSC).setTint(0x6a4cff).setAlpha(.65); s.k = c.k; }
-      const [X, Y] = P(c.x, c.y); s.setPosition(X, Y).setDepth(Y);
+      const [X, Y] = P(c.x, c.y); s.setPosition(X, Y).setDepth(Y); s.setVisible(!(U3() && U3().heroReady && U3().heroReady()));
       const anim = `h_${c.k}_${c.atkT > 0 ? 'atk' : 'idle'}_${c.f || 'down'}`; if (s.anims.currentAnim?.key !== anim) s.play(anim, true); s.setFlipX(!!c.fl);
     });
   }
@@ -1451,6 +1465,7 @@ class Main extends Phaser.Scene {
     switch (f.k) {
       case 'hshot': {
         const [tex, tint, sc] = HSHOT[f.h], [x1, y1, x2, y2] = f.a, X1 = sx(x1), Y1 = sy(x1, y1) - 24, X2 = sx(x2), Y2 = sy(x2, y2) - 14;
+        if (window.W3D && W3D.vfx) this.time.delayedCall(f.h === 'taro' ? 0 : 160, () => W3D.vfx('hit', { x: x2, y: y2, col: tint, big: !f.c, s: f.h === 'taro' ? 1.6 : 1 }));
         if (!f.c || Math.random() < .5) this.time.delayedCall(f.h === 'taro' ? 0 : 150, () => this.efx(f.h === 'taro' ? 'swordhit' : 'h_' + f.h, X2, Y2, f.h === 'taro' ? 70 : 52));
         if (f.h === 'taro') { const s = this.add.image(X2, Y2, tex).setTint(tint).setBlendMode(this.BL).setScale(sc * .5).setDepth(6000); s.rotation = Math.random() * 6; this.tweens.add({ targets: s, scale: sc, alpha: 0, angle: s.angle + 90, duration: 220, onComplete: () => s.destroy() }); Snd.play('thud'); }
         else this.proj(X1, Y1, X2, Y2, tex, tint, sc, 160, () => this.burst(X2, Y2, 'fx_spark_01', tint, 4, 70, 250, .12), f.h !== 'shino', f.h === 'shino');
@@ -1458,7 +1473,7 @@ class Main extends Phaser.Scene {
         break;
       }
       case 'shot': {
-        const cfg = TSHOT[f.t] || ['fx_spark_01', 0xffffff, .2], [x1, y1, x2, y2] = f.a, X1 = sx(x1), Y1 = sy(x1, y1) - 115, X2 = sx(x2), Y2 = sy(x2, y2) - 14;
+        const cfg = TSHOT[f.t] || ['fx_spark_01', 0xffffff, .2], [x1, y1, x2, y2] = f.a, X1 = sx(x1), Y1 = U3() && U3().towersOK() ? sy(x1, y1, hAt(x1, y1) + U3().towerTop(f.tid)) : sy(x1, y1) - 115, X2 = sx(x2), Y2 = sy(x2, y2) - 14;
         this.recoil(f.tid);
         this.proj(X1, Y1, X2, Y2, cfg[0], cfg[1], cfg[2], Math.min(260, 90 + Math.hypot(X2 - X1, Y2 - Y1) * .6), () => { if (f.t === 0 || f.t === 3) this.efx('t_arrow', X2, Y2, 40); if (f.boom) { this.efx('t_boom', X2, Y2 - 6, f.boom * CW * 2.6); this.shock(X2, Y2, f.boom, cfg[1]); if (window.W3D && Math.random() < .5) W3D.flash(x2, y2, 0xffa040, 4, 300); this.burst(X2, Y2, 'fx_smoke_04', 0xcccccc, 5, 60, 500, .25); Snd.play('boom'); } }, f.t !== 0, f.t === 6);
         Snd.play(f.t === 1 || f.t === 2 ? 'thud' : f.t === 4 ? 'ice' : 'pew');
@@ -1473,7 +1488,7 @@ class Main extends Phaser.Scene {
         break;
       }
       case 'spell': { this.spellFx(f); const sp = HEROES[f.h].sp[f.s]; if (window.W3D) { const glob = sp.k === 'global' || f.g; W3D.flash(glob ? f.hx : f.x, glob ? f.hy : f.y, sp.col, glob ? 14 : 9, glob ? 1500 : 1000, glob ? 5 : 2); W3D.flash(f.hx, f.hy, sp.col, 4, 700); } break; }
-      case 'pop': {
+      case 'pop': { if (U3() && f.id) U3().monsterDie(f.id);
         const [X, Y0] = P(f.x, f.y), Y = Y0 - 14, M = MF.monsters[f.ty], big = M.fw > 150 || f.el;
         this.burst(X, Y, 'fx_star_04', 0xffffff, big ? 24 : 8, big ? 220 : 110, 450, big ? .35 : .2); this.burst(X, Y, 'fx_smoke_04', 0xd8cfe8, big ? 10 : 4, 60, 700, big ? .6 : .3);
         Snd.play('pop');
@@ -1523,7 +1538,7 @@ class Main extends Phaser.Scene {
       case 'shbreak': { const s2 = this.enemies.get(f.id); if (s2) { this.burst(s2.x, s2.y - 20, 'fx_spark_04', 0x74c0fc, 14, 160, 450, .22); Snd.play('ice'); } break; }
     }
   }
-  recoil(id) { const s = id && this.towers.get(id); if (!s || s.rec) return; s.rec = 1; this.tweens.add({ targets: s, scaleY: TSC * .9, duration: 60, yoyo: true, onComplete: () => s.rec = 0 }); }
+  recoil(id) { if (U3()) U3().towerRecoil(id); const s = id && this.towers.get(id); if (!s || s.rec) return; s.rec = 1; this.tweens.add({ targets: s, scaleY: TSC * .9, duration: 60, yoyo: true, onComplete: () => s.rec = 0 }); }
   update(time, delta) {
     if (!S || !MAP) return;
     const dt = Math.min(delta / 1000, .1);
@@ -1554,6 +1569,27 @@ class Main extends Phaser.Scene {
     this.hudT -= dt; if (this.hudT <= 0) { this.hudT = .15; renderHud(); miniDraw(); }
   }
 }
+// ---------------- tutorial (first island, first time) ----------------
+const TUT = [
+  { t: '🕹️ ひだりしたの スティックで キャラを うごかしてみよう', done: () => TUTX.moved > 2.5 },
+  { t: '🏹 じめんを タップして タワーを たててみよう！\nきいろい てんてんが てきの とおりみちだよ', done: () => S.towers.length > 0, hl: 1 },
+  { t: '🧱 「かべ」で みちをふさぐと てきが まわりみちするよ\nかべは こわされることも あるから タワーで まもろう', done: () => S.walls.length > 0, skip: 1 },
+  { t: '⚔️ じゅんびができたら「スタート」！', done: () => S.status === 'wave' },
+  { t: '✨ Lv2 になると まほうが つかえるよ！\nしたの まほうボタンを おしてみて', done: () => S.heroes[me] && S.heroes[me].cds.some(c => c > 0), when: () => S.heroes[me] && S.heroes[me].lv >= 2 },
+  { t: '🃏 Waveが おわるたびに カードを 1まい えらべるよ\nくみあわせて さいきょうの ぼうえいを つくろう！', done: () => TUTX.ack, when: () => S.wave >= 1 && S.status === 'build', skip: 1 },
+];
+const TUTX = { i: +(localStorage.getItem('ctd6-tut') ?? 0), moved: 0, lx: null, ly: null, ack: 0 };
+function tutTick() {
+  const box = $('tut');
+  if (!S || TUTX.i >= TUT.length || (S.stage || 0) !== 0 || $('app').classList.contains('hide') || !$('cards').classList.contains('hide')) { box.classList.add('hide'); if (scene && scene.tutG) scene.tutG.clear(); return; }
+  const h = S.heroes[me]; if (h) { if (TUTX.lx !== null) TUTX.moved += Math.hypot(h.x - TUTX.lx, h.y - TUTX.ly); TUTX.lx = h.x; TUTX.ly = h.y; }
+  const st = TUT[TUTX.i];
+  if (st.done()) { TUTX.i++; TUTX.ack = 0; try { localStorage.setItem('ctd6-tut', TUTX.i); } catch (e) {} Snd.play('up'); return; }
+  if (st.when && !st.when()) { box.classList.add('hide'); return; }
+  const key = 'k' + TUTX.i; if (box.dataset.k !== key) { box.dataset.k = key; box.innerHTML = `<div>${esc(st.t).replace(/\\n/g, '<br>').replace(/\n/g, '<br>')}</div><button data-tskip>${st.skip ? 'わかった' : 'スキップ'}</button>`; box.querySelector('[data-tskip]').onclick = () => { TUTX.ack = 1; if (!TUT[TUTX.i].skip) { TUTX.i = TUT.length; try { localStorage.setItem('ctd6-tut', TUTX.i); } catch (e) {} } box.classList.add('hide'); }; box.classList.remove('hide'); }
+  if (scene) { const g = scene.tutG || (scene.tutG = scene.add.graphics().setDepth(4)); g.clear();
+    if (st.hl) { const ph = scene.pathOf(PORTALS[PORD[0]]), cand = ph.length > 4 ? ph[Math.floor(ph.length * .55)] : null; const o = cand && [cand, ...cand.nb].find(n => canBuild('t', n) && !ph.includes(n)); if (o) { const p = scene.hexPoly(o, .02), a = .45 + Math.sin(performance.now() / 180) * .35; g.fillStyle(0xffe08a, a * .5).fillPoints(p, true); g.lineStyle(4, 0xffd36b, a + .3).strokePoints(p, true); } } }
+}
 let coinN = 0;
 function coinFly(sc, X, Y) {
   if (coinN > 8) return; const c = sc.cameras.main, wv = c.worldView, rc = sc.game.canvas.getBoundingClientRect(), tg = $('hGold').getBoundingClientRect();
@@ -1563,6 +1599,7 @@ function coinFly(sc, X, Y) {
   setTimeout(() => { el.remove(); coinN--; const h = $('hGold'); h.classList.remove('hit2'); void h.offsetWidth; h.classList.add('hit2'); }, 720);
 }
 let banT = 0;
+const U3 = () => (window.W3D && W3D.U) || null;
 function banner(s, big) {
   const b = $('banner'); const [a, ...rest] = s.split('\n');
   b.innerHTML = `<b>${esc(a)}</b>${rest.map(r => `<small>${esc(r)}</small>`).join('')}`;
