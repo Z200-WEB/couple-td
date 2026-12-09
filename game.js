@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id);
 const rnd = n => Math.floor(Math.random() * n);
 const PRE = 'ctd5-v1-';
-const V = "?v=5";
+const V = "?v=6";
 let MF = null, MAP = null, MAPW = 1274, MAPH = 927, PPU = 26, SN = .766, CS = .643, CW = 52, CH = 40;
 
 // ---------------- data ----------------
