@@ -100,6 +100,26 @@ function genMap(stage) {
     }
     else if (o.t === 'water' && R() < .06 && T.water === 'sea' && nbrs(o).some(n => n.t !== 'water' && n.t !== 'sea')) put(decor, pick(['waterlily_A', 'waterlily_B', 'waterplant_A']), x + R() * .8 - .4, -.45, z + R() * .8 - .4, ri(0, 359), .8);
   }
+  // second nature layer: Kenney Nature Kit + Quaternius MegaKit (CC0)
+  const KN = {
+    grass: { groves: [['kn_tree_default_fall', 'kn_tree_oak_fall', 'kn_tree_detailed_fall', 'kn_tree_fat_fall', 'kn_tree_tall_fall'], ['kn_tree_default_pink', 'kn_tree_oak_pink', 'kn_tree_detailed_pink', 'kn_tree_fat_pink'], ['kn_tree_default', 'kn_tree_oak', 'kn_tree_detailed', 'kn_tree_fat']], grove: .34, flowers: .1, stack: ['kn_rock_tallA', 'kn_rock_tallB', 'kn_rock_tallC', 'kn_rock_tallG'], ruins: ['kn_statue_column', 'kn_statue_columnDamaged', 'kn_statue_ring', 'kn_statue_head', 'kn_statue_block'], ruinP: .012, misc: ['kn_stump_round', 'kn_stump_old', 'kn_log', 'kn_log_large', 'kn_mushroom_redGroup', 'kn_mushroom_tanGroup', 'qm_Mushroom_Laetiporus', 'qm_Fern_1'], lily: 1 },
+    snow: { groves: [['kn_tree_pineRoundA', 'kn_tree_pineRoundC', 'kn_tree_pineRoundE', 'kn_tree_pineTallA', 'kn_tree_pineTallC', 'kn_tree_pineSmallA']], grove: .5, flowers: 0, stack: ['kn_stone_tallA', 'kn_stone_tallB', 'kn_stone_tallC'], ruins: ['kn_statue_column', 'kn_statue_obelisk', 'kn_statue_columnDamaged'], ruinP: .006, misc: ['kn_stump_round', 'kn_log', 'kn_stone_largeA'] },
+    desert: { groves: [['kn_tree_palmTall', 'kn_tree_palmBend', 'kn_tree_palmShort', 'kn_cactus_tall']], grove: .55, flowers: .015, stack: ['kn_rock_tallA', 'kn_rock_tallB', 'kn_rock_tallE', 'kn_rock_tallG'], ruins: ['kn_statue_obelisk', 'kn_statue_column', 'kn_statue_columnDamaged', 'kn_statue_head', 'kn_statue_block'], ruinP: .025, misc: ['kn_cactus_tall', 'kn_cactus_short', 'kn_cactus_short', 'kn_rock_largeA', 'kn_rock_largeC'] },
+    volcano: { groves: [], grove: 0, flowers: 0, stack: ['kn_stone_tallA', 'kn_stone_tallB', 'kn_stone_tallC', 'kn_stone_tallE'], ruins: ['kn_statue_head', 'kn_statue_columnDamaged', 'kn_statue_ring'], ruinP: .012, misc: ['kn_stone_largeA', 'kn_stone_largeC', 'kn_log'] },
+  }[st.theme] || null;
+  if (KN) for (const o of all) {
+    const [x, z] = wxz(o.q, o.r), top = o.h;
+    if (o.t === 'forest' && KN.groves.length && R() < KN.grove) { const g = pick(KN.groves), k = 1 + ri(0, 1); for (let i = 0; i < k; i++) { const a = R() * 6.28, r = .3 + R() * .5; put(decor, pick(g), x + Math.cos(a) * r, top, z + Math.sin(a) * r, ri(0, 359), 1.9 + R() * .7); } }
+    else if (o.t === 'land') {
+      if (R() < KN.flowers) { const fl = R() < .3 ? null : pick(['red', 'yellow', 'purple']); const k = 3 + ri(0, 3); const cx = x + R() * .8 - .4, cz = z + R() * .8 - .4; for (let i = 0; i < k; i++) put(decor, fl ? 'kn_flower_' + fl + pick(['A', 'B', 'C']) : pick(['qm_Flower_3_Group', 'qm_Flower_4_Group', 'qm_Bush_Common_Flowers']), cx + R() * .7 - .35, top, cz + R() * .7 - .35, ri(0, 359), fl ? 1.5 + R() * .5 : .22 + R() * .08); }
+      if (R() < .035) { const m = pick(KN.misc); put(decor, m, x + R() * 1.2 - .6, top, z + R() * 1.2 - .6, ri(0, 359), /^qm_/.test(m) ? .35 : 1.6 + R() * .5); }
+      if (R() < KN.ruinP && nbrs(o).some(n => n.t === 'mtn' || n.t === 'forest')) { const n = nbrs(o).find(n => n.t === 'mtn' || n.t === 'forest'), [nx, nz] = wxz(n.q, n.r); put(decor, pick(KN.ruins), x + (nx - x) * .55, top, z + (nz - z) * .55, ri(0, 359), 1.6 + R() * .4); }
+    }
+    else if ((o.t === 'water' || o.t === 'sea') && hd(o.q, o.r) <= N + 3 && nbrs(o).some(n => n.t !== 'water' && n.t !== 'sea')) {
+      if (R() < .07) put(decor, pick(KN.stack), x + R() * .8 - .4, -.75, z + R() * .8 - .4, ri(0, 359), 1.6 + R() * 1.1);
+      else if (KN.lily && R() < .05) put(decor, 'kn_lily_large', x + R() * .8 - .4, -.4, z + R() * .8 - .4, ri(0, 359), 1.6);
+    }
+  }
   const ring = all.filter(o => hd(o.q, o.r) === 2).sort((A, B) => A.q - B.q || A.r - B.r);
   put(town, 'building_castle_blue', 0, 1, -.15, 0, 3);
   const TB = ['building_church_blue', 'building_home_A_blue', 'building_tavern_blue', 'building_home_B_blue', 'building_market_blue', 'building_windmill_blue', 'building_home_A_blue', 'building_blacksmith_blue', 'building_home_B_blue', 'building_well_blue', 'building_barracks_blue', 'building_tower_A_blue'];

@@ -20,12 +20,13 @@ let lost = false, lastMap = null, lastTheme = null, mountEl = null;
 let atlas = null, matStd = null, matTree = null, quality = 2, slowFrames = 0, lastT = 0, uTime = { value: 0 };
 const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
 
-let natureP = null;
+const natureP = {};
 const NTINT = { grass: [[1, 1, 1], 0], snow: [[.92, .96, 1.04], .5], desert: [[.9, .74, .48], .38], volcano: [[.3, .22, .22], .55] };
 function loadModel(name) {
-  if (/^nf_/.test(name)) {
-    if (!natureP) natureP = new Promise((res, rej) => loader.load('nature.glb' + V, g => res(g.scene), undefined, rej));
-    return natureP.then(sc => { const n = sc.getObjectByName(name); if (!n) throw new Error('no ' + name); const c = n.clone(); return c; });
+  const pk = /^nf_/.test(name) ? 'nature' : /^(kn|qm)_/.test(name) ? 'nature2' : null;
+  if (pk) {
+    if (!natureP[pk]) natureP[pk] = new Promise((res, rej) => loader.load(pk + '.glb' + V, g => res(g.scene), undefined, rej));
+    return natureP[pk].then(sc => { const n = sc.getObjectByName(name); if (!n) throw new Error('no ' + name); const c = n.clone(); return c; });
   }
   if (!cache.has(name)) cache.set(name, new Promise((res, rej) => loader.load(name + '.gltf', g => res(g.scene), undefined, rej)));
   return cache.get(name);
@@ -141,7 +142,7 @@ async function build(map, theme) {
   matStd = new THREE.MeshStandardMaterial({ map: atlas, roughness: .82, metalness: 0 }); patch(matStd, false);
   matTree = new THREE.MeshStandardMaterial({ map: atlas, roughness: .85, metalness: 0 }); patch(matTree, true);
   const natMats = {}, nt = NTINT[map.theme] || NTINT.grass;
-  const natMat = (src, sway) => { const k = sway ? 's' : 'r'; if (natMats[k]) return natMats[k]; const m = new THREE.MeshStandardMaterial({ map: src.map, roughness: .9, metalness: 0, side: sway ? THREE.DoubleSide : THREE.FrontSide }); patch(m, sway); const ob = m.onBeforeCompile; m.onBeforeCompile = sh => { ob(sh); sh.uniforms.uNT = { value: new THREE.Vector3(...nt[0]) }; sh.uniforms.uNA = { value: nt[1] }; sh.fragmentShader = 'uniform vec3 uNT; uniform float uNA;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, uNT * (.55 + .45 * dot(diffuseColor.rgb, vec3(.6))), uNA);'); }; m.customProgramCacheKey = () => 'nat' + k + map.theme; return natMats[k] = m; };
+  const natMat = (src, sway) => { const k = src.uuid + (sway ? 's' : 'r'); if (natMats[k]) return natMats[k]; const m = src.clone(); m.roughness = .9; m.metalness = 0; m.side = sway ? THREE.DoubleSide : THREE.FrontSide; m.normalMap = null; patch(m, sway); const ob = m.onBeforeCompile; m.onBeforeCompile = sh => { ob(sh); sh.uniforms.uNT = { value: new THREE.Vector3(...nt[0]) }; sh.uniforms.uNA = { value: nt[1] }; sh.fragmentShader = 'uniform vec3 uNT; uniform float uNA;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, uNT * (.55 + .45 * dot(diffuseColor.rgb, vec3(.6))), uNA);'); }; m.customProgramCacheKey = () => 'nat' + (sway ? 's' : 'r') + (m.alphaTest > 0 ? 'a' : '') + map.theme; return natMats[k] = m; };
   // gather instances
   const inst = new Map(), add = (name, x, y, z, rot, s) => { if (!inst.has(name)) inst.set(name, []); inst.get(name).push([x, y, z, rot, s]); };
   for (const [q, r, h, t, to] of map.hexes) {
@@ -158,10 +159,10 @@ async function build(map, theme) {
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), Sc = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   names.forEach((name, i) => {
     const list = inst.get(name), root = models[i]; if (!root) return; root.updateMatrixWorld(true);
-    const tree = /tree|cloud/.test(name), cloud = /cloud/.test(name), tile = /^hex_/.test(name), nat = /^nf_/.test(name), tiny = /^nf_Grass|^nf_Bush_1_A|^nf_Rock_2_A/.test(name);
+    const tree = /tree|cloud/.test(name), cloud = /cloud/.test(name), tile = /^hex_/.test(name), nat = /^(nf|kn|qm)_/.test(name), tiny = /^nf_Grass|^nf_Bush_1_A|^nf_Rock_2_A|^kn_(flower|mushroom|grass|lily|log|stump|campfire)|^qm_(Flower|Fern|Mushroom)/.test(name);
     root.traverse(o => {
       if (!o.isMesh) return;
-      const mat = nat ? natMat(o.material, /Tree|Bush|Grass/.test(name)) : cloud ? new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: .92 }) : tree ? matTree : matStd;
+      const mat = nat ? natMat(o.material, /Tree|Bush|Grass|tree_|flower|grass|plant|Flower|Fern/.test(name) && !/palm|cactus/.test(name)) : cloud ? new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: .92 }) : tree ? matTree : matStd;
       const im = new THREE.InstancedMesh(o.geometry, mat, list.length);
       list.forEach(([x, y, z, rot, s], k) => { Q.setFromAxisAngle(Y, rot * Math.PI / 180); P.set(x, y, z); Sc.setScalar(s); M4.compose(P, Q, Sc).multiply(o.matrixWorld); im.setMatrixAt(k, M4); });
       if (tile) { const c = new THREE.Color(); list.forEach(([x, y, z], k) => { const v = 1 + (Math.sin(x * 12.9898 + z * 78.233) * 43758.5453 % 1) * .07 + Math.max(0, y) * .035; c.setRGB(v, v, v * .98); im.setColorAt(k, c); }); }
