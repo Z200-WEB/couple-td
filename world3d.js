@@ -1,0 +1,227 @@
+// ===== live 3D world layer (three.js): terrain, water/lava, light & shadow, post effects =====
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const V = '?v=8';
+const loader = new GLTFLoader();
+const cache = new Map();
+const S3 = Math.sqrt(3);
+const EL = 50 * Math.PI / 180, SN = Math.sin(EL), CS = Math.cos(EL);
+let renderer, scene, camera, composer, bloom, tilt, grade, sun, hemi, lights = [], water = null, holder = null, MAP = null, T = null;
+let atlas = null, matStd = null, matTree = null, quality = 2, slowFrames = 0, lastT = 0, uTime = { value: 0 };
+const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+
+function loadModel(name) {
+  if (!cache.has(name)) cache.set(name, new Promise((res, rej) => loader.load(name + '.gltf', g => res(g.scene), undefined, rej)));
+  return cache.get(name);
+}
+// ---------- materials ----------
+const CLOUD = `
+float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
+float fbm(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 4; i++) { v += a * vn(p); p *= 2.03; a *= .5; } return v; }`;
+function patch(mat, sway) {
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uTime = uTime;
+    sh.vertexShader = 'uniform float uTime;\nvarying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      ${sway ? `{ vec4 wp0 = modelMatrix * instanceMatrix * vec4(position, 1.); float k = max(0., position.y) * .06; transformed.x += sin(uTime * 1.6 + wp0.x * .5 + wp0.z * .3) * k; transformed.z += cos(uTime * 1.3 + wp0.z * .5) * k * .6; }` : ''}`)
+      .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+      vWP = (modelMatrix * ${'#ifdef USE_INSTANCING'.length ? 'instanceMatrix *' : ''} vec4(transformed, 1.)).xyz;`);
+    sh.fragmentShader = 'uniform float uTime;\nvarying vec3 vWP;\n' + CLOUD + '\n' + sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
+      float cl = smoothstep(.48, .72, fbm(vWP.xz * .045 + vec2(uTime * .018, uTime * .011)));
+      gl_FragColor.rgb *= 1. - cl * .22;`);
+  };
+  mat.customProgramCacheKey = () => sway ? 'sway' : 'std';
+}
+function makeAtlas(img, theme) {
+  const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+  const g = cv.getContext('2d'); g.drawImage(img, 0, 0);
+  const cw = img.width / 8, ch = img.height / 4, [top, bot] = theme.grass;
+  const gr = g.createLinearGradient(0, ch * 2, 0, ch * 3); gr.addColorStop(0, `rgb(${top})`); gr.addColorStop(1, `rgb(${bot})`);
+  g.fillStyle = gr; g.fillRect(0, ch * 2, cw, ch);
+  if (theme.water === 'lava') { // darken rocks a little for the volcano
+    g.globalCompositeOperation = 'multiply'; g.fillStyle = '#c9b8b0'; g.fillRect(cw * 2, 0, cw * 3, ch); g.globalCompositeOperation = 'source-over';
+  }
+  const t = new THREE.CanvasTexture(cv); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true;
+  return t;
+}
+// ---------- water / lava ----------
+function shoreTexture(map) {
+  // top-down mask of land (white) blurred → used for foam & shallow colour
+  const R = 512, ext = (map.N + 8) * 2 * 1.05, cv = document.createElement('canvas'); cv.width = cv.height = R;
+  const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, R, R); g.fillStyle = '#fff';
+  const toPx = v => (v / ext * .5 + .5) * R, rad = 1.18 / ext * .5 * R;
+  for (const [q, r, h, t] of map.hexes) { if (t === 'water' || t === 'sea') continue; const x = 2 * (q + r / 2), z = S3 * r; g.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; g[i ? 'lineTo' : 'moveTo'](toPx(x) + Math.cos(a) * rad, toPx(z) + Math.sin(a) * rad); } g.fill(); }
+  // separable box blur ×3
+  let d = g.getImageData(0, 0, R, R), a = new Float32Array(R * R); for (let i = 0; i < R * R; i++) a[i] = d.data[i * 4] / 255;
+  const b = new Float32Array(R * R), rr = 6;
+  for (let pass = 0; pass < 3; pass++) {
+    for (let y = 0; y < R; y++) { let s = 0; for (let x = -rr; x <= rr; x++) s += a[y * R + Math.min(R - 1, Math.max(0, x))]; for (let x = 0; x < R; x++) { b[y * R + x] = s / (2 * rr + 1); s += a[y * R + Math.min(R - 1, x + rr + 1)] - a[y * R + Math.max(0, x - rr)]; } }
+    for (let x = 0; x < R; x++) { let s = 0; for (let y = -rr; y <= rr; y++) s += b[Math.min(R - 1, Math.max(0, y)) * R + x]; for (let y = 0; y < R; y++) { a[y * R + x] = s / (2 * rr + 1); s += b[Math.min(R - 1, y + rr + 1) * R + x] - b[Math.max(0, y - rr) * R + x]; } }
+  }
+  for (let i = 0; i < R * R; i++) { const v = Math.min(255, a[i] * 255); d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = v; d.data[i * 4 + 3] = 255; }
+  g.putImageData(d, 0, 0);
+  const t = new THREE.CanvasTexture(cv); t.needsUpdate = true; return { tex: t, ext };
+}
+function makeWater(map, theme) {
+  const { tex, ext } = shoreTexture(map);
+  const kind = theme.water === 'lava' ? 2 : theme.water === 'ice' ? 1 : 0;
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uTime, uShore: { value: tex }, uExt: { value: ext }, uKind: { value: kind }, uSun: { value: new THREE.Vector3(-3, 6, 4).normalize() } },
+    vertexShader: `varying vec3 vWP; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vWP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `uniform float uTime, uExt; uniform int uKind; uniform sampler2D uShore; varying vec3 vWP; ${CLOUD}
+      void main(){
+        vec2 uv = vWP.xz / uExt * .5 + .5; float sh = texture2D(uShore, uv).r;
+        float t = uTime;
+        vec2 p = vWP.xz;
+        float w1 = fbm(p * .35 + vec2(t * .25, t * .18)), w2 = fbm(p * .8 - vec2(t * .3, -t * .22));
+        float wave = w1 * .6 + w2 * .4;
+        vec3 col;
+        if (uKind == 2) { // lava
+          float f = fbm(p * .25 + vec2(t * .05, -t * .04) + wave);
+          col = mix(vec3(.45, .05, .02), vec3(1.3, .45, .08), smoothstep(.35, .75, f));
+          col += vec3(1.6, .9, .3) * smoothstep(.72, .9, f);
+          col = mix(col, vec3(.12, .04, .03), smoothstep(.55, .85, sh) * .7);
+          float rim = smoothstep(.25, .45, sh) - smoothstep(.45, .7, sh); col += vec3(1.4, .6, .1) * rim * (.6 + .4 * sin(t * 3. + p.x));
+        } else {
+          vec3 deep = uKind == 1 ? vec3(.36, .62, .78) : vec3(.10, .42, .70);
+          vec3 shallow = uKind == 1 ? vec3(.78, .92, .98) : vec3(.25, .78, .86);
+          col = mix(deep, shallow, smoothstep(.05, .55, sh));
+          col *= .9 + wave * .25;
+          float spark = pow(max(0., vn(p * 2.4 + vec2(t * .9, t * .6)) * vn(p * 3.1 - t * .7) - .55) * 2.2, 3.) * (uKind == 1 ? .4 : 1.6);
+          col += spark;
+          float foam = smoothstep(.32, .44, sh + (w2 - .5) * .12) * (1. - smoothstep(.5, .62, sh));
+          float bands = .5 + .5 * sin(sh * 40. - t * 2.2);
+          col = mix(col, vec3(1.), foam * (.55 + .45 * bands) * (uKind == 1 ? .5 : .9));
+        }
+        float cl = smoothstep(.48, .72, fbm(vWP.xz * .045 + vec2(uTime * .018, uTime * .011)));
+        col *= 1. - cl * .2;
+        gl_FragColor = vec4(col, 1.);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(600, 600, 1, 1), mat); m.rotation.x = -Math.PI / 2; m.position.y = -.38;
+  return m;
+}
+// ---------- build ----------
+async function build(map, theme) {
+  MAP = map; T = theme;
+  if (holder) { scene.remove(holder); holder.traverse(o => { if (o.isMesh) { o.geometry.dispose?.(); } }); }
+  holder = new THREE.Group(); scene.add(holder);
+  scene.background = new THREE.Color(theme.sky); scene.fog = null;
+  hemi.color.set(theme.sky); hemi.groundColor.set(theme.hemiG); hemi.intensity = theme.amb;
+  sun.color.set(theme.sun); sun.intensity = theme.sunI;
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'hexagons_medieval.png' + V; });
+  if (atlas) atlas.dispose(); atlas = makeAtlas(img, theme);
+  matStd = new THREE.MeshStandardMaterial({ map: atlas, roughness: .82, metalness: 0 }); patch(matStd, false);
+  matTree = new THREE.MeshStandardMaterial({ map: atlas, roughness: .85, metalness: 0 }); patch(matTree, true);
+  // gather instances
+  const inst = new Map(), add = (name, x, y, z, rot, s) => { if (!inst.has(name)) inst.set(name, []); inst.get(name).push([x, y, z, rot, s]); };
+  for (const [q, r, h, t, to] of map.hexes) {
+    if (t === 'water' || t === 'sea') continue;
+    const x = 2 * (q + r / 2), z = S3 * r;
+    if (t === 'ramp') { const tx = 2 * (to[0] + to[1] / 2), tz = S3 * to[1]; add('hex_grass_sloped_high', x, h, z, Math.atan2(-(tz - z), tx - x) * 180 / Math.PI, 1); }
+    else add('hex_grass', x, h, z, 0, 1);
+    for (let y = h - 1; y > -1.6; y -= 1) add('hex_grass_bottom', x, y, z, 0, 1);
+  }
+  for (const [m, x, y, z, rot, s] of map.decor) add(m, x, y, z, rot, s);
+  for (const [m, x, y, z, rot, s] of map.town) add(m, x, y, z, rot, s);
+  const names = [...inst.keys()];
+  const models = await Promise.all(names.map(loadModel));
+  const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), Sc = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+  names.forEach((name, i) => {
+    const list = inst.get(name), root = models[i]; root.updateMatrixWorld(true);
+    const tree = /tree|cloud/.test(name), cloud = /cloud/.test(name), tile = /^hex_/.test(name);
+    root.traverse(o => {
+      if (!o.isMesh) return;
+      const mat = cloud ? new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: .92 }) : tree ? matTree : matStd;
+      const im = new THREE.InstancedMesh(o.geometry, mat, list.length);
+      list.forEach(([x, y, z, rot, s], k) => { Q.setFromAxisAngle(Y, rot * Math.PI / 180); P.set(x, y, z); Sc.setScalar(s); M4.compose(P, Q, Sc).multiply(o.matrixWorld); im.setMatrixAt(k, M4); });
+      if (tile) { const c = new THREE.Color(); list.forEach(([x, y, z], k) => { const v = 1 + (Math.sin(x * 12.9898 + z * 78.233) * 43758.5453 % 1) * .07 + Math.max(0, y) * .035; c.setRGB(v, v, v * .98); im.setColorAt(k, c); }); }
+      im.castShadow = !tile && !cloud; im.receiveShadow = !cloud; if (cloud) im.castShadow = true;
+      im.frustumCulled = false; holder.add(im);
+    });
+  });
+  water = makeWater(map, theme); holder.add(water);
+  const lavaGlow = theme.water === 'lava';
+  bloom.strength = lavaGlow ? .55 : .32; bloom.threshold = lavaGlow ? .7 : .86;
+  grade.uniforms.uTint.value.set(...(lavaGlow ? [1.06, .96, .92] : theme.water === 'ice' ? [.97, 1, 1.05] : [1.02, 1.01, .97]));
+}
+// ---------- setup ----------
+function init(el) {
+  renderer = new THREE.WebGLRenderer({ antialias: !isMobile, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isMobile ? 1.5 : 2));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  const cv = renderer.domElement; cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:0';
+  el.prepend(cv);
+  scene = new THREE.Scene();
+  camera = new THREE.OrthographicCamera(-10, 10, 10, -10, .1, 400);
+  hemi = new THREE.HemisphereLight(0xffffff, 0x445533, .9); scene.add(hemi);
+  sun = new THREE.DirectionalLight(0xfff1d6, 2.6); sun.castShadow = true;
+  sun.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .02;
+  scene.add(sun); scene.add(sun.target);
+  for (let i = 0; i < 4; i++) { const l = new THREE.PointLight(0xffffff, 0, 9, 1.6); l.userData.until = 0; scene.add(l); lights.push(l); }
+  composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .32, .45, .86); composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+  tilt = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uAmt: { value: 1 } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uAmt; varying vec2 vUv;
+      void main(){ float d = smoothstep(.28, .5, abs(vUv.y - .52)) * uAmt; vec2 px = d * 2.2 / uRes; vec4 c = texture2D(tDiffuse, vUv) * .2;
+        c += (texture2D(tDiffuse, vUv + vec2(px.x, px.y)) + texture2D(tDiffuse, vUv - vec2(px.x, px.y)) + texture2D(tDiffuse, vUv + vec2(-px.x, px.y)) + texture2D(tDiffuse, vUv + vec2(px.x, -px.y))) * .14;
+        c += (texture2D(tDiffuse, vUv + vec2(px.x * 2., 0.)) + texture2D(tDiffuse, vUv - vec2(px.x * 2., 0.)) + texture2D(tDiffuse, vUv + vec2(0., px.y * 2.)) + texture2D(tDiffuse, vUv - vec2(0., px.y * 2.))) * .06;
+        gl_FragColor = c; }` });
+  composer.addPass(tilt);
+  grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uTint: { value: new THREE.Vector3(1, 1, 1) } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: `uniform sampler2D tDiffuse; uniform vec3 uTint; varying vec2 vUv;
+      void main(){ vec4 c = texture2D(tDiffuse, vUv); vec3 g = c.rgb * uTint; float l = dot(g, vec3(.299,.587,.114)); g = mix(vec3(l), g, 1.12); g = (g - .5) * 1.05 + .5;
+        float v = smoothstep(.95, .35, length((vUv - .5) * vec2(1.1, 1.))); g *= mix(.78, 1., v); gl_FragColor = vec4(g, 1.); }` });
+  composer.addPass(grade);
+  resize(el);
+}
+function resize(el) {
+  if (!renderer) return; const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
+  renderer.setSize(w, h, false); composer.setSize(w, h); const pr = renderer.getPixelRatio(); tilt.uniforms.uRes.value.set(w * pr, h * pr);
+  bloom.resolution.set(w * pr / 2, h * pr / 2);
+}
+// view = { cx, cy, w, h } in Phaser logical pixels
+function render(view, dt) {
+  if (!renderer || !MAP) return;
+  uTime.value += dt;
+  const PPU = MAP.ppu, tx = (view.cx - MAP.w / 2) / PPU + MAP.cx, tz = MAP.cz + (view.cy - MAP.h / 2) / PPU / SN;
+  const hw = view.w / PPU / 2, hh = view.h / PPU / 2;
+  camera.left = -hw; camera.right = hw; camera.top = hh; camera.bottom = -hh; camera.updateProjectionMatrix();
+  camera.position.set(tx, Math.sin(EL) * 60, tz + Math.cos(EL) * 60); camera.lookAt(tx, 0, tz);
+  // shadow camera follows the view
+  const r = Math.max(hw, hh) * 1.25 + 4;
+  sun.position.set(tx - 14, 26, tz + 12); sun.target.position.set(tx, 0, tz);
+  const sc = sun.shadow.camera; sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r; sc.near = 1; sc.far = 90; sc.updateProjectionMatrix();
+  const now = performance.now();
+  for (const l of lights) { if (l.intensity > 0) { const k = Math.max(0, (l.userData.until - now) / l.userData.dur); l.intensity = l.userData.max * k * k; if (k <= 0) l.intensity = 0; } }
+  tilt.uniforms.uAmt.value = Math.min(1, Math.max(0, (hw - 3) / 5));
+  composer.render();
+  // adaptive quality
+  if (lastT) { const f = now - lastT; if (f > 34) slowFrames++; else slowFrames = Math.max(0, slowFrames - 1); if (slowFrames > 90 && quality > 0) { quality--; slowFrames = 0; applyQuality(); } }
+  lastT = now;
+}
+function applyQuality() {
+  if (quality <= 1) { bloom.enabled = false; tilt.enabled = false; }
+  if (quality <= 0) { renderer.setPixelRatio(1); renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); const el = renderer.domElement.parentElement; resize(el); }
+}
+// coloured light flash at logic coords
+function flash(x, y, col, power = 6, dur = 600, h = 1.6) {
+  if (!renderer) return; const now = performance.now();
+  const l = lights.reduce((a, b) => (a.userData.until < b.userData.until ? a : b));
+  l.color.set(col); l.position.set(2 * x, h + 1.2, 2 * y); l.userData.max = power; l.userData.dur = dur; l.userData.until = now + dur; l.intensity = power; l.distance = 7 + power;
+}
+const W3D = { init, build, render, resize, flash, get quality() { return quality; } };
+window.W3D = W3D;
+window.dispatchEvent(new Event('w3d-ready'));

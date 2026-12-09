@@ -24,7 +24,7 @@ img{-webkit-user-drag:none;pointer-events:none}
 .panel{background:linear-gradient(160deg,rgba(40,46,90,.92),rgba(20,24,50,.94));border-radius:22px;box-shadow:inset 0 0 0 1.5px var(--edge),inset 0 1px 0 #ffffff30,0 10px 30px #0008;backdrop-filter:blur(10px)}
 /* ---------- lobby ---------- */
 #lobby{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;z-index:20;overflow:auto;background:#0f1328}
-#lobby:before{content:"";position:absolute;inset:-20px;background:url(mini.webp?v=7) center/cover;filter:blur(3px) saturate(1.2) brightness(.75);transform:scale(1.05)}
+#lobby:before{content:"";position:absolute;inset:-20px;background:url(lobby.webp?v=8) center/cover;filter:blur(3px) saturate(1.2) brightness(.75);transform:scale(1.05)}
 #lobby:after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 35%,transparent 20%,#0f1328cc 80%),linear-gradient(transparent 50%,#0f1328ee)}
 .box{position:relative;z-index:1;width:100%;max-width:420px;text-align:center;line-height:1.6}
 .logo{margin:4px 0 2px;font-size:38px;font-weight:900;letter-spacing:1px;line-height:1.1;background:linear-gradient(#fffbe6,#ffe08a 40%,#f0a830 70%,#ffcf6b);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(1px 0 0 #6b3a07) drop-shadow(-1px 0 0 #6b3a07) drop-shadow(0 1px 0 #6b3a07) drop-shadow(0 -1px 0 #6b3a07) drop-shadow(0 3px 0 #3b2205) drop-shadow(0 0 14px #ffbf4799)}
@@ -70,6 +70,8 @@ img{-webkit-user-drag:none;pointer-events:none}
 .pill .gi{width:22px;height:22px}
 #hHeart .gi{color:#ff9cc0}#hGold .gi{color:var(--gold)}
 #hHeart.hit{animation:hit .4s}
+#hGold.hit2{animation:hit2 .25s}
+@keyframes hit2{50%{transform:scale(1.12);box-shadow:inset 0 0 0 2px var(--gold),0 0 14px #ffd36b}}
 @keyframes hit{30%{transform:scale(1.2);background:#ff4d6d99}}
 #hPart{padding:2px 8px 2px 2px;font-size:12px}
 #hPart img{width:26px;height:26px;border-radius:50%;background:#c9b6ff;box-shadow:0 0 0 2px var(--pink)}
@@ -156,6 +158,7 @@ img{-webkit-user-drag:none;pointer-events:none}
 #over .box{padding:18px;animation:pop .35s cubic-bezier(.2,1.5,.5,1)}
 @keyframes pop{from{transform:scale(.6);opacity:0}}
 #over h1{font-size:28px;color:var(--gold);text-shadow:0 0 16px #ffbf4788}
+#over .starz{font-size:34px;color:var(--gold);letter-spacing:4px;text-shadow:0 0 16px #ffbf47}
 #over p{font-size:13px;font-weight:500;color:#e9e2ff}
 #emoBox{position:fixed;left:10px;right:10px;bottom:170px;max-width:420px;margin:0 auto;padding:8px;display:grid;grid-template-columns:repeat(4,1fr);gap:7px;z-index:11;animation:pop .2s}
 #emoBox button{font-size:28px;padding:4px}
@@ -172,11 +175,34 @@ img{-webkit-user-drag:none;pointer-events:none}
 @keyframes lines{from{background-position:0 0}to{background-position:-40px 0}}
 @keyframes cimg{0%{right:-60%}18%{right:2%}80%{right:6%;opacity:1}100%{right:30%;opacity:0}}
 @keyframes nm{0%{opacity:0;left:-40%}20%{opacity:1;left:6%}82%{opacity:1;left:9%}100%{opacity:0;left:20%}}
+#map canvas{position:relative;z-index:1}
+#stageRow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:4px}
+.stg{flex-direction:column;gap:1px;padding:6px 2px 5px;border-radius:14px;font-size:11px;line-height:1.2}
+.stg .se{font-size:24px;line-height:1.1}
+.stg b{font-size:11px;letter-spacing:-.5px}
+.stg small{font-size:9.5px;color:#cbbfff;font-weight:500}
+.stg i{font-style:normal;color:var(--gold);font-size:11px;letter-spacing:-1px}
+.stg.t-grass{background:linear-gradient(#3f7a4a,#24442c)}.stg.t-snow{background:linear-gradient(#5a7aa8,#2c3e5e)}.stg.t-desert{background:linear-gradient(#a8804a,#5e4426)}.stg.t-volcano{background:linear-gradient(#a83a2a,#4a1a1a)}
+.stg.on{box-shadow:inset 0 0 0 3px var(--gold),0 0 16px #ffd36b88,0 3px 0 #0b0e20}
+.stg.lock{filter:grayscale(1) brightness(.55)}
+#stageDesc{font-size:11.5px;color:#e9e2ff;font-weight:500;margin:4px 0 6px;min-height:16px}
+#cards{position:fixed;inset:0;z-index:13;background:radial-gradient(circle,#1a1240cc,#0b0e22ee);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(4px)}
+#cards .ch{font-size:20px;color:var(--gold);margin-bottom:14px;text-shadow:0 0 14px #ffbf4788}
+#cardRow{display:flex;gap:10px;width:100%;max-width:560px}
+.cardx{flex:1;flex-direction:column;gap:6px;padding:14px 8px 12px;min-height:170px;border-radius:18px;background:linear-gradient(160deg,#3a4280,#1c2048);box-shadow:inset 0 0 0 2px var(--rc),0 0 22px var(--rc),0 6px 0 #0b0e20;animation:deal .5s cubic-bezier(.2,1.4,.4,1) backwards;justify-content:flex-start}
+.cardx:nth-child(2){animation-delay:.08s}.cardx:nth-child(3){animation-delay:.16s}
+@keyframes deal{from{transform:translateY(60px) rotateY(90deg) scale(.7);opacity:0}}
+.cardx .ce{font-size:40px;line-height:1.1;filter:drop-shadow(0 3px 4px #0008);margin-top:4px}
+.cardx b{font-size:14px;color:#fff;line-height:1.25}
+.cardx small{font-size:11.5px;color:#e2dbff;font-weight:500;line-height:1.45}
+.cardx em{font-style:normal;font-size:10px;color:var(--rc);letter-spacing:1px;margin-top:auto}
+#cardWait{margin-top:12px;color:#ffc2da;font-size:13px}
+.coinfly{position:fixed;z-index:14;pointer-events:none;font-size:16px;transition:transform .7s cubic-bezier(.5,-.3,.7,1),opacity .7s;will-change:transform}
 @media (min-width:700px){#dock{left:50%;right:auto;transform:translateX(-50%);width:620px}}
 </style>
 </head>
 <body>
-<div id="loading"><div>⚔️ よみこみちゅう…</div><i><b id="loadBar"></b></i></div>
+<div id="loading"><div id="loadTxt">⚔️ よみこみちゅう…</div><i><b id="loadBar"></b></i></div>
 
 <div id="lobby" class="hide">
   <div class="box" id="lHome">
@@ -200,8 +226,10 @@ img{-webkit-user-drag:none;pointer-events:none}
     </div>
   </div>
   <div class="box hide" id="sel">
-    <div class="logo" style="font-size:26px">キャラをえらんでね</div>
+    <div class="logo" style="font-size:24px">しまとキャラをえらんでね</div>
     <div class="card panel">
+      <div id="stageRow"></div>
+      <div id="stageDesc"></div>
       <div class="grid" id="selGrid"></div>
       <div id="selInfo"></div>
       <div id="diffRow"></div>
@@ -252,14 +280,18 @@ img{-webkit-user-drag:none;pointer-events:none}
 <div id="sheet" class="hide panel"></div>
 <div id="emoBox" class="hide panel"></div>
 <div id="over" class="hide"><div class="box panel" id="overBox"></div></div>
+<div id="cards" class="hide"><div class="ch">🃏 カードを 1まい えらんでね</div><div id="cardRow"></div><div id="cardWait" class="hide"></div></div>
 <div id="toast"></div>
 <div id="cutin"><div class="band"></div><div class="lines"></div><img alt=""><div class="nm"></div></div>
 
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module" src="world3d.js?v=8"></script>
 <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js"></script>
+<script src="mapgen.js?v=8"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
-<script src="icons.js?v=7"></script>
-<script src="sound.js?v=7"></script>
-<script src="game.js?v=7"></script>
+<script src="icons.js?v=8"></script>
+<script src="sound.js?v=8"></script>
+<script src="game.js?v=8"></script>
 <script>
 document.getElementById('bSpeed').innerHTML = gi('fast');
 document.getElementById('bGift').innerHTML = gi('gift');

@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id);
 const rnd = n => Math.floor(Math.random() * n);
 const PRE = 'ctd5-v1-';
-const V = "?v=7";
+const V = "?v=8";
 let MF = null, MAP = null, MAPW = 1274, MAPH = 927, PPU = 26, SN = .766, CS = .643, CW = 52, CH = 40;
 
 // ---------------- data ----------------
@@ -81,12 +81,15 @@ const EN = {
 };
 const BOSS = ['king', 'yeti', 'glub', 'bdemon', 'dragon'], MINI = ['frog', 'monk', 'demon', 'birb', 'gole'];
 const EMOS = ['😘', '❤️', '🥰', '😂', '😮', '😡', '👍', '🙏'];
-const MAXW = 50;
-let HPK = 1.15, BOSSK = .45, SPK = 1, SPD = .68, EDPS = 1.6, WCOST = 1, FLYK = .66;
-const DIFF = { e: { n: 'やさしい', hp: .65, cnt: .85, lk: .6 }, n: { n: 'ふつう', hp: 1.0, cnt: 1.1, lk: 1 }, h: { n: 'むずかしい', hp: 2.2, cnt: 1.5, lk: 1.3 } };
+const MAXW = () => (S && S.maxw) || 50;
+let STAGE = 0;
+let QK = .02, HPK = 1.0, BOSSK = .45, SPK = 1, SPD = .68, EDPS = 1.6, WCOST = 1, FLYK = .66;
+const DIFF = { e: { n: 'やさしい', hp: .65, cnt: .85, lk: .6 }, n: { n: 'ふつう', hp: 1.0, cnt: 1.1, lk: 1 }, h: { n: 'むずかしい', hp: 3.0, cnt: 1.6, lk: 1.4 } };
 let diffKey = localStorage.getItem('ctd5-diff') || 'n';
 const D = () => DIFF[(S && S.diff) || diffKey] || DIFF.n;
-const hpMul = w => HPK * D().hp * (1 + .12 * (w - 1) + .008 * (w - 1) * (w - 1));
+const hpMul = w => HPK * D().hp * ((STAGES[STAGE] || {}).hp || 1) * (1 + .12 * (w - 1) + QK * (w - 1) * (w - 1));
+let INFL = .04;
+const twCost = t => Math.round(TW[t].cost * (1 + INFL * ((S && S.towers && S.towers.length) || 0)));
 const upCost = tw => Math.round(TW[tw.t].cost * .75 * tw.lv);
 const xpNeed = lv => Math.round(30 * Math.pow(lv, 1.55));
 const PORTN = w => w < 4 ? 1 : w < 8 ? 2 : w < 13 ? 3 : w < 19 ? 4 : w < 26 ? 5 : 6;
@@ -187,10 +190,56 @@ function stats(tw) {
   }
   const o = HEX.get(hk(tw.q, tw.r));
   if (o && s.r && !s.buff) { s.hb = .5 * o.h; s.r += s.hb; }
+  if (S && S.mods && s.r && !s.buff) s.r += S.mods.trng;
+  if (S && S.mods) { if (s.chain) s.chain += S.mods.chain; if (s.splash) s.splash *= 1 + S.mods.splash; }
   return s;
 }
 const towerMax = tw => Math.round((300 + 220 * (tw.lv - 1)) * (1 + .04 * ((S && S.wave) || 0)));
-const wallMax = w => Math.round(WL[w.lv - 1].hp * (1 + .04 * ((S && S.wave) || 0)));
+const wallMax = w => Math.round(WL[w.lv - 1].hp * (1 + .04 * ((S && S.wave) || 0)) * (1 + ((S && S.mods && S.mods.whp) || 0)));
+
+
+// ---------------- roguelite cards ----------------
+const newMods = () => ({ tdmg: 0, trng: 0, tspd: 0, type: Array(10).fill(0), whp: 0, trap: 0, hdmg: 0, cd: 0, gold: 0, int: 0, crit: 0, air: 0, boss: 0, slow: 0, burn: 0, xp: 0, chain: 0, splash: 0 });
+const RAR = [{ n: 'ノーマル', c: '#a5b4fc', w: 60 }, { n: 'レア', c: '#5eead4', w: 30 }, { n: 'レジェンド', c: '#fcd34d', w: 10 }];
+const TWE = ['🏹', '💣', '🎯', '🔫', '❄️', '⚡', '🔥', '💰', '🚩', '💤'];
+const CARDS = [
+  { id: 'atk', e: '⚔️', n: 'ぶきみがき', r: 0, d: 'タワーのこうげき +15%', f: m => m.tdmg += .15 },
+  { id: 'atk2', e: '🗡️', n: 'えいゆうのつるぎ', r: 1, d: 'タワーのこうげき +30%', f: m => m.tdmg += .3 },
+  { id: 'rng', e: '🔭', n: 'ぼうえんきょう', r: 0, d: 'タワーのしゃてい +0.4', f: m => m.trng += .4 },
+  { id: 'spd', e: '⏩', n: 'はやうちくんれん', r: 0, d: 'タワーのこうげきそくど +12%', f: m => m.tspd += .12 },
+  { id: 'spd2', e: '⚡', n: 'いなずまのリズム', r: 1, d: 'タワーのこうげきそくど +25%', f: m => m.tspd += .25 },
+  { id: 'crit', e: '💥', n: 'かいしんのいちげき', r: 1, d: '12%のかくりつで ダメージ2ばい', f: m => m.crit += .12 },
+  { id: 'air', e: '🪁', n: 'たいくうレーダー', r: 0, d: 'そらのてきに +40%', f: m => m.air += .4 },
+  { id: 'boss', e: '👑', n: 'ボスキラー', r: 1, d: 'ボスとつよいてきに +35%', f: m => m.boss += .35 },
+  { id: 'slow', e: '🐌', n: 'ねばねばだん', r: 1, d: 'すべてのこうげきが すこしおそくする', f: m => m.slow = Math.min(.4, m.slow + .15) },
+  { id: 'burn', e: '🔥', n: 'ひのこ', r: 0, d: 'すべてのこうげきが もやす', f: m => m.burn += 5 },
+  { id: 'chain', e: '🌩️', n: 'れんさのちから', r: 1, d: 'いかずちが +2たい とびうつる', f: m => m.chain += 2 },
+  { id: 'splash', e: '💣', n: 'おおばくはつ', r: 1, d: 'ばくはつの はんい +40%', f: m => m.splash += .4 },
+  { id: 'wall', e: '🧱', n: 'がんじょうなかべ', r: 0, d: 'かべのHP +50%', f: m => m.whp += .5 },
+  { id: 'trap', e: '🪤', n: 'わなのたつじん', r: 0, d: 'わなのダメージ +60%', f: m => m.trap += .6 },
+  { id: 'hero', e: '🦸', n: 'ヒーローのきあい', r: 0, d: 'ヒーローのこうげき +30%', f: m => m.hdmg += .3 },
+  { id: 'cd', e: '⏳', n: 'まほうのしずく', r: 1, d: 'まほうのクールダウン -15%', f: m => m.cd = Math.min(.5, m.cd + .15) },
+  { id: 'xp', e: '📚', n: 'しゅぎょう', r: 0, d: 'けいけんち +50%', f: m => m.xp += .5 },
+  { id: 'gold', e: '💰', n: 'おたからハンター', r: 0, d: 'てきのコイン +20%', f: m => m.gold += .2 },
+  { id: 'int', e: '🏦', n: 'りそく', r: 1, d: 'Waveごとに もちコインの8%（さいだい150）', f: m => m.int += .08 },
+  { id: 'heart', e: '💖', n: 'おしろのしゅうり', r: 0, d: 'おしろ ❤️ +4', now: () => S.hearts = Math.min(40, S.hearts + 4) },
+  { id: 'cash', e: '🪙', n: 'ふくびき', r: 0, d: 'すぐに コイン +(100 + Wave×12)', now: () => { const v = 100 + S.wave * 12; S.gold = S.gold.map(x => x + v); } },
+  { id: 'god', e: '🌈', n: 'めがみのかご', r: 2, d: 'タワー +25% · しゃてい +0.3 · ヒーロー +25%', f: m => { m.tdmg += .25; m.trng += .3; m.hdmg += .25; } },
+  { id: 'storm', e: '🌪️', n: 'あらしのよび', r: 2, d: 'こうげきそくど +35% · かいしん +10%', f: m => { m.tspd += .35; m.crit += .1; } },
+  { id: 'fort', e: '🏰', n: 'ようさいか', r: 2, d: 'かべHP +100% · ❤️+6', f: m => m.whp += 1, now: () => S.hearts = Math.min(40, S.hearts + 6) },
+  ...TW.map((B, i) => ({ id: 't' + i, e: TWE[i], n: B.n + 'きょうか', r: 0, d: `${B.n}が +50% つよくなる`, f: m => m.type[i] += .5, tw: i })).filter(c => c.tw !== 7 && c.tw !== 8),
+];
+const CARD = Object.fromEntries(CARDS.map(c => [c.id, c]));
+function rollCards(n = 3) {
+  const out = [], have = new Set(S.towers.map(t => t.t));
+  for (let guard = 0; out.length < n && guard < 200; guard++) {
+    const r = Math.random() * 100, rr = r < RAR[2].w ? 2 : r < RAR[2].w + RAR[1].w ? 1 : 0;
+    const pool = CARDS.filter(c => c.r === rr && !out.includes(c.id) && (c.tw === undefined || have.has(c.tw)));
+    if (pool.length) out.push(pool[rnd(pool.length)].id);
+  }
+  return out;
+}
+function applyCard(id, p, load) { const c = CARD[id]; if (!c) return; if (c.f) c.f(S.mods); if (c.now && !load) c.now(p); }
 
 // ---------------- state ----------------
 let S = null, role = 'solo', me = 0, peer = null, conn = null, uid = 0, fxq = [];
@@ -207,11 +256,11 @@ function newHero(k, x, y) { return { k, x, y, lv: 1, xp: 0, cds: [0, 0, 0, 0, 0]
 function freshState(heroKeys) {
   return { wave: 0, status: 'build', hearts: 20, gold: heroKeys.map(() => role === 'solo' ? 480 : 340), towers: [], walls: [], traps: [], enemies: [], spawn: [], spawnT: 0,
     heroes: heroKeys.map((k, i) => { const p = heroStart(i); return newHero(k, p.x, p.y); }), shieldT: 0, buffT: 0, ready: [0, 0], speed: 1,
-    love: { usedW: -99, p: [-99, -99] }, time: 0, solo: role === 'solo', zones: [], clones: [], pend: [], wt: 1, diff: diffKey, slowT: 0, np: 1 };
+    love: { usedW: -99, p: [-99, -99] }, time: 0, solo: role === 'solo', stage: STAGE, maxw: STAGES[STAGE].waves, mods: newMods(), cards: [], offer: [null, null], picked: [1, 1], zones: [], clones: [], pend: [], wt: 1, diff: diffKey, slowT: 0, np: 1 };
 }
 function fx(o) { fxq.push(o); if (scene) scene.fx(o); }
 function msg(p, s) { fx({ k: 'msg', p, s }); }
-let ECO = 1.1;
+let ECO = 1.0;
 function addGold(g) { g *= ECO; if (S.solo) S.gold[0] += Math.round(g * 1.4); else { S.gold[0] += Math.round(g); S.gold[1] += Math.round(g); } }
 
 function rebuildOcc() {
@@ -273,10 +322,13 @@ function endWave() {
     if (g) { S.gold[t.own] += g; fx({ k: 'txt', x: t.x, y: t.y, s: `+${g}🪙`, c: '#ffe066' }); }
     if (s.heal) { S.hearts = Math.min(40, S.hearts + 1); fx({ k: 'txt', x: t.x, y: t.y, s: '+1❤️', c: '#ff8fab' }); }
   }
+  if (S.mods.int) S.gold = S.gold.map(x => x + Math.min(150, Math.floor(x * S.mods.int)));
   repairAll();
   fx({ k: 'banner', s: `Wave ${S.wave} クリア！ +${bonus}🪙\n🔧 かべとタワーを なおしたよ` });
-  S.status = S.wave >= MAXW ? 'win' : 'build';
+  S.status = S.wave >= MAXW() ? 'win' : 'build';
+  if (S.status === 'win') saveStars();
   S.zones = []; S.clones = []; S.pend = [];
+  if (S.status === 'build') { S.offer = S.heroes.map(() => rollCards()); S.picked = S.heroes.map(() => 0); }
   relink();
   saveGame();
 }
@@ -284,12 +336,12 @@ function repairAll() { for (const t of S.towers) t.hp = t.max = towerMax(t); for
 function saveGame() {
   if (role === 'guest') return;
   try {
-    localStorage.setItem('ctd5-save', JSON.stringify({ diff: S.diff, wave: S.wave, hearts: S.hearts, gold: S.gold, solo: S.solo,
+    localStorage.setItem('ctd6-save', JSON.stringify({ stage: S.stage, cards: S.cards, diff: S.diff, wave: S.wave, hearts: S.hearts, gold: S.gold, solo: S.solo,
       towers: S.towers.map(t => [t.t, t.q, t.r, t.lv, t.br, t.own, t.spent]), walls: S.walls.map(w => [w.q, w.r, w.lv, w.own, w.spent]), traps: S.traps.map(p => [p.t, p.q, p.r, p.lv, p.own, p.spent]),
       heroes: S.heroes.map(h => [h.k, h.lv, h.xp]) }));
   } catch (e) {}
 }
-function loadSave() { try { return JSON.parse(localStorage.getItem('ctd5-save')); } catch (e) { return null; } }
+function loadSave() { try { return JSON.parse(localStorage.getItem('ctd6-save')); } catch (e) { return null; } }
 
 function hurt(e, amt, src) {
   if (e.hp <= 0) return;
@@ -297,6 +349,16 @@ function hurt(e, amt, src) {
   if (E.armor && src && src.arrow && !src.pierce) amt *= .45;
   if (e.stunT > 0) amt *= (src && src.moonCombo) ? 3 : 1.4;
   if (E.boss === 2 && src && src.spell) amt *= .6;
+  const M = S.mods;
+  if (M && src) {
+    if (src.tw !== undefined) amt *= 1 + M.tdmg + M.type[src.tw];
+    else if (src.hero !== undefined && !src.spell) amt *= 1 + M.hdmg;
+    if (src.trap) amt *= 1 + M.trap;
+    if (E.fly) amt *= 1 + M.air;
+    if (E.boss || e.af & 32) amt *= 1 + M.boss;
+    if (M.crit && !src.spell && !src.trap && Math.random() < M.crit) { amt *= 2; if (Math.random() < .25) fx({ k: 'crit', x: r2(e.x), y: r2(e.y) }); }
+    if (!src.spell && !src.trap && (M.slow || M.burn) && amt > 0) { if (M.slow) { e.slowT = Math.max(e.slowT, 1); e.slowF = Math.max(e.slowF, M.slow); } if (M.burn) { e.burnT = 2; e.burnD = Math.max(e.burnD, M.burn * (1 + S.wave * .05)); } }
+  }
   if (e.sh > 0) { const a = Math.min(e.sh, amt * (src && src.spell ? .5 : 1)); e.sh -= a; amt -= a; if (e.sh <= 0) fx({ k: 'shbreak', id: e.id }); }
   e.hp -= amt;
   if (src && src.hero !== undefined) e.last = src.hero;
@@ -388,7 +450,7 @@ function castSpell(p, slot) {
       f.pts = pts; break;
     }
   }
-  h.cds[slot] = sp.cd; h.atkT = .5;
+  h.cds[slot] = sp.cd * (1 - S.mods.cd); h.atkT = .5;
   if (slot === 4) { S.slowT = .9; fx({ k: 'cutin', h: h.k, s: slot, p }); }
   fx(f);
 }
@@ -469,8 +531,8 @@ function step(dt) {
   for (const p of S.traps) {
     const T = TR[p.t], m = Math.pow(1.6, p.lv - 1) * (1 + .03 * S.wave);
     const inH = S.enemies.filter(e => e.hp > 0 && !EN[e.ty].fly && Math.abs(e.x - p.x) < .55 && Math.abs(e.y - p.y) < .55);
-    if (T.dps) for (const e of inH) { hurt(e, T.dps * m * dt, {}); if (T.slow) affect(e, { slow: Math.min(.7, T.slow + .05 * (p.lv - 1)) }); }
-    if (T.boom) { p.cd = (p.cd || 0) - dt; if (p.cd <= 0 && inH.length) { p.cd = T.cd; for (const e of enemiesNear(p, 1.25, 0)) hurt(e, T.boom * m, {}); fx({ k: 'trapboom', x: r2(p.x), y: r2(p.y) }); } }
+    if (T.dps) for (const e of inH) { hurt(e, T.dps * m * dt, { trap: 1 }); if (T.slow) affect(e, { slow: Math.min(.7, T.slow + .05 * (p.lv - 1)) }); }
+    if (T.boom) { p.cd = (p.cd || 0) - dt; if (p.cd <= 0 && inH.length) { p.cd = T.cd; for (const e of enemiesNear(p, 1.25, 0)) hurt(e, T.boom * m, { trap: 1 }); fx({ k: 'trapboom', x: r2(p.x), y: r2(p.y) }); } }
   }
   // zones & pending hits
   for (const z of S.zones) for (const e of enemiesNear(z, z.r)) { hurt(e, z.dps * dt, { spell: 1, hero: z.p }); if (z.slow) affect(e, { slow: z.slow }); if (z.pull) { const dx = z.x - e.x, dy = z.y - e.y, L = Math.hypot(dx, dy); if (L > .2) { e.x += dx / L * 1.2 * dt; e.y += dy / L * 1.2 * dt; const h0 = hexAt(e.x, e.y); if (h0 && PASS[h0.t] && h0.k !== e.ek) { e.ek = h0.k; e.nk = null; } } } }
@@ -482,12 +544,12 @@ function step(dt) {
   // towers
   for (const tw of S.towers) {
     const s = tw.s; if (!s.d && !s.slow && !s.sleep) continue;
-    tw.cd = (tw.cd || 0) - dt * tw.rm * (S.buffT > 0 ? 1.6 : 1); if (tw.cd > 0) continue;
+    tw.cd = (tw.cd || 0) - dt * tw.rm * (S.buffT > 0 ? 1.6 : 1) * (1 + S.mods.tspd); if (tw.cd > 0) continue;
     const inR = enemiesNear(tw, s.r, s.air);
     if (!inR.length) { tw.cd = 0; continue; }
     tw.cd = s.rt;
     inR.sort(s.strong ? (a, b) => b.hp - a.hp : (a, b) => a.rem - b.rem);
-    const dmg = s.d * (tw.iceCombo ? 2 : 1), src = { ...s, moonCombo: tw.moonCombo, burnCombo: tw.burnCombo };
+    const dmg = s.d * (tw.iceCombo ? 2 : 1), src = { ...s, moonCombo: tw.moonCombo, burnCombo: tw.burnCombo, tw: tw.t };
     if (s.aoe) { for (const e of inR) { if (s.d) hurt(e, dmg, src); affect(e, src); } fx({ k: 'ring', x: tw.x, y: tw.y, r: s.r, c: TW[tw.t].col, tid: tw.id }); }
     else if (s.chain) {
       let cur = inR[0]; const done = new Set(), pts = [[tw.x, tw.y]];
@@ -510,7 +572,7 @@ function step(dt) {
   for (const e of S.enemies) {
     const E = EN[e.ty];
     if (e.hp <= 0) {
-      const g = E.g * (e.af & 32 ? 3 : 1); addGold(g); gainXp(g * .7, e.last);
+      const g = Math.round(E.g * (e.af & 32 ? 3 : 1) * (1 + S.mods.gold)); addGold(g); gainXp(g * .7 * (1 + S.mods.xp), e.last);
       fx({ k: 'pop', x: r2(e.x), y: r2(e.y), ty: e.ty, g, el: e.af & 32 });
       if (E.split) for (let k = 0; k < 8; k++) keep.push(detached(E.split, e));
       continue;
@@ -536,8 +598,8 @@ function handle(p, a) {
     case 'build': {
       const B = TW[a.t]; if (!B || over || !canBuild('t', o)) return;
       if (S.status === 'wave' && enemyOnHex(o)) return msg(p, 'てきがいるところには たてられないよ');
-      if (S.gold[p] < B.cost) return msg(p, 'コインがたりないよ 🥲');
-      S.gold[p] -= B.cost; const tw = { id: ++uid, t: a.t, q: o.q, r: o.r, lv: 1, br: 0, own: p, spent: B.cost, cd: 0 }; tw.hp = tw.max = towerMax(tw); T.push(tw); relink(); fx({ k: 'build', x: o.x, y: o.y });
+      const cost = twCost(a.t); if (S.gold[p] < cost) return msg(p, 'コインがたりないよ 🥲');
+      S.gold[p] -= cost; const tw = { id: ++uid, t: a.t, q: o.q, r: o.r, lv: 1, br: 0, own: p, spent: cost, cd: 0 }; tw.hp = tw.max = towerMax(tw); T.push(tw); relink(); fx({ k: 'build', x: o.x, y: o.y });
       break;
     }
     case 'wall': {
@@ -577,11 +639,12 @@ function handle(p, a) {
       break;
     }
     case 'cast': castSpell(p, a.s); break;
-    case 'ready': if (S.status !== 'build') return; S.ready[p] = 1; if (S.solo || (S.ready[0] && S.ready[1])) startWave(); else msg(1 - p, '✅ あいてはじゅんびOK'); break;
+    case 'card': { if (S.picked[p] || !S.offer[p] || !S.offer[p].includes(a.id)) return; S.picked[p] = 1; S.cards.push(a.id); applyCard(a.id, p); relink(); repairAll(); fx({ k: 'card', p, id: a.id }); saveGame(); break; }
+    case 'ready': if (S.status !== 'build') return; if (!S.picked[p]) return msg(p, 'カードをえらんでね 🃏'); S.ready[p] = 1; if (S.solo || (S.ready[0] && S.ready[1])) startWave(); else msg(1 - p, '✅ あいてはじゅんびOK'); break;
     case 'gift': { const n = Math.min(a.n | 0, Math.floor(S.gold[p])); if (n <= 0 || S.solo) return; S.gold[p] -= n; S.gold[1 - p] += n; fx({ k: 'gift', p, n }); break; }
     case 'emo': if (EMOS.includes(a.s)) fx({ k: 'emo', s: a.s, p }); break;
     case 'speed': S.speed = S.speed === 1 ? 2 : 1; break;
-    case 'restart': if (['lose', 'win'].includes(S.status)) { const ks = S.heroes.map(h => h.k); S = freshState(ks); relink(); fx({ k: 'restart' }); } break;
+    case 'restart': if (['lose', 'win'].includes(S.status)) { const ks = S.heroes.map(h => h.k); S = freshState(ks); S.offer = S.heroes.map(() => rollCards()); S.picked = S.heroes.map(() => 0); relink(); fx({ k: 'restart' }); } break;
   }
 }
 
@@ -590,7 +653,7 @@ function send(o) { if (conn && conn.open) try { conn.send(o); } catch (e) {} }
 const r2 = v => Math.round(v * 100) / 100;
 function snapshot() {
   const sm = S.speed * (S.slowT > 0 ? .3 : 1);
-  return { t: 's', df: S.diff, w: S.wave, st: S.status, h: S.hearts, g: S.gold.map(Math.floor), sh: Math.ceil(S.shieldT), bf: Math.ceil(S.buffT), rd: S.ready, sp: S.speed, lu: S.love.usedW, np: S.np,
+  return { t: 's', df: S.diff, w: S.wave, st: S.status, h: S.hearts, g: S.gold.map(Math.floor), sh: Math.ceil(S.shieldT), bf: Math.ceil(S.buffT), rd: S.ready, sp: S.speed, lu: S.love.usedW, np: S.np, sg: S.stage, mw: S.maxw, of: S.offer, pk: S.picked, cd2: S.cards, md: S.mods,
     lp: [S.time - S.love.p[0] <= 3 ? 1 : 0, S.time - S.love.p[1] <= 3 ? 1 : 0], wt: S.wt, wl: S.spawn.length + S.enemies.length,
     he: S.heroes.map(h => [h.k, r2(h.x), r2(h.y), h.lv, Math.floor(h.xp), h.f, h.fl, h.a, r2(h.atkT), h.cds.map(c => Math.ceil(c))]),
     cl: S.clones.map(c => [c.k, r2(c.x), r2(c.y), c.f, c.fl, r2(c.atkT)]),
@@ -606,7 +669,7 @@ function onSnapshot(m) {
   const en = m.en.map(([id, ty, x, y, hp, max, ph, f, vx, vy]) => { const o = guestEn.get(id); return { id, ty, x, y, px: o ? o.px : x, py: o ? o.py : y, hp, max, ph, stunT: f & 1, slowT: f & 2, burnT: f & 4, sh: f & 8, af: f & 112, at: f & 128, vx, vy }; });
   guestEn = new Map(en.map(e => [e.id, e]));
   const prevHeroes = S && S.heroes;
-  S = { diff: m.df, wave: m.w, status: m.st, hearts: m.h, gold: m.g, shieldT: m.sh, buffT: m.bf, ready: m.rd, speed: m.sp, love: { usedW: m.lu, pend: m.lp }, wt: m.wt, wl: m.wl, solo: false, np: m.np,
+  S = { diff: m.df, wave: m.w, status: m.st, hearts: m.h, gold: m.g, shieldT: m.sh, buffT: m.bf, ready: m.rd, speed: m.sp, love: { usedW: m.lu, pend: m.lp }, wt: m.wt, wl: m.wl, solo: false, np: m.np, stage: m.sg, maxw: m.mw, offer: m.of, picked: m.pk, cards: m.cd2, mods: m.md,
     heroes: m.he.map(([k, x, y, lv, xp, f, fl, a, atkT, cds], i) => { const o = prevHeroes && prevHeroes[i]; return { k, x, y, lv, xp, f, fl, a, atkT, cds, vx: o ? o.vx ?? x : x, vy: o ? o.vy ?? y : y }; }),
     clones: m.cl.map(([k, x, y, f, fl, atkT]) => ({ k, x, y, f, fl, atkT })), enemies: en, zones: m.zn.map(([x, y, r, c]) => ({ x, y, r, c })),
     towers: m.tw.map(([id, t, q, r, lv, br, own, spent, hp, max]) => { const c = hxy(q, r); return { id, t, q, r, x: c.x, y: c.y, lv, br, own, spent, hp, max }; }),
@@ -623,8 +686,9 @@ function wire(c) {
   c.on('open', () => { send({ t: 'hello', hero: myHero }); if (role === 'host') showSelect(); });
   c.on('data', m => {
     if (!m || typeof m !== 'object') return;
-    if (m.t === 'hello' || m.t === 'pick') { partnerHero = HEROES[m.hero] ? m.hero : 'mike'; renderSelect(); if (m.t === 'hello' && role === 'guest') showSelect(); }
-    else if (m.t === 'begin' && role === 'guest') { enterGame(); }
+    if (m.t === 'hello' || m.t === 'pick') { partnerHero = HEROES[m.hero] ? m.hero : 'mike'; renderSelect(); if (m.t === 'hello' && role === 'guest') showSelect(); if (role === 'host') send({ t: 'stage', s: selStage }); }
+    else if (m.t === 'begin' && role === 'guest') { loadStage(m.s || 0).then(enterGame); }
+    else if (m.t === 'stage' && role === 'guest') { selStage = m.s; renderSelect(); }
     else if (role === 'host' && m.t === 'a') handle(1, m.a);
     else if (role === 'host' && m.t === 'pos' && S && S.heroes[1]) { const h = S.heroes[1]; h.x = m.x; h.y = m.y; h.f = m.f; h.fl = m.fl; h.a = m.m; }
     else if (role === 'guest' && m.t === 's') onSnapshot(m);
@@ -654,7 +718,18 @@ function solo() { role = 'solo'; me = 0; showSelect(); }
 // ---------------- lobby / select UI ----------------
 function showLobby(id) { $('lobby').classList.remove('hide'); ['lHome', 'lWait', 'sel', 'credits'].forEach(s => $(s).classList.toggle('hide', s !== id)); }
 function showSelect() { showLobby('sel'); renderSelect(); }
+let selStage = +(localStorage.getItem('ctd6-stage') || 0) || 0;
+const stars = () => { try { return JSON.parse(localStorage.getItem('ctd6-stars')) || {}; } catch (e) { return {}; } };
+const unlocked = i => i === 0 || (stars()[i - 1] || 0) > 0 || localStorage.getItem('ctd6-all');
+function saveStars() { if (role === 'guest' || !S) return; const st = stars(), n = S.hearts >= 18 ? 3 : S.hearts >= 10 ? 2 : 1; st[S.stage] = Math.max(st[S.stage] || 0, n); try { localStorage.setItem('ctd6-stars', JSON.stringify(st)); } catch (e) {} }
+function renderStages() {
+  const st = stars(), box = $('stageRow');
+  box.innerHTML = STAGES.map(s => { const lock = !unlocked(s.id); return `<button class="stg ${s.id === selStage ? 'on' : ''} ${lock ? 'lock' : ''} t-${s.theme}" data-s="${s.id}"><span class="se">${lock ? '🔒' : s.e}</span><b>${s.n}</b><small>Wave ${s.waves}</small><i>${'★'.repeat(st[s.id] || 0)}${'☆'.repeat(3 - (st[s.id] || 0))}</i></button>`; }).join('');
+  box.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { if (role === 'guest') return; const i = +b.dataset.s; if (!unlocked(i)) return toast('まえのしまを クリアすると ひらくよ'); selStage = i; try { localStorage.setItem('ctd6-stage', i); } catch (e) {} send({ t: 'stage', s: i }); renderSelect(); });
+  $('stageDesc').textContent = STAGES[selStage].desc;
+}
 function renderSelect() {
+  renderStages();
   const g = $('selGrid');
   g.innerHTML = HKEYS.map(k => { const H = HEROES[k]; return `<button class="hc ${k === myHero ? 'me' : ''} ${role !== 'solo' && k === partnerHero ? 'them' : ''}" data-h="${k}"><span class="tag">${H.e}</span><img src="p_${k}.webp${V}"><b>${H.n}</b><small>${H.role}</small></button>`; }).join('');
   g.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { myHero = b.dataset.h; try { localStorage.setItem('ctd2-hero', myHero); } catch (e) {} send({ t: 'pick', hero: myHero }); renderSelect(); });
@@ -668,14 +743,16 @@ function renderSelect() {
   $('bStart').classList.toggle('hide', role === 'guest'); $('bStart').disabled = role === 'host' && !partnerHero;
   $('bStart').innerHTML = role === 'guest' ? '' : gi('play') + ' はじめから';
   $('bContinue').classList.toggle('hide', !save || role === 'guest' || (save.solo !== (role === 'solo')));
-  if (save) $('bContinue').innerHTML = `${gi('crown')} つづきから（Wave ${save.wave}）`;
+  if (save) $('bContinue').innerHTML = `${gi('crown')} つづきから（${(STAGES[save.stage || 0] || STAGES[0]).e} Wave ${save.wave}）`;
   if (role === 'guest') $('selInfo').innerHTML += '<div class="partner">🎮 あいてが スタートするのを まってね</div>';
 }
-function beginGame(cont) {
+async function beginGame(cont) {
   const keys = role === 'solo' ? [myHero] : [myHero, partnerHero || 'mike'];
-  S = freshState(keys);
   const sv = cont && loadSave();
+  await loadStage(sv ? (sv.stage || 0) : selStage);
+  S = freshState(keys);
   if (sv) {
+    S.cards = sv.cards || []; for (const c of S.cards) applyCard(c, 0, true);
     S.wave = sv.wave; S.hearts = sv.hearts; if (sv.diff) S.diff = sv.diff; S.gold = sv.gold.slice(0, keys.length);
     const own = o => Math.min(o, keys.length - 1);
     S.towers = sv.towers.map(([t, q, r, lv, br, o, spent]) => ({ id: ++uid, t, q, r, lv, br, own: own(o), spent, cd: 0 }));
@@ -686,7 +763,8 @@ function beginGame(cont) {
   }
   for (const p of S.traps) { const c = hxy(p.q, p.r); p.x = c.x; p.y = c.y; }
   relink(); repairAll();
-  send({ t: 'begin' });
+  if (!sv) { S.offer = S.heroes.map(() => rollCards()); S.picked = S.heroes.map(() => 0); }
+  send({ t: 'begin', s: STAGE });
   enterGame();
 }
 $('bStart').onclick = () => beginGame(false);
@@ -724,7 +802,7 @@ function openBuild(o) {
   if (!canBuild(buildTab, o)) buildTab = canBuild('w', o) ? 'w' : 't';
   let h = sheetHead('たてる', g) + `<div class="tabs">${tabs.map(([k, ic, n]) => `<button data-tab="${k}" class="${k === buildTab ? 'on' : ''} ${canBuild(k, o) ? '' : 'no'}">${gi(ic)}${n}</button>`).join('')}</div>`;
   if (buildTab === 't') {
-    h += `<div class="grid5">` + TW.map((B, i) => `<button class="tcard ${g < B.cost ? 'no' : ''}" data-t="${i}"><div class="ti" style="${towerIcon(i, 0, 60)}"></div><span>${esc(B.n)}</span>${coin(B.cost)}</button>`).join('') + `</div>`;
+    h += `<div class="grid5">` + TW.map((B, i) => `<button class="tcard ${g < twCost(i) ? 'no' : ''}" data-t="${i}"><div class="ti" style="${towerIcon(i, 0, 60)}"></div><span>${esc(B.n)}</span>${coin(twCost(i))}</button>`).join('') + `</div>`;
     h += `<div class="desc" id="tdesc">${o.h ? `⛰️ たかいところ：しゃてい +${(.5 * o.h).toFixed(1)}` : 'タワーをえらんでね'}</div>`;
   } else if (buildTab === 'w') {
     const c = Math.round(WL[0].cost * WCOST);
@@ -736,7 +814,7 @@ function openBuild(o) {
   sh.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { if (!canBuild(b.dataset.tab, o)) return toast(b.dataset.tab === 't' ? 'タワーは たいらなくさちに たてよう' : 'ここには たてられないよ'); buildTab = b.dataset.tab; openBuild(o); });
   sh.querySelectorAll('[data-t]').forEach(b => b.onclick = () => {
     const i = +b.dataset.t, B = TW[i];
-    if (S.gold[me] < B.cost) { $('tdesc').textContent = `${B.n}：${B.desc} · コインがたりないよ`; return; }
+    if (S.gold[me] < twCost(i)) { $('tdesc').textContent = `${B.n}：${B.desc} · コインがたりないよ`; return; }
     act({ a: 'build', t: i, q: o.q, r: o.r }); closeSheet();
   });
   sh.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { act({ a: 'wall', q: o.q, r: o.r }); closeSheet(); });
@@ -840,7 +918,7 @@ function renderSpells() {
   $('portLv').textContent = `Lv${h.lv}`;
   $('portXp').style.width = (h.lv >= 10 ? 100 : Math.min(100, h.xp / xpNeed(h.lv) * 100)) + '%';
 }
-$('bReady').onclick = () => { if (S && S.status === 'build') act({ a: 'ready' }); };
+$('bReady').onclick = () => { if (!S || S.status !== 'build') return; if (S.picked && !S.picked[me]) { cardKey = ''; renderCards(); return; } act({ a: 'ready' }); };
 $('bSpeed').onclick = () => act({ a: 'speed' });
 $('bGift').onclick = () => {
   if (!S || S.solo) return toast('ひとりのときは いらないよ');
@@ -867,7 +945,15 @@ const JOY = { x: 0, y: 0, on: false };
   j.addEventListener('pointerup', end); j.addEventListener('pointercancel', end);
 }
 
-let overKey = '';
+let overKey = '', cardKey = '', cardHidden = false;
+function renderCards() {
+  const box = $('cards'), off = S.offer && S.offer[me], need = S.status === 'build' && off && S.picked && !S.picked[me];
+  if (!need) { box.classList.add('hide'); cardKey = ''; return; }
+  const k = S.wave + ':' + off.join(); if (k === cardKey) return; cardKey = k;
+  $('cardRow').innerHTML = off.map(id => { const c = CARD[id], r = RAR[c.r]; return `<button class="cardx" data-c="${id}" style="--rc:${r.c}"><span class="ce">${c.e}</span><b>${esc(c.n)}</b><small>${esc(c.d)}</small><em>${r.n}</em></button>`; }).join('');
+  $('cardRow').querySelectorAll('[data-c]').forEach(b => b.onclick = () => { act({ a: 'card', id: b.dataset.c }); box.classList.add('hide'); Snd.play('up'); });
+  $('cardWait').classList.add('hide'); box.classList.remove('hide'); Snd.play('coin');
+}
 function renderHud() {
   if (!S) return;
   $('hHeart').innerHTML = `${gi('castle')}<b>${S.hearts}</b>` + (S.shieldT > 0 ? '🛡️' : '');
@@ -875,13 +961,14 @@ function renderHud() {
   $('hPart').classList.toggle('hide', !!(S.solo || !S.heroes[1 - me]));
   if (!S.solo && S.heroes[1 - me]) $('hPart').innerHTML = `<img src="p_${S.heroes[1 - me].k}.webp${V}"><b>Lv${S.heroes[1 - me].lv}</b><small>${gi('coin')}${Math.floor(S.gold[1 - me] || 0)}</small>`;
   const wl = S.wl ?? (S.spawn.length + S.enemies.length), wt = S.wt || 1;
-  $('hWave').innerHTML = `<b>WAVE ${S.wave}</b><small>/${MAXW}</small>` + (S.status === 'wave' ? `<em>のこり ${wl}</em>` : '') + (S.buffT > 0 ? '🎵' : '');
-  $('prog').firstChild.style.width = (S.status === 'wave' ? Math.max(0, Math.min(1, 1 - wl / wt)) * 100 : S.wave / MAXW * 100) + '%';
+  $('hWave').innerHTML = `<b>WAVE ${S.wave}</b><small>/${MAXW()}</small>` + (S.status === 'wave' ? `<em>のこり ${wl}</em>` : '') + (S.buffT > 0 ? '🎵' : '');
+  $('prog').firstChild.style.width = (S.status === 'wave' ? Math.max(0, Math.min(1, 1 - wl / wt)) * 100 : S.wave / MAXW() * 100) + '%';
   const r = $('bReady');
-  if (S.status === 'build') { const mine = S.ready[me], other = S.ready[1 - me]; r.disabled = !!mine; r.classList.remove('hide'); r.innerHTML = mine ? '⏳ あいてをまってるよ' : (other ? `${gi('swords')} スタート（あいてOK）` : `${gi('swords')} Wave ${S.wave + 1} スタート`); }
+  if (S.status === 'build' && S.picked && !S.picked[me]) { r.disabled = false; r.classList.remove('hide'); r.innerHTML = '🃏 カードをえらぶ'; }
+  else if (S.status === 'build') { const mine = S.ready[me], other = S.ready[1 - me]; r.disabled = !!mine; r.classList.remove('hide'); r.innerHTML = mine ? '⏳ あいてをまってるよ' : (other ? `${gi('swords')} スタート（あいてOK）` : `${gi('swords')} Wave ${S.wave + 1} スタート`); }
   else r.classList.add('hide');
   $('bSpeed').classList.toggle('on', S.speed === 2);
-  renderSpells();
+  renderSpells(); renderCards();
   const k = S.status + S.wave;
   if (k === overKey) return; overKey = k;
   const ov = $('over'), box = $('overBox');
@@ -889,11 +976,12 @@ function renderHud() {
   closeSheet(); Snd.play(S.status === 'win' ? 'win' : 'lose');
   const ports = `<div class="heroes6">${S.heroes.map(h => `<img src="p_${h.k}.webp${V}">`).join('')}</div>`;
   box.innerHTML = S.status === 'win'
-    ? `${ports}<h1>ぜんぶクリア！🎉</h1><p>Wave ${MAXW} までまもりきった！<br>ふたりなら なんでものりこえられる 💞</p><button class="gold" data-r>🔁 もういちど</button>`
+    ? `${ports}<h1>${STAGES[S.stage || 0].e} クリア！🎉</h1><div class="starz">${'★'.repeat(S.hearts >= 18 ? 3 : S.hearts >= 10 ? 2 : 1)}</div><p>${STAGES[S.stage || 0].n}を まもりきった！<br>ふたりなら なんでものりこえられる 💞</p>${isAuth() ? '<button class="gold" data-n>🏝️ つぎのしまへ</button>' : ''}<button class="glass" data-r>🔁 もういちど</button>`
     : `${ports}<h1>まけちゃった…</h1><p>Wave ${S.wave} でおしろがこわれた。<br>かべで みちをながくして、タワーのコンボ（❄️+たいほう、⚡+🔥、💤+カタパルト）をためしてみて！</p><button class="gold" data-r>🔁 さいしょから</button><button class="glass" data-c>💾 Wave ${Math.max(0, S.wave - 1)} からやりなおす</button>`;
   ov.classList.remove('hide');
-  box.querySelector('[data-r]').onclick = () => { if (isAuth()) { const ks = S.heroes.map(h => h.k); S = freshState(ks); relink(); scene.resetWorld(); } else act({ a: 'restart' }); };
+  box.querySelector('[data-r]').onclick = () => { if (isAuth()) handle(me, { a: 'restart' }); else act({ a: 'restart' }); };
   const c = box.querySelector('[data-c]'); if (c) c.onclick = () => { if (isAuth()) beginGame(true); };
+  const nx = box.querySelector('[data-n]'); if (nx) nx.onclick = () => { selStage = Math.min(STAGES.length - 1, (S.stage || 0) + 1); try { localStorage.setItem('ctd6-stage', selStage); } catch (e) {} ov.classList.add('hide'); $('app').classList.add('hide'); showSelect(); send({ t: 'stage', s: selStage }); };
 }
 
 // ---------------- cut-in & minimap ----------------
@@ -910,12 +998,17 @@ function cutin(f) {
   if (navigator.vibrate) try { navigator.vibrate([30, 40, 60]); } catch (e) {}
 }
 const mini = { c: null, base: null, sc: 0 };
-function miniInit(img) {
+const MINIC = { grass: { land: '#7cc45a', forest: '#3f8a3c', mtn: '#8b8f86', sea: '#2d79b8' }, snow: { land: '#e6eef8', forest: '#7fa391', mtn: '#9aa6b5', sea: '#7fb2d4' }, desert: { land: '#e6c48a', forest: '#a7a05a', mtn: '#a58a66', sea: '#2d79b8' }, volcano: { land: '#6e5b55', forest: '#4b3f3a', mtn: '#3b3433', sea: '#c2410c' } };
+function miniBase() {
   const cv = $('mini'), w = 116, sc = w / MAPW, h = Math.round(MAPH * sc);
   cv.width = w * 2; cv.height = h * 2; cv.style.height = h + 'px'; mini.c = cv; mini.sc = sc * 2;
-  const b = document.createElement('canvas'); b.width = cv.width; b.height = cv.height; const g = b.getContext('2d');
-  g.drawImage(img, 0, 0, b.width, b.height);
+  const b = document.createElement('canvas'); b.width = cv.width; b.height = cv.height; const g = b.getContext('2d'), C = MINIC[MAP.theme] || MINIC.grass, k = mini.sc;
+  g.fillStyle = C.sea; g.fillRect(0, 0, b.width, b.height);
+  for (const o of HEX.values()) { if (o.t === 'water' || o.t === 'sea') continue; g.fillStyle = o.t === 'goal' ? '#5b7bd5' : o.t === 'portal' ? '#b197fc' : C[o.t] || C.land; if (o.t === 'land' || o.t === 'ramp') g.globalAlpha = .75 + o.h * .12; g.beginPath(); g.arc(sx(o.x) * k, sy(o.x, o.y) * k, PPU * 1.15 * k, 0, 7); g.fill(); g.globalAlpha = 1; }
   mini.base = b;
+}
+function miniInit() {
+  const cv = $('mini'); miniBase();
   const jump = e => { const r = cv.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * MAPW, y = (e.clientY - r.top) / r.height * MAPH; if (scene) { scene.follow = false; scene.cameras.main.centerOn(x, y); } };
   cv.addEventListener('pointerdown', e => { e.stopPropagation(); jump(e); cv.setPointerCapture(e.pointerId); });
   cv.addEventListener('pointermove', e => { if (e.buttons) jump(e); });
@@ -951,7 +1044,7 @@ class Main extends Phaser.Scene {
   constructor() { super('main'); }
   preload() {
     this.load.on('progress', v => $('loadBar').style.width = (v * 100) + '%');
-    for (let i = 0; i < MAP.tiles[0]; i++) for (let j = 0; j < MAP.tiles[1]; j++) this.load.image(`mt_${i}_${j}`, `mt_${i}_${j}.webp${V}`); this.load.image('mini', 'mini.webp' + V); this.load.image('town', 'town.webp' + V);
+     this.load.image('town', 'town.webp' + V);
     this.load.spritesheet('towers', 'towers.webp' + V, { frameWidth: MF.towers.fw, frameHeight: MF.towers.fh });
     this.load.spritesheet('struct', 'struct.webp' + V, { frameWidth: MF.struct.fw, frameHeight: MF.struct.fh });
     for (const [k, v] of Object.entries(MF.heroes)) this.load.spritesheet('h_' + k, `h_${k}.webp${V}`, { frameWidth: v.fw, frameHeight: v.fh });
@@ -967,12 +1060,8 @@ class Main extends Phaser.Scene {
     for (const [k, v] of Object.entries(MF.efx || {})) this.anims.create({ key: 'E_' + k, frames: this.anims.generateFrameNumbers('e_' + k, { start: 0, end: v.n - 1 }), frameRate: Math.max(10, Math.min(24, v.n / Math.max(.45, v.dur))), repeat: 0 });
     for (const [k, v] of Object.entries(MF.monsters)) for (const [a, [s, n]] of Object.entries(v.anims))
       this.anims.create({ key: `m_${k}_${a}`, frames: this.anims.generateFrameNumbers('m_' + k, { start: s, end: s + n - 1 }), frameRate: 9, repeat: -1 });
-    for (let i = 0; i < MAP.tiles[0]; i++) for (let j = 0; j < MAP.tiles[1]; j++) this.add.image(i * MAP.ts, j * MAP.ts, `mt_${i}_${j}`).setOrigin(0).setScale((MAP.ts + .8) / 1024).setDepth(-10);
-    if (MAP.town) { const [tx, ty, tw] = MAP.town; this.townImg = this.add.image(tx, ty, 'town').setOrigin(0).setDepth(sy(0, .4)); this.townImg.setScale(tw / this.townImg.width); }
     this.cameras.main.setBounds(-MAPW * .25, -MAPH * .3, MAPW * 1.5, MAPH * 1.6);
-    if (!localStorage.getItem('ctd3-nobloom')) try { this.bloom = Phaser.Actions.AddEffectBloom(this.cameras.main, { threshold: .7, blurRadius: 3, blendAmount: .6 })[0]; this.bloom.parallelFilters.active = false; } catch (e) { console.warn('bloom', e); }
-    try { const im = this.textures.get('mt_0_0').getSourceImage(), cv = document.createElement('canvas'); cv.width = cv.height = 4; const cx = cv.getContext('2d'); cx.drawImage(im, 2, 2, 4, 4, 0, 0, 4, 4); const d = cx.getImageData(1, 1, 1, 1).data; this.cameras.main.setBackgroundColor(Phaser.Display.Color.GetColor(d[0], d[1], d[2])); } catch (e) {}
-    this.waterFx();
+    w3dReady.then(() => { W3D.init($('map')); W3D.resize($('map')); });
     this.selG = this.add.graphics().setDepth(1);
     this.shadowG = this.add.graphics().setDepth(2);
     this.barG = this.add.graphics().setDepth(5000);
@@ -999,22 +1088,18 @@ class Main extends Phaser.Scene {
     window.addEventListener('resize', () => setTimeout(() => this.layout(), 60));
     this.cameras.main.setZoom(.52);
     this.layout();
-    miniInit(this.textures.get('mini').getSourceImage());
+    miniInit();
     const hp = $('heroRow'); hp.innerHTML = HKEYS.map(k => `<img src="p_${k}.webp${V}">`).join('');
   }
-  setZoom(z) { const c = this.cameras.main, mn = Math.max(GW / MAPW / 1.5, GH / MAPH / 1.6, .3); c.setZoom(Math.max(mn, Math.min(1.3, z))); }
-  waterFx() {
-    // gentle sparkles on the sea
-    const sea = [...HEX.values()].filter(o => o.t === 'water' || o.t === 'sea');
-    const em = this.add.particles(0, 0, 'fx_star_06', { lifespan: 1400, scale: { start: 0, end: .09, ease: 'Sine.InOut', yoyo: true }, alpha: { start: .9, end: 0 }, tint: 0xffffff, frequency: 70, blendMode: Phaser.BlendModes.ADD,
-      emitCallback: pt => { const o = sea[rnd(sea.length)]; pt.x = sx(o.x) + rnd(40) - 20; pt.y = sy(o.x, o.y, -.4) + rnd(20) - 10; } }).setDepth(-5);
-    this.seaEm = em;
+  onStage() {
+    this.cameras.main.setBounds(-MAPW * .25, -MAPH * .3, MAPW * 1.5, MAPH * 1.6); this.setZoom(this.cameras.main.zoom); miniBase(); this.portalN = -1;
   }
+  setZoom(z) { const c = this.cameras.main, mn = Math.max(GW / MAPW / 1.5, GH / MAPH / 1.6, .3); c.setZoom(Math.max(mn, Math.min(1.3, z))); }
   layout() {
     const el = $('map'), w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
     GW = Math.round(Math.max(420, Math.min(760, w * .62)));
     GH = Math.round(GW * h / w);
-    this.scale.setGameSize(GW, GH); this.cameras.main.setSize(GW, GH); this.scale.refresh(); this.setZoom(this.cameras.main.zoom);
+    this.scale.setGameSize(GW, GH); this.cameras.main.setSize(GW, GH); this.scale.refresh(); this.setZoom(this.cameras.main.zoom); if (window.W3D) W3D.resize(el);
   }
   resetWorld() {
     for (const m of [this.towers, this.walls, this.traps]) { for (const v of m.values()) (v.parts || [v]).forEach(s => s.destroy()); m.clear(); }
@@ -1358,7 +1443,7 @@ class Main extends Phaser.Scene {
       case 'shot': {
         const cfg = TSHOT[f.t] || ['fx_spark_01', 0xffffff, .2], [x1, y1, x2, y2] = f.a, X1 = sx(x1), Y1 = sy(x1, y1) - 115, X2 = sx(x2), Y2 = sy(x2, y2) - 14;
         this.recoil(f.tid);
-        this.proj(X1, Y1, X2, Y2, cfg[0], cfg[1], cfg[2], Math.min(260, 90 + Math.hypot(X2 - X1, Y2 - Y1) * .6), () => { if (f.t === 0 || f.t === 3) this.efx('t_arrow', X2, Y2, 40); if (f.boom) { this.efx('t_boom', X2, Y2 - 6, f.boom * CW * 2.6); this.shock(X2, Y2, f.boom, cfg[1]); this.burst(X2, Y2, 'fx_smoke_04', 0xcccccc, 5, 60, 500, .25); Snd.play('boom'); } }, f.t !== 0, f.t === 6);
+        this.proj(X1, Y1, X2, Y2, cfg[0], cfg[1], cfg[2], Math.min(260, 90 + Math.hypot(X2 - X1, Y2 - Y1) * .6), () => { if (f.t === 0 || f.t === 3) this.efx('t_arrow', X2, Y2, 40); if (f.boom) { this.efx('t_boom', X2, Y2 - 6, f.boom * CW * 2.6); this.shock(X2, Y2, f.boom, cfg[1]); if (window.W3D && Math.random() < .5) W3D.flash(x2, y2, 0xffa040, 4, 300); this.burst(X2, Y2, 'fx_smoke_04', 0xcccccc, 5, 60, 500, .25); Snd.play('boom'); } }, f.t !== 0, f.t === 6);
         Snd.play(f.t === 1 || f.t === 2 ? 'thud' : f.t === 4 ? 'ice' : 'pew');
         break;
       }
@@ -1370,19 +1455,19 @@ class Main extends Phaser.Scene {
         this.tweens.add({ targets: g, alpha: 0, duration: 220, onComplete: () => g.destroy() }); Snd.play('zap');
         break;
       }
-      case 'spell': this.spellFx(f); break;
+      case 'spell': { this.spellFx(f); const sp = HEROES[f.h].sp[f.s]; if (window.W3D) { const glob = sp.k === 'global' || f.g; W3D.flash(glob ? f.hx : f.x, glob ? f.hy : f.y, sp.col, glob ? 14 : 9, glob ? 1500 : 1000, glob ? 5 : 2); W3D.flash(f.hx, f.hy, sp.col, 4, 700); } break; }
       case 'pop': {
         const [X, Y0] = P(f.x, f.y), Y = Y0 - 14, M = MF.monsters[f.ty], big = M.fw > 150 || f.el;
         this.burst(X, Y, 'fx_star_04', 0xffffff, big ? 24 : 8, big ? 220 : 110, 450, big ? .35 : .2); this.burst(X, Y, 'fx_smoke_04', 0xd8cfe8, big ? 10 : 4, 60, 700, big ? .6 : .3);
         Snd.play('pop');
-        if (f.g && this.cameras.main.worldView.contains(X, Y)) { const t = this.text(X, Y - 10, `+${f.g}`, 12, '#ffe066', 4).setDepth(9500); this.tweens.add({ targets: t, y: Y - 40, alpha: 0, duration: 700, onComplete: () => t.destroy() }); }
+        if (f.g && this.cameras.main.worldView.contains(X, Y)) { coinFly(this, X, Y); const t = this.text(X, Y - 10, `+${f.g}`, 12, '#ffe066', 4).setDepth(9500); this.tweens.add({ targets: t, y: Y - 40, alpha: 0, duration: 700, onComplete: () => t.destroy() }); }
         if (big) { this.cameras.main.shake(400, .015); this.flash(0xffffff, .4, 500); Snd.play('boom'); }
         break;
       }
       case 'txt': { const [X, Y] = P(f.x, f.y); this.floatText(X, Y - 30, f.s, f.c); break; }
       case 'build': { const [X, Y] = P(f.x, f.y); if (!f.w) this.efx('build', X, Y, 90, { depth: 4 }); this.burst(X, Y - 20, 'fx_star_04', 0xffe066, f.w ? 6 : 12, 120, 500, .2); this.rune(X, Y, .7, 0xffe066, 600, 'fx_magic_01'); Snd.play(f.up ? 'up' : 'build'); if (f.up) this.floatText(X, Y - (f.w ? 40 : 70), 'Level Up!', '#ffe066', 13); break; }
       case 'broke': { const [X, Y] = P(f.x, f.y); this.burst(X, Y - 20, 'fx_smoke_04', 0xb8a68a, 14, 120, 800, .45); this.burst(X, Y - 20, 'fx_spark_06', 0xffd8a8, 10, 180, 500, .2); this.cameras.main.shake(200, .008); Snd.play('boom'); this.floatText(X, Y - 40, f.w ? 'かべがこわれた！' : 'タワーがこわれた！', '#ff8787', 12); break; }
-      case 'trapboom': { const [X, Y] = P(f.x, f.y); this.efx('t_boom', X, Y - 10, 120); this.shock(X, Y, 1.25, 0xff922b); this.burst(X, Y, 'fx_smoke_04', 0x9a8f80, 8, 80, 700, .4); Snd.play('boom'); break; }
+      case 'trapboom': { const [X, Y] = P(f.x, f.y); if (window.W3D) W3D.flash(f.x, f.y, 0xff8a30, 7, 500); this.efx('t_boom', X, Y - 10, 120); this.shock(X, Y, 1.25, 0xff922b); this.burst(X, Y, 'fx_smoke_04', 0x9a8f80, 8, 80, 700, .4); Snd.play('boom'); break; }
       case 'lvup': {
         const v = this.heroSpr[f.p]; if (v) this.efx('lvup', v.c.x, v.c.y - 40, 150); if (v) { this.rune(v.c.x, v.c.y, 1.4, 0xffd43b, 1200, 'fx_magic_04'); this.burst(v.c.x, v.c.y - 30, 'fx_star_04', 0xffe066, 24, 180, 700, .25); this.floatText(v.c.x, v.c.y - 70, `LEVEL ${f.lv}!`, '#ffe066', 16); }
         if (f.p === me) { Snd.play('up'); toast(f.sp ? `🎉 Lv${f.lv}！あたらしいまほう：${f.sp}` : `🎉 Lv${f.lv} にあがった！`, 2600); }
@@ -1399,6 +1484,7 @@ class Main extends Phaser.Scene {
         break;
       }
       case 'love': {
+        if (window.W3D && S.heroes[me]) W3D.flash(S.heroes[me].x, S.heroes[me].y, 0xff8cc6, 16, 1600, 6);
         Snd.play('love'); this.dim(1600, .45); const vc = this.viewC(); this.efx('love', vc.x, vc.y, Math.max(vc.w, vc.h) * .8, { depth: 6200 }); this.flash(0xff8cc6, .5, 1300);
         const c = this.cameras.main;
         for (let i = 0; i < 30; i++) { const t = this.add.text(vc.x - vc.w / 2 + rnd(vc.w), vc.y + vc.h / 2 + 20 + rnd(120), ['💖', '💕', '💞', '💗'][rnd(4)], { fontSize: 18 + rnd(16) + 'px', padding: { x: 2, y: 2 } }).setDepth(9700); this.tweens.add({ targets: t, y: vc.y - vc.h / 2 - 40, x: t.x + rnd(60) - 30, duration: 1400 + rnd(800), onComplete: () => t.destroy() }); }
@@ -1411,6 +1497,8 @@ class Main extends Phaser.Scene {
       case 'msg': if (f.p === me || (S && S.solo)) toast(f.s, 2500); break;
       case 'restart': this.resetWorld(); break;
       case 'cutin': cutin(f); break;
+      case 'card': { const c = CARD[f.id]; if (c) { toast(`${f.p === me ? '' : 'あいて: '}${c.e} ${c.n} ゲット！`, 2000); if (f.p === me) { const cs = this.castle(); this.burst(cs.x, cs.y, 'fx_star_04', 0xffe066, 18, 200, 700, .3); } } break; }
+      case 'crit': { const [X, Y] = P(f.x, f.y); this.floatText(X, Y - 40, 'クリティカル!', '#ff6b6b', 13); break; }
       case 'portals': { this.portalN = -1; if (S) S.np = f.n; this.syncPortals(); for (let i = 0; i < f.n; i++) { const p = PORTALS[PORD[i]]; if (!p) continue; const [x, y] = P(p.x, p.y); this.efx('rune', x, y, 110, { depth: 4, speed: .6 }); this.efx('boss', x, y - 20, 120); }
         if (f.nw) { const p = PORTALS[PORD[f.n - 1]]; if (p) { this.follow = false; const [x, y] = P(p.x, p.y); this.cameras.main.pan(x, y, 600, 'Sine.easeInOut'); this.time.delayedCall(1700, () => this.follow = true); } } break; }
       case 'heal2': { const [X, Y0] = P(f.x, f.y), Y = Y0 - 20; if (!this.cameras.main.worldView.contains(X, Y)) break; this.burst(X, Y, 'fx_spark_04', 0x69db7c, 6, 60, 600, .18); const t = this.text(X, Y - 14, '+', 16, '#69db7c', 4).setDepth(9500); this.tweens.add({ targets: t, y: Y - 40, alpha: 0, duration: 700, onComplete: () => t.destroy() }); break; }
@@ -1444,9 +1532,17 @@ class Main extends Phaser.Scene {
     for (const z of S.zones) { const [X, Y] = P(z.x, z.y); zg.fillStyle(z.c || 0xff8cc6, .16 + Math.sin(time / 120) * .05).fillEllipse(X, Y, z.r * CW * 2, z.r * CH * 2); }
     const sh = this.shieldG; sh.clear();
     if (S.shieldT > 0) { const c = this.castle(), r = 270 + Math.sin(time / 200) * 5; sh.fillStyle(0xa5d8ff, .22).fillEllipse(c.x, c.y - 50, r * 2, r * 1.6); sh.lineStyle(5, 0xffffff, .8).strokeEllipse(c.x, c.y - 50, r * 2, r * 1.6); }
-    if (this.bloom) { const on = time < (this.addUntil || 0); if (this.bloom.parallelFilters.active !== on) this.bloom.parallelFilters.active = on; }
+    if (window.W3D && MAP) { const c = this.cameras.main, wv = c.worldView, sh = c.shakeEffect && c.shakeEffect.isRunning ? c.shakeEffect._offsetX || 0 : 0, sv = c.shakeEffect && c.shakeEffect.isRunning ? c.shakeEffect._offsetY || 0 : 0; W3D.render({ cx: wv.centerX - sh, cy: wv.centerY - sv, w: wv.width, h: wv.height }, dt); }
     this.hudT -= dt; if (this.hudT <= 0) { this.hudT = .15; renderHud(); miniDraw(); }
   }
+}
+let coinN = 0;
+function coinFly(sc, X, Y) {
+  if (coinN > 8) return; const c = sc.cameras.main, wv = c.worldView, rc = sc.game.canvas.getBoundingClientRect(), tg = $('hGold').getBoundingClientRect();
+  const x = rc.left + (X - wv.x) / wv.width * rc.width, y = rc.top + (Y - wv.y) / wv.height * rc.height;
+  const el = document.createElement('i'); el.className = 'coinfly'; el.textContent = '🪙'; el.style.left = x + 'px'; el.style.top = y + 'px'; document.body.appendChild(el); coinN++;
+  requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transform = `translate(${tg.left + 14 - x}px,${tg.top + 6 - y}px) scale(.7)`; el.style.opacity = '.4'; }));
+  setTimeout(() => { el.remove(); coinN--; const h = $('hGold'); h.classList.remove('hit2'); void h.offsetWidth; h.classList.add('hit2'); }, 720);
 }
 let banT = 0;
 function banner(s, big) {
@@ -1456,10 +1552,20 @@ function banner(s, big) {
 }
 
 // ---------------- boot ----------------
-fetch('manifest.json' + V).then(r => r.json()).then(m => {
-  MF = m; MAP = m.map; MAPW = MAP.w; MAPH = MAP.h; PPU = MAP.ppu; SN = Math.sin(MAP.el * Math.PI / 180); CS = Math.cos(MAP.el * Math.PI / 180); CW = 2 * PPU; CH = 2 * PPU * SN;
+function setMap(id) {
+  STAGE = id; MAP = genMap(id); MAPW = MAP.w; MAPH = MAP.h; PPU = MAP.ppu; SN = Math.sin(MAP.el * Math.PI / 180); CS = Math.cos(MAP.el * Math.PI / 180); CW = 2 * PPU; CH = 2 * PPU * SN;
   buildMap(); computeFlow();
-  new Phaser.Game({ type: Phaser.AUTO, parent: 'map', width: 480, height: 640, backgroundColor: '#2e7eba', scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH }, render: { antialias: true }, scene: Main, banner: false });
+}
+let w3dStage = -1;
+async function loadStage(id) {
+  if (!MAP || MAP.stage !== id) setMap(id);
+  if (scene) scene.onStage();
+  if (w3dStage !== id) { $('loading').classList.remove('hide'); $('loadTxt').textContent = `${STAGES[id].e} ${STAGES[id].n} をつくっているよ…`; try { await w3dReady; await W3D.build(MAP, THEMES[MAP.theme]); w3dStage = id; } catch (e) { console.error('w3d', e); } $('loading').classList.add('hide'); }
+}
+const w3dReady = new Promise(res => { if (window.W3D) res(); else window.addEventListener('w3d-ready', () => res(), { once: true }); });
+fetch('manifest.json' + V).then(r => r.json()).then(m => {
+  MF = m; setMap(+(localStorage.getItem('ctd6-stage') || 0) || 0);
+  new Phaser.Game({ type: Phaser.AUTO, parent: 'map', width: 480, height: 640, transparent: true, scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH }, render: { antialias: true }, scene: Main, banner: false });
 });
 $('bCreate').onclick = host;
 $('bJoin').onclick = () => { const c = $('iCode').value.trim().toUpperCase(); if (c.length === 5) join(c); else toast('コードを5もじ いれてね'); };
