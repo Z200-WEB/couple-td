@@ -31,7 +31,7 @@ const HEROES = {
     { n: 'らいとん', e: '⚡', lv: 6, cd: 18, k: 'chain', c: 8, d: 210, col: 0xffe066 },
     { n: 'かとん', e: '🔥', lv: 8, cd: 22, k: 'beam', len: 8, w: 1, d: 360, burn: 30, col: 0xff6b3d },
     { n: 'かげぬい', e: '🌑', lv: 10, cd: 60, k: 'freeze', r: 0, t: 4, d: 420, col: 0x7048e8 }] },
-  taro: { n: 'タロ', e: '🐻', role: 'くまのきし', desc: 'ちかくのてきを まとめてきる', atk: { d: 28, r: 1.4, rt: .7, splash: 1.1 }, sp: [
+  taro: { n: 'モカ', e: '🐻', role: 'くまのきし', desc: 'ちかくのてきを まとめてきる', atk: { d: 28, r: 1.4, rt: .7, splash: 1.1 }, sp: [
     { n: 'かいてんぎり', e: '⚔️', lv: 2, cd: 8, k: 'nuke', self: 1, r: 1.9, d: 170, col: 0xffffff },
     { n: 'ウォークライ', e: '📣', lv: 4, cd: 30, k: 'buff', t: 10, col: 0xff922b },
     { n: 'アースクエイク', e: '🌋', lv: 6, cd: 20, k: 'nuke', self: 1, r: 3, d: 230, stun: 2, col: 0xc0895e },
@@ -75,8 +75,11 @@ const EN = {
 const BOSS = ['king', 'yeti', 'glub', 'bdemon', 'dragon'], MINI = ['frog', 'monk', 'demon', 'birb', 'gole'];
 const EMOS = ['😘', '❤️', '🥰', '😂', '😮', '😡', '👍', '🙏'];
 const MAXW = 50;
-let HPK = 2.6, BOSSK = .8, SPK = 1;
-const hpMul = w => HPK * (1 + .1 * (w - 1) + .006 * (w - 1) * (w - 1));
+let HPK = 2.0, BOSSK = .62, SPK = 1;
+const DIFF = { e: { n: 'やさしい', hp: .75, cnt: .85, lk: .7 }, n: { n: 'ふつう', hp: 1.0, cnt: 1.1, lk: 1 }, h: { n: 'むずかしい', hp: 1.85, cnt: 1.4, lk: 1.3 } };
+let diffKey = localStorage.getItem('ctd3-diff') || 'n';
+const D = () => DIFF[(S && S.diff) || diffKey] || DIFF.n;
+const hpMul = w => HPK * D().hp * (1 + .12 * (w - 1) + .008 * (w - 1) * (w - 1));
 const upCost = tw => Math.round(TW[tw.t].cost * .75 * tw.lv);
 const xpNeed = lv => Math.round(30 * Math.pow(lv, 1.55));
 
@@ -133,7 +136,7 @@ function freshState(heroKeys) {
   const [hx, hy] = MAP.house;
   return { wave: 0, status: 'build', hearts: 20, gold: heroKeys.map(() => role === 'solo' ? 300 : 200), towers: [], enemies: [], spawn: [], spawnT: 0,
     heroes: heroKeys.map((k, i) => newHero(k, hx + .5 + (i ? 1.2 : -1.2), hy - 2)), shieldT: 0, buffT: 0, ready: [0, 0], speed: 1,
-    love: { usedW: -99, p: [-99, -99] }, time: 0, solo: role === 'solo', zones: [], clones: [], pend: [], wt: 1 };
+    love: { usedW: -99, p: [-99, -99] }, time: 0, solo: role === 'solo', zones: [], clones: [], pend: [], wt: 1, diff: diffKey, slowT: 0 };
 }
 function fx(o) { fxq.push(o); if (scene) scene.fx(o); }
 function msg(p, s) { fx({ k: 'msg', p, s }); }
@@ -152,15 +155,24 @@ function relink() {
 }
 function makeWave(w) {
   const pool = Object.entries(EN).filter(([k, E]) => E.w && w >= E.w[0] && w <= E.w[1]).map(([k]) => k);
-  const n = Math.round(8 + w * 1.15), gap = Math.max(.3, 1 - w * .014), list = [];
+  const n = Math.round((8 + w * 1.15) * D().cnt), gap = Math.max(.26, 1 - w * .015), list = [];
   for (let i = 0; i < n; i++) { const ty = pool[rnd(pool.length)]; list.push([gap * (EN[ty].hp > 100 ? 1.5 : 1), ty]); }
   if (w % 10 === 0) list.push([3, BOSS[w / 10 - 1]]);
   else if (w % 5 === 0) list.push([2, MINI[(w - 5) / 10]]);
   return list;
 }
-function spawnEnemy(ty, d = 0, w = S.wave) {
+function spawnEnemy(ty, d = 0, w = S.wave, noAffix = false) {
   const E = EN[ty], hp = Math.round(E.fixed ? E.hp * BOSSK * (1 + (w - 10) * .01) : E.hp * hpMul(w));
-  const e = { id: ++uid, ty, d, hp, max: hp, ph: 0, stunT: 0, slowT: 0, slowF: 0, burnT: 0, burnD: 0, vs: 0, spMul: 1, last: -1 };
+  const e = { id: ++uid, ty, d, hp, max: hp, ph: 0, stunT: 0, slowT: 0, slowF: 0, burnT: 0, burnD: 0, vs: 0, spMul: 1, last: -1, af: 0, sh: 0, hT: 0, sT: 6 };
+  if (!E.boss && !noAffix) {
+    const r = Math.random(), hard = D().hp > 1.5 ? 1.5 : 1;
+    if (w >= 10 && r < .07 * hard) { e.af |= 32; e.hp = e.max = Math.round(hp * 3.5); }
+    else if (w >= 8 && r < .2 * hard) e.af |= 8;
+    else if (w >= 12 && r < .3 * hard) e.af |= 16;
+    else if (w >= 6 && r < .42 * hard) { e.af |= 64; e.spMul = 1.5; }
+    if (e.af & 8) e.sh = Math.round(e.max * .6);
+  }
+  if (E.boss === 2) e.sh = 0;
   S.enemies.push(e); return e;
 }
 function startWave() {
@@ -185,11 +197,11 @@ function endWave() {
 function saveGame() {
   if (role === 'guest') return;
   try {
-    localStorage.setItem('ctd2-save', JSON.stringify({ wave: S.wave, hearts: S.hearts, gold: S.gold, solo: S.solo,
+    localStorage.setItem('ctd3-save', JSON.stringify({ diff: S.diff, wave: S.wave, hearts: S.hearts, gold: S.gold, solo: S.solo,
       towers: S.towers.map(t => [t.t, t.x, t.y, t.lv, t.br, t.own, t.spent]), heroes: S.heroes.map(h => [h.k, h.lv, h.xp]) }));
   } catch (e) {}
 }
-function loadSave() { try { return JSON.parse(localStorage.getItem('ctd2-save')); } catch (e) { return null; } }
+function loadSave() { try { return JSON.parse(localStorage.getItem('ctd3-save')); } catch (e) { return null; } }
 
 function hurt(e, amt, src) {
   if (e.hp <= 0) return;
@@ -197,6 +209,7 @@ function hurt(e, amt, src) {
   if (E.armor && src && src.arrow && !src.pierce) amt *= .45;
   if (e.stunT > 0) amt *= (src && src.moonCombo) ? 3 : 1.4;
   if (E.boss === 2 && src && src.spell) amt *= .6;
+  if (e.sh > 0) { const a = Math.min(e.sh, amt * (src && src.spell ? .5 : 1)); e.sh -= a; amt -= a; if (e.sh <= 0) fx({ k: 'shbreak', id: e.id }); }
   e.hp -= amt;
   if (src && src.hero !== undefined) e.last = src.hero;
 }
@@ -289,6 +302,7 @@ function castSpell(p, slot) {
     }
   }
   h.cds[slot] = sp.cd; h.atkT = .5;
+  if (slot === 4) { S.slowT = .9; fx({ k: 'cutin', h: h.k, s: slot, p }); }
   fx(f);
 }
 function castLove(p) {
@@ -298,12 +312,13 @@ function castLove(p) {
   if (S.solo || S.time - S.love.p[1 - p] <= 3) {
     S.love.usedW = S.wave;
     for (const e of S.enemies) hurt(e, EN[e.ty].boss === 2 ? e.max * .12 : 400 + S.wave * 30, { spell: 1 });
-    S.hearts = Math.min(40, S.hearts + 5); fx({ k: 'love' });
+    S.hearts = Math.min(40, S.hearts + 5); S.slowT = .9; fx({ k: 'cutin', love: 1 }); fx({ k: 'love' });
   } else msg(1 - p, '💞 あいてがラブパワーをおしたよ！3びょういないにおして！');
 }
 
 // ---------------- simulation ----------------
 function step(dt) {
+  if (S.slowT > 0) { S.slowT -= dt; dt *= .3; }
   S.time += dt;
   S.shieldT = Math.max(0, S.shieldT - dt); S.buffT = Math.max(0, S.buffT - dt);
   for (const h of S.heroes) for (let i = 0; i < 5; i++) h.cds[i] = Math.max(0, h.cds[i] - dt);
@@ -314,7 +329,10 @@ function step(dt) {
     e.stunT = Math.max(0, e.stunT - dt); e.slowT = Math.max(0, e.slowT - dt); if (!e.slowT) e.slowF = 0;
     if (e.burnT > 0) { e.burnT -= dt; e.hp -= e.burnD * dt; }
     const m = e.stunT > 0 ? 0 : (1 - e.slowF);
-    e.vs = E.sp * m * e.spMul * 1.35; e.d += e.vs * dt; e._pd = -1;
+    e.vs = E.sp * m * e.spMul * 1.45; e.d += e.vs * dt; e._pd = -1;
+    if (e.af & 16 && e.hp > 0) { e.hT -= dt; if (e.hT <= 0) { e.hT = 1.2; const p = epos(e); for (const o of S.enemies) if (o !== e && o.hp > 0 && dist(epos(o), p) < 2) o.hp = Math.min(o.max, o.hp + o.max * .06); fx({ k: 'heal2', x: p.x, y: p.y }); } }
+    if (E.boss === 2 && e.hp > 0 && e.d > 1) { e.sT -= dt; if (e.sT <= 0 && e.d < PATH.len * .55 && (e.nS = (e.nS || 0) + 1) <= 3) { e.sT = 10; const pool = ['blob', 'pblob', 'tribal', 'ninja', 'ghost', 'bee']; for (let k = 0; k < 3; k++) spawnEnemy(pool[Math.min(pool.length - 1, Math.floor(S.wave / 9) + rnd(2))], Math.max(0, e.d - .6 - k * .5), S.wave, true); const p = epos(e); fx({ k: 'boss', x: p.x, y: p.y }); }
+      if (!e.shOnce && e.hp < e.max * .5) { e.shOnce = 1; e.sh = e.max * .1; const p = epos(e); fx({ k: 'banner', s: '🛡️ ボスがバリアをはった！' }); } }
     if (E.phases) {
       const f = e.hp / e.max, ph = f < .33 ? 2 : f < .66 ? 1 : 0;
       if (ph > e.ph) { e.ph = ph; e.spMul = ph === 1 ? 1.3 : 1.6; for (let k = 0; k < 6; k++) spawnEnemy(ph === 1 ? 'bee2' : 'ghost2', Math.max(0, e.d - .5 - k * .4)); const p = epos(e); fx({ k: 'boss', x: p.x, y: p.y }); fx({ k: 'banner', s: ph === 1 ? '🐉 ドラゴンがおこった！' : '🐉 さいごのちから！', big: 1 }); }
@@ -353,13 +371,13 @@ function step(dt) {
   for (const e of S.enemies) {
     const E = EN[e.ty];
     if (e.hp <= 0) {
-      const p = epos(e); addGold(E.g); gainXp(E.g * .7, e.last);
-      fx({ k: 'pop', x: p.x, y: p.y, ty: e.ty, g: E.g });
+      const p = epos(e), g = E.g * (e.af & 32 ? 3 : 1); addGold(g); gainXp(g * .7, e.last);
+      fx({ k: 'pop', x: p.x, y: p.y, ty: e.ty, g, el: e.af & 32 });
       if (E.split) for (let k = 0; k < 8; k++) keep.push(detached(E.split, Math.max(0, e.d - k * .35)));
       continue;
     }
     if (e.d >= PATH.len) {
-      if (S.shieldT > 0) fx({ k: 'bubble' }); else { S.hearts -= (E.lk || 1); fx({ k: 'hurt' }); }
+      (S.lkLog = S.lkLog || {})[e.ty] = (S.lkLog[e.ty] || 0) + 1; if (S.shieldT > 0) fx({ k: 'bubble' }); else { S.hearts -= Math.max(1, Math.round(((E.lk || 1) + (e.af & 32 ? 2 : 0)) * D().lk)); fx({ k: 'hurt' }); }
       continue;
     }
     keep.push(e);
@@ -368,7 +386,7 @@ function step(dt) {
   if (S.hearts <= 0) { S.hearts = 0; S.status = 'lose'; S.spawn = []; fx({ k: 'banner', s: '💔 おしろが こわれちゃった', big: 1 }); return; }
   if (!S.spawn.length && !S.enemies.length) endWave();
 }
-function detached(ty, d) { const E = EN[ty], hp = Math.round(E.hp * hpMul(S.wave)); return { id: ++uid, ty, d, hp, max: hp, ph: 0, stunT: 0, slowT: 0, slowF: 0, burnT: 0, burnD: 0, vs: 0, spMul: 1, last: -1 }; }
+function detached(ty, d) { const E = EN[ty], hp = Math.round(E.hp * hpMul(S.wave)); return { id: ++uid, ty, d, hp, max: hp, ph: 0, stunT: 0, slowT: 0, slowF: 0, burnT: 0, burnD: 0, vs: 0, spMul: 1, last: -1, af: 0, sh: 0, hT: 0, sT: 99 }; }
 
 function handle(p, a) {
   if (!S || !a) return;
@@ -402,21 +420,21 @@ function handle(p, a) {
 function send(o) { if (conn && conn.open) try { conn.send(o); } catch (e) {} }
 const r2 = v => Math.round(v * 100) / 100;
 function snapshot() {
-  return { t: 's', w: S.wave, st: S.status, h: S.hearts, g: S.gold.map(Math.floor), sh: Math.ceil(S.shieldT), bf: Math.ceil(S.buffT), rd: S.ready, sp: S.speed, lu: S.love.usedW,
+  return { t: 's', df: S.diff, w: S.wave, st: S.status, h: S.hearts, g: S.gold.map(Math.floor), sh: Math.ceil(S.shieldT), bf: Math.ceil(S.buffT), rd: S.ready, sp: S.speed, lu: S.love.usedW,
     lp: [S.time - S.love.p[0] <= 3 ? 1 : 0, S.time - S.love.p[1] <= 3 ? 1 : 0], wt: S.wt, wl: S.spawn.length + S.enemies.length,
     he: S.heroes.map(h => [h.k, r2(h.x), r2(h.y), h.lv, Math.floor(h.xp), h.f, h.fl, h.a, r2(h.atkT), h.cds.map(c => Math.ceil(c))]),
     cl: S.clones.map(c => [c.k, r2(c.x), r2(c.y), c.f, c.fl, r2(c.atkT)]),
     tw: S.towers.map(t => [t.id, t.t, t.x, t.y, t.lv, t.br, t.own, t.spent]),
-    en: S.enemies.map(e => [e.id, e.ty, r2(e.d), Math.ceil(e.hp), e.max, e.ph, (e.stunT > 0 ? 1 : 0) | (e.slowT > 0 ? 2 : 0) | (e.burnT > 0 ? 4 : 0), r2(e.vs * S.speed)]),
+    en: S.enemies.map(e => [e.id, e.ty, r2(e.d), Math.ceil(e.hp), e.max, e.ph, (e.stunT > 0 ? 1 : 0) | (e.slowT > 0 ? 2 : 0) | (e.burnT > 0 ? 4 : 0) | (e.sh > 0 ? 8 : 0) | (e.af & 112), r2(e.vs * S.speed * (S.slowT > 0 ? .3 : 1))]),
     zn: S.zones.map(z => [r2(z.x), r2(z.y), z.r, z.c]), fx: fxq.splice(0) };
 }
 let guestEn = new Map(), lastSnap = 0;
 function onSnapshot(m) {
   lastSnap = performance.now();
-  const en = m.en.map(([id, ty, d, hp, max, ph, f, vs]) => { const o = guestEn.get(id); return { id, ty, d, vd: o ? o.vd : d, hp, max, ph, stunT: f & 1, slowT: f & 2, burnT: f & 4, vs }; });
+  const en = m.en.map(([id, ty, d, hp, max, ph, f, vs]) => { const o = guestEn.get(id); return { id, ty, d, vd: o ? o.vd : d, hp, max, ph, stunT: f & 1, slowT: f & 2, burnT: f & 4, sh: f & 8, af: f & 112, vs }; });
   guestEn = new Map(en.map(e => [e.id, e]));
   const prevHeroes = S && S.heroes;
-  S = { wave: m.w, status: m.st, hearts: m.h, gold: m.g, shieldT: m.sh, buffT: m.bf, ready: m.rd, speed: m.sp, love: { usedW: m.lu, pend: m.lp }, wt: m.wt, wl: m.wl, solo: false,
+  S = { diff: m.df, wave: m.w, status: m.st, hearts: m.h, gold: m.g, shieldT: m.sh, buffT: m.bf, ready: m.rd, speed: m.sp, love: { usedW: m.lu, pend: m.lp }, wt: m.wt, wl: m.wl, solo: false,
     heroes: m.he.map(([k, x, y, lv, xp, f, fl, a, atkT, cds], i) => { const o = prevHeroes && prevHeroes[i]; return { k, x, y, lv, xp, f, fl, a, atkT, cds, vx: o ? o.vx ?? x : x, vy: o ? o.vy ?? y : y }; }),
     clones: m.cl.map(([k, x, y, f, fl, atkT]) => ({ k, x, y, f, fl, atkT })), enemies: en, zones: m.zn.map(([x, y, r, c]) => ({ x, y, r, c })),
     towers: m.tw.map(([id, t, x, y, lv, br, own, spent]) => ({ id, t, x, y, lv, br, own, spent })) };
@@ -467,6 +485,10 @@ function renderSelect() {
   g.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { myHero = b.dataset.h; try { localStorage.setItem('ctd2-hero', myHero); } catch (e) {} send({ t: 'pick', hero: myHero }); renderSelect(); });
   const H = HEROES[myHero];
   $('selInfo').innerHTML = `<b>${H.e} ${H.n}</b> — ${H.desc}<br>${H.sp.map(s => `${s.e}${s.n}<small>(Lv${s.lv})</small>`).join(' · ')}` + (role !== 'solo' ? `<br>あいて: ${partnerHero ? HEROES[partnerHero].e + ' ' + HEROES[partnerHero].n : 'えらびちゅう…'}` : '');
+  const dr = $('diffRow');
+  dr.innerHTML = Object.entries(DIFF).map(([k, v]) => `<button data-d="${k}" class="${k === diffKey ? 'on' : ''}">${v.n}</button>`).join('');
+  dr.classList.toggle('hide', role === 'guest');
+  dr.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { diffKey = b.dataset.d; try { localStorage.setItem('ctd3-diff', diffKey); } catch (e) {} renderSelect(); });
   const save = role !== 'guest' && loadSave();
   $('bStart').classList.toggle('hide', role === 'guest'); $('bStart').disabled = role === 'host' && !partnerHero;
   $('bStart').textContent = role === 'guest' ? '' : '▶ はじめから';
@@ -479,7 +501,7 @@ function beginGame(cont) {
   S = freshState(keys);
   const sv = cont && loadSave();
   if (sv) {
-    S.wave = sv.wave; S.hearts = sv.hearts; S.gold = sv.gold.slice(0, keys.length);
+    S.wave = sv.wave; S.hearts = sv.hearts; if (sv.diff) S.diff = sv.diff; S.gold = sv.gold.slice(0, keys.length);
     S.towers = sv.towers.map(([t, x, y, lv, br, own, spent]) => ({ id: ++uid, t, x, y, lv, br, own: Math.min(own, keys.length - 1), spent, cd: 0 }));
     S.heroes.forEach((h, i) => { const o = sv.heroes[i]; if (o) { h.lv = o[1]; h.xp = o[2]; } });
     relink();
@@ -506,7 +528,7 @@ function closeSheet() { $('sheet').classList.add('hide'); sel = null; scene && s
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function towerIcon(t, look, w) {
   const fw = MF.towers.fw, fh = MF.towers.fh, k = w / fw, H = fh * k;
-  return `background-image:url(towers.webp);background-size:${5 * w}px ${10 * H}px;background-position:${-look * w}px ${-(t * H) - H * .22}px;height:${H * .66}px`;
+  return `background-image:url(towers.webp);background-size:${5 * w}px ${10 * H}px;background-position:${-look * w}px ${-(t * H) - H * .1}px;height:${H * .82}px`;
 }
 const lookOf = tw => tw.lv < 4 ? tw.lv - 1 : 3 + tw.br;
 
@@ -639,8 +661,44 @@ function renderHud() {
   const c = box.querySelector('[data-c]'); if (c) c.onclick = () => { if (isAuth()) beginGame(true); };
 }
 
+// ---------------- cut-in & minimap ----------------
+let cutT = 0;
+function cutin(f) {
+  const el = $('cutin'), img = el.querySelector('img'), nm = el.querySelector('.nm');
+  let key, txt, c1, c2;
+  if (f.love) { key = S.heroes[me] ? S.heroes[me].k : 'momo'; txt = '💞 ラブパワー！'; c1 = '#ff8cc6'; c2 = '#ffd1e6'; }
+  else { key = f.h; const sp = HEROES[f.h].sp[f.s]; txt = `${sp.e} ${sp.n}！`; const c = '#' + sp.col.toString(16).padStart(6, '0'); c1 = c; c2 = '#ffffff'; }
+  el.style.setProperty('--c1', c1); el.style.setProperty('--c2', c2);
+  img.src = `c_${key}.webp`; nm.textContent = txt;
+  el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+  clearTimeout(cutT); cutT = setTimeout(() => el.classList.remove('on'), 1200);
+  if (navigator.vibrate) try { navigator.vibrate([30, 40, 60]); } catch (e) {}
+}
+const mini = { c: null, base: null, sc: 0 };
+function miniInit() {
+  const cv = $('mini'), w = 84, sc = w / MAPW, h = Math.round(MAPH * sc);
+  cv.width = w * 2; cv.height = h * 2; cv.style.height = h + 'px'; mini.c = cv; mini.sc = sc * 2;
+  const b = document.createElement('canvas'); b.width = cv.width; b.height = cv.height; const g = b.getContext('2d');
+  g.fillStyle = '#8fd694'; g.fillRect(0, 0, b.width, b.height);
+  g.fillStyle = '#e9f3f8'; g.fillRect(0, 0, b.width, wy(10) * mini.sc);
+  g.fillStyle = '#f0a070'; for (const [c, r] of MAP.cells) g.fillRect(c * CW * mini.sc, (wy(r) - CH / 2) * mini.sc, CW * mini.sc + .5, CH * mini.sc + .5);
+  const [hx, hy] = MAP.house; g.fillStyle = '#b197fc'; g.fillRect((hx - .5) * CW * mini.sc, (wy(hy) - CH) * mini.sc, CW * 2 * mini.sc, CH * 2 * mini.sc);
+  mini.base = b;
+  const jump = e => { const r = cv.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * MAPW, y = (e.clientY - r.top) / r.height * MAPH; if (scene) { scene.follow = false; scene.cameras.main.centerOn(x, y); } };
+  cv.addEventListener('pointerdown', e => { e.stopPropagation(); jump(e); cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => { if (e.buttons) jump(e); });
+}
+function miniDraw() {
+  if (!mini.c || !S) return; const g = mini.c.getContext('2d'), k = mini.sc;
+  g.drawImage(mini.base, 0, 0);
+  g.fillStyle = '#5c3d99'; for (const t of S.towers) g.fillRect((t.x + .2) * CW * k, (wy(t.y) - CH * .3) * k, CW * .6 * k, CH * .6 * k);
+  for (const e of S.enemies) { const p = posAt(e.vd ?? e.d); g.fillStyle = EN[e.ty].boss ? '#ff2d55' : '#e03131'; const r = EN[e.ty].boss ? 5 : 2.6; g.beginPath(); g.arc(wx(p.x) * k, wy(p.y) * k, r, 0, 7); g.fill(); }
+  S.heroes.forEach((h, i) => { g.fillStyle = i === me ? '#ff7aa8' : '#ffffff'; g.strokeStyle = '#2b2238'; g.lineWidth = 2; g.beginPath(); g.arc(wx(h.x) * k, wy(h.y) * k, 5, 0, 7); g.fill(); g.stroke(); });
+  const c = scene.cameras.main; g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(c.scrollX * k, c.scrollY * k, GW * k, GH * k);
+}
+
 // ---------------- Phaser scene ----------------
-let scene = null, GH = 640;
+let scene = null, GH = 640, GW = 480;
 const FONT = '"M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif';
 const HSHOT = { mike: ['fx_star_04', 0xffe066, .32], shiro: ['fx_spark_04', 0x9fe8ff, .3], momo: ['fx_star_01', 0xff8cc6, .3], kuro: ['fx_spark_01', 0xffffff, .26], taro: ['fx_slash_02', 0xffffff, .55], shino: ['fx_flame_02', 0xff922b, .34] };
 const TSHOT = [['fx_spark_01', 0xffd8a8, .18], ['fx_circle_05', 0x343a40, .18], ['fx_circle_05', 0x5c3d2e, .26], ['fx_spark_06', 0xffe066, .12], ['fx_spark_04', 0x9fe8ff, .22], null, ['fx_flame_02', 0xff6b3d, .26], null, null, ['fx_star_06', 0xb197fc, .22]];
@@ -664,13 +722,14 @@ class Main extends Phaser.Scene {
       this.anims.create({ key: `m_${k}_${a}`, frames: this.anims.generateFrameNumbers('m_' + k, { start: s, end: s + n - 1 }), frameRate: 9, repeat: -1 });
     this.add.image(0, 0, 'map').setOrigin(0).setScale(1 / 1.5).setDepth(-10);
     this.cameras.main.setBounds(0, 0, MAPW, MAPH);
+    if (!localStorage.getItem('ctd3-nobloom')) try { this.bloom = Phaser.Actions.AddEffectBloom(this.cameras.main, { threshold: .7, blurRadius: 3, blendAmount: .6 })[0]; this.bloom.parallelFilters.active = false; } catch (e) { console.warn('bloom', e); }
     this.selG = this.add.graphics().setDepth(1);
     this.shadowG = this.add.graphics().setDepth(2);
     this.barG = this.add.graphics().setDepth(5000);
-    this.zoneG = this.add.graphics().setDepth(3).setBlendMode(Phaser.BlendModes.NORMAL);
+    this.zoneG = this.add.graphics().setDepth(3).setBlendMode(this.BL);
     this.shieldG = this.add.graphics().setDepth(4000);
     this.towers = new Map(); this.enemies = new Map(); this.heroSpr = []; this.cloneSpr = [];
-    this.follow = true; this.hudT = 0; this.netT = 0; this.posT = 0;
+    this.follow = true; this.hudT = 0; this.netT = 0; this.posT = 0; this.dmgN = 0;
     // input: drag to pan, tap to build
     let down = null;
     this.input.on('pointerdown', p => { down = { x: p.x, y: p.y, sx: this.cameras.main.scrollX, sy: this.cameras.main.scrollY, moved: false }; });
@@ -678,12 +737,14 @@ class Main extends Phaser.Scene {
     this.input.on('pointerup', p => { if (down && !down.moved) onMapTap(p.worldX, p.worldY); down = null; });
     window.addEventListener('resize', () => setTimeout(() => this.layout(), 60));
     this.layout();
+    miniInit();
     const hp = $('heroRow'); hp.innerHTML = HKEYS.map(k => `<img src="p_${k}.webp">`).join('');
   }
   layout() {
     const el = $('map'), w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
-    GH = Math.round(MAPW * h / w);
-    this.scale.setGameSize(MAPW, GH); this.cameras.main.setSize(MAPW, GH); this.scale.refresh();
+    GW = Math.min(MAPW, Math.round(Math.max(456, Math.min(720, w * .55))));
+    GH = Math.round(GW * h / w);
+    this.scale.setGameSize(GW, GH); this.cameras.main.setSize(GW, GH); this.scale.refresh();
   }
   resetWorld() {
     for (const v of this.towers.values()) v.destroy(); this.towers.clear();
@@ -722,18 +783,28 @@ class Main extends Phaser.Scene {
       seen.add(e.id);
       const M = MF.monsters[e.ty], E = EN[e.ty];
       let s = this.enemies.get(e.id);
-      if (!s) { s = this.add.sprite(0, 0, 'm_' + e.ty).setOrigin(M.origin[0], M.origin[1]).setScale(1 / 1.5).setAlpha(0); this.enemies.set(e.id, s); this.tweens.add({ targets: s, alpha: 1, duration: 300 }); }
+      if (!s) { s = this.add.sprite(0, 0, 'm_' + e.ty).setOrigin(M.origin[0], M.origin[1]).setScale(1 / 1.5).setAlpha(0); s.fading = 1; this.enemies.set(e.id, s); this.tweens.add({ targets: s, alpha: 1, duration: 300, onComplete: () => s.fading = 0 }); }
       const p = posAt(e.vd), dir = p.dx ? 'right' : p.dy < 0 ? 'up' : 'down';
       const key = `m_${e.ty}_walk_${dir}`; if (s.anims.currentAnim?.key !== key) s.play(key, true);
       s.setFlipX(p.dx < 0);
       s.anims.timeScale = e.stunT ? 0 : e.slowT ? .5 : 1;
       const fy = M.fly ? -12 + Math.sin(now / 250 + e.id) * 3 : 0, X = wx(p.x), Y = wy(p.y);
       s.setPosition(X, Y + fy).setDepth(Y);
-      s.setTint(e.stunT ? 0x99c9ff : e.burnT ? 0xffb38a : e.slowT ? 0xb8e6ff : 0xffffff);
+      if (s.lastHp !== undefined && e.hp < s.lastHp - .5) { s.flashT = now + 70; s.dmgAcc = (s.dmgAcc || 0) + (s.lastHp - e.hp); }
+      s.lastHp = e.hp;
+      if (s.dmgAcc > 0 && now - (s.dmgT || 0) > 260) { s.dmgT = now; if (this.dmgN < 28 && this.cameras.main.worldView.contains(s.x, s.y)) { const big = s.dmgAcc > 150; const t = this.text(s.x + rnd(16) - 8, s.y - M.fh / 1.5 * .55, Math.round(s.dmgAcc) + '', big ? 15 : 11, big ? '#ffd43b' : '#ffffff', 4).setDepth(9400); this.dmgN++; this.tweens.add({ targets: t, y: t.y - 26, alpha: 0, duration: 650, onComplete: () => { t.destroy(); this.dmgN--; } }); } s.dmgAcc = 0; }
+      s.setScale((e.af & 32 ? 1.35 : 1) / 1.5);
+      s.setTint(now < (s.flashT || 0) ? 0xffffff : e.stunT ? 0x99c9ff : e.burnT ? 0xffb38a : e.slowT ? 0xb8e6ff : e.af & 32 ? 0xffe8a0 : 0xffffff);
+      if (now < (s.flashT || 0)) s.setAlpha(.6); else if (s.alpha < 1 && !s.fading) s.setAlpha(1);
+      if (e.burnT && now - (s.fireT || 0) > 220) { s.fireT = now; this.burst(X + rnd(12) - 6, Y - 10, 'fx_flame_02', 0xff7b3d, 2, 40, 400, .16); }
       const R = M.fw / 1.5 * .32;
       sg.fillStyle(0x1d1630, M.fly ? .15 : .25).fillEllipse(X, Y + 2, R * 1.8, R * .7);
       const bw = Math.max(24, E.boss === 2 ? 70 : E.boss ? 44 : 28), by = Y + fy - M.fh / 1.5 * M.origin[1] + 6;
       if (e.hp < e.max || E.boss) { g.fillStyle(0x2b2238, 1).fillRoundedRect(X - bw / 2 - 2, by - 2, bw + 4, 8, 4); const f = Math.max(0, e.hp / e.max); g.fillStyle(f > .5 ? 0x5fd38d : f > .25 ? 0xfcc419 : 0xff6b6b, 1).fillRoundedRect(X - bw / 2, by, Math.max(3, bw * f), 4, 2); }
+      if (e.sh) { g.lineStyle(2.5, 0x74c0fc, .9).strokeCircle(X, Y + fy - M.fh / 1.5 * M.origin[1] * .5, R * 1.25); g.fillStyle(0xa5d8ff, .18).fillCircle(X, Y + fy - M.fh / 1.5 * M.origin[1] * .5, R * 1.25); }
+      if (e.af & 16) { sg.lineStyle(2, 0x69db7c, .8).strokeEllipse(X, Y + 2, R * 2.6, R * 1.1); }
+      if (e.af & 32) { sg.fillStyle(0xffd43b, .35).fillEllipse(X, Y + 2, R * 2.8, R * 1.2); }
+      if (e.af & 64) { sg.fillStyle(0xffffff, .5).fillTriangle(X - R, Y, X - R * 1.8, Y - 4, X - R * 1.8, Y + 4); }
       if (e.stunT) for (let k = 0; k < 3; k++) { const a = now / 280 + k * 2.1; g.fillStyle(0xffe066, 1).fillCircle(X + Math.cos(a) * 12, by - 6 + Math.sin(a) * 3, 2.6); }
     }
     for (const [id, s] of this.enemies) if (!seen.has(id)) { s.destroy(); this.enemies.delete(id); }
@@ -778,27 +849,29 @@ class Main extends Phaser.Scene {
     });
   }
   // ---------- effects helpers ----------
+  get BL() { return this.time.now < (this.addUntil || 0) ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL; }
+  dim(ms = 900, a = .42) { const c = this.cameras.main; if (!this.dimR) this.dimR = this.add.rectangle(0, 0, 10, 10, 0x140a28, 1).setOrigin(0).setScrollFactor(0).setDepth(2500).setAlpha(0); this.dimR.setSize(GW, GH); this.tweens.killTweensOf(this.dimR); this.dimR.setAlpha(a); this.tweens.add({ targets: this.dimR, alpha: 0, delay: ms * .6, duration: ms * .4 }); this.addUntil = this.time.now + ms + 600; }
   burst(x, y, tex, tint, n = 14, speed = 120, life = 500, scale = .25) {
-    const em = this.add.particles(0, 0, tex, { speed: { min: speed * .3, max: speed }, angle: { min: 0, max: 360 }, scale: { start: scale, end: 0 }, alpha: { start: 1, end: 0 }, lifespan: life, blendMode: 'NORMAL', tint, emitting: false, rotate: { min: 0, max: 360 } }).setDepth(6000);
+    const em = this.add.particles(0, 0, tex, { speed: { min: speed * .3, max: speed }, angle: { min: 0, max: 360 }, scale: { start: scale, end: 0 }, alpha: { start: 1, end: 0 }, lifespan: life, blendMode: this.BL, tint, emitting: false, rotate: { min: 0, max: 360 } }).setDepth(6000);
     em.explode(n, x, y); this.time.delayedCall(life + 100, () => em.destroy());
   }
   rune(x, y, r, tint, dur = 700, tex = 'fx_magic_02') {
-    const im = this.add.image(x, y, tex).setTint(tint).setBlendMode(Phaser.BlendModes.NORMAL).setDepth(3).setAlpha(0);
+    const im = this.add.image(x, y, tex).setTint(tint).setBlendMode(this.BL).setDepth(3).setAlpha(0);
     const sx = r * CW * 2 / 128, sy = r * CH * 2 / 128; im.setScale(sx * .3, sy * .3);
     this.tweens.add({ targets: im, scaleX: sx, scaleY: sy, alpha: 1, angle: 120, duration: dur * .4, ease: 'Back.Out' });
     this.tweens.add({ targets: im, alpha: 0, angle: 240, delay: dur * .6, duration: dur * .4, onComplete: () => im.destroy() });
     return im;
   }
   shock(x, y, r, tint) {
-    const im = this.add.image(x, y, 'fx_circle_03').setTint(tint).setBlendMode(Phaser.BlendModes.NORMAL).setDepth(6000).setScale(.05);
+    const im = this.add.image(x, y, 'fx_circle_03').setTint(tint).setBlendMode(this.BL).setDepth(6000).setScale(.05);
     this.tweens.add({ targets: im, scaleX: r * CW * 2 / 128, scaleY: r * CH * 2 / 128, alpha: 0, duration: 450, ease: 'Cubic.Out', onComplete: () => im.destroy() });
   }
-  flash(tint, a = .4, ms = 600) { const c = this.cameras.main, r = this.add.rectangle(c.scrollX + MAPW / 2, c.scrollY + GH / 2, MAPW, GH, tint, a).setDepth(9000).setBlendMode(Phaser.BlendModes.NORMAL); this.tweens.add({ targets: r, alpha: 0, duration: ms, onComplete: () => r.destroy() }); }
+  flash(tint, a = .4, ms = 600) { const c = this.cameras.main, r = this.add.rectangle(c.scrollX + GW / 2, c.scrollY + GH / 2, GW, GH, tint, a).setDepth(9000).setBlendMode(this.BL); this.tweens.add({ targets: r, alpha: 0, duration: ms, onComplete: () => r.destroy() }); }
   proj(x1, y1, x2, y2, tex, tint, sc, ms, onDone, spin = true, trail = false) {
-    const im = this.add.image(x1, y1, tex).setTint(tint).setScale(sc).setBlendMode(Phaser.BlendModes.NORMAL).setDepth(6000);
+    const im = this.add.image(x1, y1, tex).setTint(tint).setScale(sc).setBlendMode(this.BL).setDepth(6000);
     im.rotation = Math.atan2(y2 - y1, x2 - x1);
     let em = null;
-    if (trail) { em = this.add.particles(0, 0, tex, { follow: im, scale: { start: sc * .7, end: 0 }, alpha: { start: .8, end: 0 }, lifespan: 260, frequency: 30, blendMode: 'NORMAL', tint }).setDepth(5999); }
+    if (trail) { em = this.add.particles(0, 0, tex, { follow: im, scale: { start: sc * .7, end: 0 }, alpha: { start: .8, end: 0 }, lifespan: 260, frequency: 30, blendMode: this.BL, tint }).setDepth(5999); }
     this.tweens.add({ targets: im, x: x2, y: y2, angle: spin ? im.angle + 540 : im.angle, duration: ms, ease: 'Linear', onComplete: () => { im.destroy(); if (em) { em.stop(); this.time.delayedCall(300, () => em.destroy()); } onDone && onDone(); } });
   }
   text(x, y, s, size = 16, col = '#fff', stroke = 6) { return this.add.text(x, y, s, { fontFamily: FONT, fontSize: size + 'px', fontStyle: '800', color: col, stroke: '#2b2238', strokeThickness: stroke, padding: { x: 4, y: 4 }, align: 'center' }).setOrigin(.5); }
@@ -806,13 +879,13 @@ class Main extends Phaser.Scene {
   heroXY(p) { const v = this.heroSpr[p]; return v ? { x: v.c.x, y: v.c.y - 26 } : null; }
   spellFx(f) {
     const sp = HEROES[f.h].sp[f.s], col = sp.col, X = wx(f.x), Y = wy(f.y), HX = wx(f.hx), HY = wy(f.hy) - 26;
-    Snd.play('wave');
-    this.rune(HX, HY + 26, 1, col, 600, 'fx_magic_01');
+    Snd.play('wave'); this.dim(sp.k === 'global' || sp.k === 'freeze' || f.s === 4 ? 1500 : 1000, f.s >= 3 ? .5 : .38);
+    this.rune(HX, HY + 26, 1.3, col, 800, 'fx_magic_01');
     switch (sp.k) {
       case 'nuke':
         this.rune(X, Y, sp.r, col, 900);
         if (sp.self) { // spin / quake around hero
-          for (let i = 0; i < 3; i++) this.time.delayedCall(i * 90, () => { const s = this.add.image(HX, HY + 20, f.h === 'taro' && sp.stun ? 'fx_scorch_02' : 'fx_slash_03').setTint(col).setBlendMode(Phaser.BlendModes.NORMAL).setDepth(6000).setScale(.3); this.tweens.add({ targets: s, angle: 360, scaleX: sp.r * CW * 2 / 128, scaleY: sp.r * CH * 2 / 128, alpha: 0, duration: 420, onComplete: () => s.destroy() }); });
+          for (let i = 0; i < 3; i++) this.time.delayedCall(i * 90, () => { const s = this.add.image(HX, HY + 20, f.h === 'taro' && sp.stun ? 'fx_scorch_02' : 'fx_slash_03').setTint(col).setBlendMode(this.BL).setDepth(6000).setScale(.3); this.tweens.add({ targets: s, angle: 360, scaleX: sp.r * CW * 2 / 128, scaleY: sp.r * CH * 2 / 128, alpha: 0, duration: 420, onComplete: () => s.destroy() }); });
           this.shock(HX, HY + 26, sp.r, col); this.burst(HX, HY + 20, 'fx_spark_06', col, 26, 220);
           if (sp.stun) { this.cameras.main.shake(350, .012); Snd.play('boom'); }
         } else {
@@ -831,22 +904,22 @@ class Main extends Phaser.Scene {
       }
       case 'beam': {
         const X2 = wx(f.x2), Y2 = wy(f.y2) - 10;
-        const g = this.add.graphics().setDepth(6000).setBlendMode(Phaser.BlendModes.NORMAL);
+        const g = this.add.graphics().setDepth(6000).setBlendMode(this.BL);
         const cols = f.h === 'mike' ? [0xff6b6b, 0xffd43b, 0x69db7c, 0x4dabf7, 0xb197fc] : [col];
         const wpx = sp.w * CW;
         cols.forEach((c, i) => { g.lineStyle(wpx * (1 - i * .12), c, .55); g.lineBetween(HX, HY, X2, Y2); });
         g.lineStyle(wpx * .25, 0xffffff, .9); g.lineBetween(HX, HY, X2, Y2);
         g.alpha = 0; this.tweens.add({ targets: g, alpha: 1, duration: 90, yoyo: true, hold: 380, onComplete: () => g.destroy() });
         for (let i = 0; i <= 10; i++) { const t = i / 10; this.time.delayedCall(i * 25, () => this.burst(HX + (X2 - HX) * t, HY + (Y2 - HY) * t, f.h === 'taro' || f.h === 'shino' ? 'fx_flame_02' : 'fx_star_04', cols[i % cols.length], 6, 90, 450, .22)); }
-        if (f.h === 'shino' || f.h === 'taro') { const big = this.add.image(HX, HY, f.h === 'shino' ? 'fx_fire_01' : 'fx_slash_03').setTint(col).setBlendMode(Phaser.BlendModes.NORMAL).setScale(.9).setDepth(6001); big.rotation = Math.atan2(Y2 - HY, X2 - HX); this.tweens.add({ targets: big, x: X2, y: Y2, duration: 420, onComplete: () => big.destroy() }); }
+        if (f.h === 'shino' || f.h === 'taro') { const big = this.add.image(HX, HY, f.h === 'shino' ? 'fx_fire_01' : 'fx_slash_03').setTint(col).setBlendMode(this.BL).setScale(.9).setDepth(6001); big.rotation = Math.atan2(Y2 - HY, X2 - HX); this.tweens.add({ targets: big, x: X2, y: Y2, duration: 420, onComplete: () => big.destroy() }); }
         this.cameras.main.shake(300, .01); Snd.play('zap'); this.flash(col, .2, 300);
         break;
       }
       case 'pull': {
-        const im = this.add.image(X, Y, 'fx_twirl_01').setTint(col).setBlendMode(Phaser.BlendModes.NORMAL).setDepth(3).setScale(.1);
+        const im = this.add.image(X, Y, 'fx_twirl_01').setTint(col).setBlendMode(this.BL).setDepth(3).setScale(.1);
         this.tweens.add({ targets: im, scaleX: sp.r * CW * 2 / 128, scaleY: sp.r * CH * 2 / 128, angle: -1440, duration: 3000, onComplete: () => im.destroy() });
         this.tweens.add({ targets: im, alpha: 0, delay: 2600, duration: 400 });
-        const em = this.add.particles(0, 0, 'fx_star_06', { x: { min: X - sp.r * CW, max: X + sp.r * CW }, y: { min: Y - sp.r * CH, max: Y + sp.r * CH }, moveToX: X, moveToY: Y, lifespan: 600, scale: { start: .2, end: 0 }, blendMode: 'NORMAL', tint: [col, 0xffffff], frequency: 25 }).setDepth(6000);
+        const em = this.add.particles(0, 0, 'fx_star_06', { x: { min: X - sp.r * CW, max: X + sp.r * CW }, y: { min: Y - sp.r * CH, max: Y + sp.r * CH }, moveToX: X, moveToY: Y, lifespan: 600, scale: { start: .2, end: 0 }, blendMode: this.BL, tint: [col, 0xffffff], frequency: 25 }).setDepth(6000);
         this.time.delayedCall(2800, () => { em.stop(); this.burst(X, Y, 'fx_flare_01', col, 30, 260, 600, .4); this.shock(X, Y, sp.r * 1.4, col); this.cameras.main.shake(300, .012); Snd.play('boom'); });
         this.time.delayedCall(3600, () => em.destroy());
         break;
@@ -854,14 +927,14 @@ class Main extends Phaser.Scene {
       case 'zone': {
         this.rune(X, Y, sp.r, col, f.t * 1000, f.h === 'shiro' ? 'fx_magic_05' : 'fx_magic_03');
         const em = this.add.particles(0, 0, f.h === 'shiro' ? 'fx_spark_04' : 'fx_flame_02', { x: { min: X - sp.r * CW * .8, max: X + sp.r * CW * .8 }, y: { min: Y - sp.r * CH * .8, max: Y + sp.r * CH * .8 },
-          speedY: f.h === 'shiro' ? { min: 40, max: 90 } : { min: -120, max: -60 }, lifespan: 700, scale: { start: f.h === 'shiro' ? .15 : .35, end: 0 }, alpha: { start: .9, end: 0 }, blendMode: 'NORMAL', tint: col, frequency: 22 }).setDepth(6000);
+          speedY: f.h === 'shiro' ? { min: 40, max: 90 } : { min: -120, max: -60 }, lifespan: 700, scale: { start: f.h === 'shiro' ? .15 : .35, end: 0 }, alpha: { start: .9, end: 0 }, blendMode: this.BL, tint: col, frequency: 22 }).setDepth(6000);
         this.time.delayedCall(f.t * 1000, () => { em.stop(); this.time.delayedCall(800, () => em.destroy()); });
         break;
       }
       case 'global': case 'freeze': {
         const global = sp.k === 'global' || f.g;
         this.flash(col, .5, 900);
-        if (global) { const c = this.cameras.main; this.rune(c.scrollX + MAPW / 2, c.scrollY + GH / 2, 4, col, 1400, 'fx_magic_02'); }
+        if (global) { const c = this.cameras.main; this.rune(c.scrollX + GW / 2, c.scrollY + GH / 2, 4, col, 1400, 'fx_magic_02'); }
         else this.rune(X, Y, sp.r, col, 1200, 'fx_magic_05');
         const tex = sp.k === 'freeze' ? 'fx_spark_04' : 'fx_flare_01';
         for (const e of S.enemies) { const p = posAt(e.vd ?? e.d); if (!global && Math.hypot(p.x - f.x, p.y - f.y) > sp.r) continue; this.time.delayedCall(rnd(300), () => this.burst(wx(p.x), wy(p.y) - 14, tex, col, 10, 140, 600, .3)); }
@@ -879,7 +952,7 @@ class Main extends Phaser.Scene {
       }
       case 'clone': this.burst(HX, HY, 'fx_smoke_04', 0x6a4cff, 14, 100, 700, .4); Snd.play('emo'); break;
       case 'chain': {
-        const g = this.add.graphics().setDepth(6000).setBlendMode(Phaser.BlendModes.NORMAL); const P = f.pts.map(([x, y]) => [wx(x), wy(y) - 16]);
+        const g = this.add.graphics().setDepth(6000).setBlendMode(this.BL); const P = f.pts.map(([x, y]) => [wx(x), wy(y) - 16]);
         for (const [w, c] of [[9, col], [4, 0xffffff]]) { g.lineStyle(w, c, 1); g.beginPath(); g.moveTo(P[0][0], P[0][1]); for (let i = 1; i < P.length; i++) { const [a, b] = P[i - 1], [x, y] = P[i]; g.lineTo((a + x) / 2 + rnd(16) - 8, (b + y) / 2 + rnd(16) - 8); g.lineTo(x, y); } g.strokePath(); }
         P.slice(1).forEach(([x, y]) => this.burst(x, y, 'fx_spark_06', col, 10, 140, 400, .25));
         this.tweens.add({ targets: g, alpha: 0, duration: 380, onComplete: () => g.destroy() }); Snd.play('zap'); this.flash(col, .15, 250);
@@ -892,7 +965,7 @@ class Main extends Phaser.Scene {
     switch (f.k) {
       case 'hshot': {
         const [tex, tint, sc] = HSHOT[f.h], [x1, y1, x2, y2] = f.a, X1 = wx(x1), Y1 = wy(y1) - 24, X2 = wx(x2), Y2 = wy(y2) - 14;
-        if (f.h === 'taro') { const s = this.add.image(X2, Y2, tex).setTint(tint).setBlendMode(Phaser.BlendModes.NORMAL).setScale(sc * .5).setDepth(6000); s.rotation = Math.random() * 6; this.tweens.add({ targets: s, scale: sc, alpha: 0, angle: s.angle + 90, duration: 220, onComplete: () => s.destroy() }); Snd.play('thud'); }
+        if (f.h === 'taro') { const s = this.add.image(X2, Y2, tex).setTint(tint).setBlendMode(this.BL).setScale(sc * .5).setDepth(6000); s.rotation = Math.random() * 6; this.tweens.add({ targets: s, scale: sc, alpha: 0, angle: s.angle + 90, duration: 220, onComplete: () => s.destroy() }); Snd.play('thud'); }
         else this.proj(X1, Y1, X2, Y2, tex, tint, sc, 160, () => this.burst(X2, Y2, 'fx_spark_01', tint, 4, 70, 250, .12), f.h !== 'shino', f.h === 'shino');
         if (!f.c) Snd.play(f.h === 'shiro' ? 'ice' : 'pew');
         break;
@@ -907,14 +980,14 @@ class Main extends Phaser.Scene {
       case 'ring': { this.recoil(f.tid); const X = wx(f.x), Y = wy(f.y); this.shock(X, Y, f.r, f.c); Snd.play('ice'); break; }
       case 'zap': {
         this.recoil(f.tid);
-        const g = this.add.graphics().setDepth(6000).setBlendMode(Phaser.BlendModes.NORMAL), P = f.pts.map(([x, y]) => [wx(x), wy(y) - 14]);
+        const g = this.add.graphics().setDepth(6000).setBlendMode(this.BL), P = f.pts.map(([x, y]) => [wx(x), wy(y) - 14]);
         for (const [w, c] of [[6, 0xffe066], [2, 0xffffff]]) { g.lineStyle(w, c, 1); g.beginPath(); g.moveTo(P[0][0], P[0][1] - 30); for (let i = 1; i < P.length; i++) { const [a, b] = P[i - 1], [x, y] = P[i]; g.lineTo((a + x) / 2 + rnd(12) - 6, (b + y) / 2 + rnd(12) - 6); g.lineTo(x, y); } g.strokePath(); }
         this.tweens.add({ targets: g, alpha: 0, duration: 220, onComplete: () => g.destroy() }); Snd.play('zap');
         break;
       }
       case 'spell': this.spellFx(f); break;
       case 'pop': {
-        const X = wx(f.x), Y = wy(f.y) - 14, M = MF.monsters[f.ty], big = M.fw > 150;
+        const X = wx(f.x), Y = wy(f.y) - 14, M = MF.monsters[f.ty], big = M.fw > 150 || f.el;
         this.burst(X, Y, 'fx_star_04', 0xffffff, big ? 24 : 8, big ? 220 : 110, 450, big ? .35 : .2); this.burst(X, Y, 'fx_smoke_04', 0xd8cfe8, big ? 10 : 4, 60, 700, big ? .6 : .3);
         Snd.play('pop');
         if (f.g && this.cameras.main.worldView.contains(X, Y)) { const t = this.text(X, Y - 10, `+${f.g}`, 12, '#ffe066', 4).setDepth(9500); this.tweens.add({ targets: t, y: Y - 40, alpha: 0, duration: 700, onComplete: () => t.destroy() }); }
@@ -934,23 +1007,26 @@ class Main extends Phaser.Scene {
       case 'boss': this.burst(wx(f.x), wy(f.y) - 40, 'fx_flare_01', 0xff6b6b, 40, 300, 700, .4); this.cameras.main.shake(500, .02); break;
       case 'banner': {
         if (f.s.startsWith('Wave') && !f.s.includes('クリア')) Snd.play('wave');
-        const c = this.cameras.main, t = this.text(MAPW / 2, GH * .35, f.s, f.big ? 26 : 22, f.big ? '#ffe066' : '#fff', 8).setScrollFactor(0).setDepth(9800).setScale(.4).setAlpha(0);
+        const c = this.cameras.main, t = this.text(GW / 2, GH * .35, f.s, f.big ? 26 : 22, f.big ? '#ffe066' : '#fff', 8).setScrollFactor(0).setDepth(9800).setScale(.4).setAlpha(0);
         this.tweens.add({ targets: t, scale: 1, alpha: 1, duration: 300, ease: 'Back.Out' }); this.tweens.add({ targets: t, alpha: 0, y: t.y - 30, delay: 1600, duration: 400, onComplete: () => t.destroy() });
         if (f.big) this.flash(0xff6b6b, .25, 600);
         break;
       }
       case 'love': {
-        Snd.play('love'); this.flash(0xff8cc6, .5, 1300);
+        Snd.play('love'); this.dim(1600, .45); this.flash(0xff8cc6, .5, 1300);
         const c = this.cameras.main;
-        for (let i = 0; i < 30; i++) { const t = this.add.text(c.scrollX + rnd(MAPW), c.scrollY + GH + 20 + rnd(120), ['💖', '💕', '💞', '💗'][rnd(4)], { fontSize: 18 + rnd(16) + 'px', padding: { x: 2, y: 2 } }).setDepth(9700); this.tweens.add({ targets: t, y: c.scrollY - 40, x: t.x + rnd(60) - 30, duration: 1400 + rnd(800), onComplete: () => t.destroy() }); }
+        for (let i = 0; i < 30; i++) { const t = this.add.text(c.scrollX + rnd(GW), c.scrollY + GH + 20 + rnd(120), ['💖', '💕', '💞', '💗'][rnd(4)], { fontSize: 18 + rnd(16) + 'px', padding: { x: 2, y: 2 } }).setDepth(9700); this.tweens.add({ targets: t, y: c.scrollY - 40, x: t.x + rnd(60) - 30, duration: 1400 + rnd(800), onComplete: () => t.destroy() }); }
         for (const e of S.enemies) { const p = posAt(e.vd ?? e.d); this.burst(wx(p.x), wy(p.y) - 14, 'fx_star_01', 0xff8cc6, 8, 120, 600, .25); }
-        this.rune(c.scrollX + MAPW / 2, c.scrollY + GH / 2, 4, 0xff8cc6, 1500, 'fx_magic_04'); c.shake(400, .012);
+        this.rune(c.scrollX + GW / 2, c.scrollY + GH / 2, 4, 0xff8cc6, 1500, 'fx_magic_04'); c.shake(400, .012);
         break;
       }
-      case 'emo': { Snd.play('emo'); const c = this.cameras.main, x = f.p === me ? MAPW * .7 : MAPW * .3; const t = this.add.text(x, GH - 20, (S.heroes[f.p] ? HEROES[S.heroes[f.p].k].e : '') + f.s, { fontSize: '40px', padding: { x: 6, y: 6 } }).setOrigin(.5).setScrollFactor(0).setDepth(9900); this.tweens.add({ targets: t, y: GH * .35, duration: 1600, ease: 'Sine.Out' }); this.tweens.add({ targets: t, alpha: 0, delay: 1300, duration: 500, onComplete: () => t.destroy() }); break; }
+      case 'emo': { Snd.play('emo'); const c = this.cameras.main, x = f.p === me ? GW * .7 : GW * .3; const t = this.add.text(x, GH - 20, (S.heroes[f.p] ? HEROES[S.heroes[f.p].k].e : '') + f.s, { fontSize: '40px', padding: { x: 6, y: 6 } }).setOrigin(.5).setScrollFactor(0).setDepth(9900); this.tweens.add({ targets: t, y: GH * .35, duration: 1600, ease: 'Sine.Out' }); this.tweens.add({ targets: t, alpha: 0, delay: 1300, duration: 500, onComplete: () => t.destroy() }); break; }
       case 'gift': Snd.play('coin'); toast(`💸 ${f.n}🪙 おくったよ`); break;
       case 'msg': if (f.p === me || (S && S.solo)) toast(f.s, 2500); break;
       case 'restart': this.resetWorld(); break;
+      case 'cutin': cutin(f); break;
+      case 'heal2': { const X = wx(f.x), Y = wy(f.y) - 20; if (!this.cameras.main.worldView.contains(X, Y)) break; this.burst(X, Y, 'fx_spark_04', 0x69db7c, 6, 60, 600, .18); const t = this.text(X, Y - 14, '+', 16, '#69db7c', 4).setDepth(9500); this.tweens.add({ targets: t, y: Y - 40, alpha: 0, duration: 700, onComplete: () => t.destroy() }); break; }
+      case 'shbreak': { const s2 = this.enemies.get(f.id); if (s2) { this.burst(s2.x, s2.y - 20, 'fx_spark_04', 0x74c0fc, 14, 160, 450, .22); Snd.play('ice'); } break; }
     }
   }
   recoil(id) { const s = id && this.towers.get(id); if (!s || s.rec) return; s.rec = 1; this.tweens.add({ targets: s, scaleY: 1 / 1.5 * .9, duration: 60, yoyo: true, onComplete: () => s.rec = 0 }); }
@@ -970,7 +1046,7 @@ class Main extends Phaser.Scene {
       } else if (h.atkT > 0 && h.f) { local.f = h.f; local.fl = h.fl; }
       h.x = local.x; h.y = local.y; h.f = local.f; h.fl = local.fl; h.a = mv ? 1 : 0;
       if (role === 'guest') { this.posT -= dt; if (this.posT <= 0) { this.posT = .066; send({ t: 'pos', x: r2(local.x), y: r2(local.y), f: local.f, fl: local.fl, m: h.a }); } }
-      if (this.follow) { const c = this.cameras.main, tx = wx(local.x) - MAPW / 2, ty = wy(local.y) - GH * .55; c.setScroll(c.scrollX + (tx - c.scrollX) * Math.min(1, dt * 6), c.scrollY + (ty - c.scrollY) * Math.min(1, dt * 6)); }
+      if (this.follow) { const c = this.cameras.main, tx = wx(local.x) - GW / 2, ty = wy(local.y) - GH * .55; c.setScroll(c.scrollX + (tx - c.scrollX) * Math.min(1, dt * 6), c.scrollY + (ty - c.scrollY) * Math.min(1, dt * 6)); }
     }
     if (isAuth() && S.status === 'wave') { let left = dt * S.speed; while (left > 0) { const s = Math.min(.05, left); step(s); left -= s; if (S.status !== 'wave') break; } }
     if (role === 'host') { this.netT -= dt; if (this.netT <= 0) { this.netT = .1; send(snapshot()); } }
@@ -981,7 +1057,8 @@ class Main extends Phaser.Scene {
     for (const z of S.zones) { zg.fillStyle(z.c || 0xff8cc6, .16 + Math.sin(time / 120) * .05).fillEllipse(wx(z.x), wy(z.y), z.r * CW * 2, z.r * CH * 2); }
     const sh = this.shieldG; sh.clear();
     if (S.shieldT > 0) { const c = this.castle(), r = 60 + Math.sin(time / 200) * 3; sh.fillStyle(0xa5d8ff, .25).fillEllipse(c.x, c.y - 30, r * 2, r * 1.7); sh.lineStyle(4, 0xffffff, .8).strokeEllipse(c.x, c.y - 30, r * 2, r * 1.7); }
-    this.hudT -= dt; if (this.hudT <= 0) { this.hudT = .15; renderHud(); }
+    if (this.bloom) { const on = time < (this.addUntil || 0); if (this.bloom.parallelFilters.active !== on) this.bloom.parallelFilters.active = on; }
+    this.hudT -= dt; if (this.hudT <= 0) { this.hudT = .15; renderHud(); miniDraw(); }
   }
 }
 
@@ -989,7 +1066,7 @@ class Main extends Phaser.Scene {
 fetch('manifest.json').then(r => r.json()).then(m => {
   MF = m; MAP = m.map; CW = MAP.CW; CH = MAP.CH; OFFY = MAP.offY; MAPW = MAP.w; MAPH = MAP.h;
   buildPath();
-  new Phaser.Game({ type: Phaser.AUTO, parent: 'map', width: MAPW, height: 640, backgroundColor: '#7ecef4', scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH }, render: { antialias: true }, scene: Main, banner: false });
+  new Phaser.Game({ type: Phaser.AUTO, parent: 'map', width: 480, height: 640, backgroundColor: '#7ecef4', scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH }, render: { antialias: true }, scene: Main, banner: false });
 });
 $('bCreate').onclick = host;
 $('bJoin').onclick = () => { const c = $('iCode').value.trim().toUpperCase(); if (c.length === 5) join(c); else toast('コードを5もじ いれてね'); };

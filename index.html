@@ -103,6 +103,21 @@ img{-webkit-user-drag:none;pointer-events:none}
 #loading{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#1d1630;color:#fff;font-size:16px;gap:12px}
 #loading i{display:block;width:220px;height:10px;border-radius:6px;background:#ffffff22;overflow:hidden}
 #loading i b{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff9cc0,#b197fc)}
+
+#diffRow{display:flex;gap:6px;margin:8px 0 2px}
+#diffRow button{flex:1;padding:8px 2px;font-size:13px;background:#fff;color:#6b5f7d;border:3px solid #e3dcf0}
+#diffRow button.on{background:#ff7aa8;color:#fff;border-color:#2b2238}
+#mini{position:absolute;right:6px;top:6px;width:84px;border:3px solid #2b2238;border-radius:10px;background:#2b223888;z-index:5;touch-action:none}
+#cutin{position:fixed;inset:0;pointer-events:none;z-index:60;display:none;overflow:hidden}
+#cutin.on{display:block}
+#cutin .band{position:absolute;left:-10%;right:-10%;top:30%;height:34%;transform:skewY(-8deg);background:linear-gradient(90deg,var(--c1),var(--c2));box-shadow:0 0 0 6px #fff,0 0 0 10px #2b2238;animation:band 1.15s ease-out forwards}
+#cutin .lines{position:absolute;inset:0;background:repeating-linear-gradient(100deg,#fff0 0 18px,#ffffff55 18px 20px);animation:lines .25s linear infinite}
+#cutin img{position:absolute;height:62%;top:14%;right:-60%;filter:drop-shadow(0 0 12px #fff);animation:cimg 1.15s cubic-bezier(.2,.9,.3,1) forwards}
+#cutin .nm{position:absolute;left:6%;top:47%;font-size:30px;font-weight:900;color:#fff;-webkit-text-stroke:7px #2b2238;paint-order:stroke fill;transform:skewY(-8deg);animation:nm 1.15s ease-out forwards;white-space:nowrap}
+@keyframes band{0%{transform:skewY(-8deg) scaleY(0)}12%{transform:skewY(-8deg) scaleY(1)}85%{opacity:1}100%{opacity:0;transform:skewY(-8deg) scaleY(.2)}}
+@keyframes lines{from{background-position:0 0}to{background-position:-40px 0}}
+@keyframes cimg{0%{right:-60%}18%{right:2%}80%{right:6%;opacity:1}100%{right:30%;opacity:0}}
+@keyframes nm{0%{opacity:0;left:-40%}20%{opacity:1;left:6%}82%{opacity:1;left:9%}100%{opacity:0;left:20%}}
 </style>
 </head>
 <body>
@@ -134,6 +149,7 @@ img{-webkit-user-drag:none;pointer-events:none}
     <div class="card">
       <div class="grid" id="selGrid"></div>
       <div id="selInfo"></div>
+      <div id="diffRow"></div>
       <button id="bStart" class="mint">▶ スタート</button>
       <button id="bContinue" class="lav hide">💾 つづきから</button>
     </div>
@@ -148,7 +164,7 @@ img{-webkit-user-drag:none;pointer-events:none}
     <div id="hWaveBox"><div id="hWave">Wave 0/50</div><div id="prog"><i></i></div></div>
     <button class="ib" id="bMute">🔊</button>
   </div>
-  <div id="map"><div id="joy"><div id="knob"></div></div><button id="follow">📍</button></div>
+  <div id="map"><div id="joy"><div id="knob"></div></div><button id="follow">📍</button><canvas id="mini"></canvas></div>
   <div id="ctrl">
     <div id="hrow"><div id="port"><img id="portImg"><b id="portLv">Lv1</b><i id="portXp"></i></div><div id="spells"></div></div>
     <div id="acts"><button id="bReady" class="mint">▶ じゅんびOK</button><button id="bGift">💸</button><button id="bSpeed">⏩</button><button id="bEmo">😘</button></div>
@@ -158,6 +174,7 @@ img{-webkit-user-drag:none;pointer-events:none}
 <div id="emoBox" class="hide"></div>
 <div id="over" class="hide"><div class="box" id="overBox"></div></div>
 <div id="toast"></div>
+<div id="cutin"><div class="band"></div><div class="lines"></div><img alt=""><div class="nm"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
