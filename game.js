@@ -1,10 +1,10 @@
 'use strict';
-// ============ おうちをまもろう — co-op hero tower defense (Phaser 4 + PeerJS) ============
+// ============ おうちをまもろう v5 — co-op open-field hex tower defense (Phaser 4 + PeerJS) ============
 const $ = id => document.getElementById(id);
 const rnd = n => Math.floor(Math.random() * n);
-const PRE = 'ctd2-v1-';
-const V = "?v=4";
-let MF = null, MAP = null, CW = 48, CH = 36.77, OFFY = 0, MAPW = 432, MAPH = 1786;
+const PRE = 'ctd5-v1-';
+const V = "?v=5";
+let MF = null, MAP = null, MAPW = 1274, MAPH = 927, PPU = 26, SN = .766, CS = .643, CW = 52, CH = 40;
 
 // ---------------- data ----------------
 const HEROES = {
@@ -20,7 +20,7 @@ const HEROES = {
     { n: 'ブリザード', e: '🌨️', lv: 6, cd: 24, k: 'zone', r: 2.6, t: 6, dps: 70, slow: .55, col: 0xd0ebff },
     { n: 'ひょうちゅう', e: '🏔️', lv: 8, cd: 26, k: 'nuke', r: 1.8, d: 520, stun: 1.5, col: 0x4dabf7 },
     { n: 'ぜったいれいど', e: '💠', lv: 10, cd: 60, k: 'freeze', r: 0, t: 4, d: 520, col: 0xe7f5ff }] },
-  momo: { n: 'モモ', e: '🐰', role: 'いやしのうさぎ', desc: 'おしろをまもって なかまをつよく', atk: { d: 10, r: 3.2, rt: .45 }, sp: [
+  momo: { n: 'モモ', e: '🐰', role: 'いやしのうさぎ', desc: 'おしろとかべを なおす', atk: { d: 10, r: 3.2, rt: .45 }, sp: [
     { n: 'ヒール', e: '💖', lv: 2, cd: 30, k: 'heal', c: 3, col: 0xff8cc6 },
     { n: 'バリア', e: '🛡️', lv: 4, cd: 40, k: 'shield', t: 8, col: 0xa5d8ff },
     { n: 'おうえん', e: '🎵', lv: 6, cd: 32, k: 'buff', t: 10, col: 0xffd43b },
@@ -60,6 +60,12 @@ const TW = [
   { n: 'はたのとう', cost: 120, r: 1.6, buff: .3, col: 0xd0bfff, desc: 'まわりのタワーを はやくする', b: ['しんぐん（もっとはやく）', 'いやし（❤️かいふく）'] },
   { n: 'ねむりのとう', cost: 90, r: 2.3, d: 2, rt: 3, air: 1, sleep: 1.5, col: 0xb197fc, desc: 'てきを ねむらせる', b: ['ねむりのわ（ぜんぶ）', 'ながれぼし（つよい）'] },
 ];
+const WL = [{ n: 'きのさく', cost: 20, hp: 600 }, { n: 'いしのさく', cost: 35, hp: 1500 }, { n: 'おしろのかべ', cost: 70, hp: 3600 }];
+const TR = [
+  { n: 'トゲわな', cost: 40, dps: 18, desc: 'うえをとおる てきに ダメージ' },
+  { n: 'こおりわな', cost: 35, dps: 3, slow: .5, desc: 'うえをとおる てきを おそくする' },
+  { n: 'ばくだんわな', cost: 60, boom: 90, cd: 5, desc: 'ちかづくと ドカン！（5びょうごとに）' }];
+const trCost = (t, lv) => Math.round(TR[t].cost * .8 * lv);
 const EN = {
   blob: { hp: 30, sp: 1.6, g: 4, w: [1, 12] }, pblob: { hp: 20, sp: 2.6, g: 5, w: [3, 18] }, mush: { hp: 45, sp: 1.4, g: 5, w: [4, 20] },
   spiky: { hp: 60, sp: 1.3, g: 7, armor: 1, w: [6, 28] }, mush2: { hp: 120, sp: 1, g: 10, w: [7, 30] }, ghost: { hp: 40, sp: 1.7, g: 7, fly: 1, w: [8, 30] },
@@ -76,40 +82,94 @@ const EN = {
 const BOSS = ['king', 'yeti', 'glub', 'bdemon', 'dragon'], MINI = ['frog', 'monk', 'demon', 'birb', 'gole'];
 const EMOS = ['😘', '❤️', '🥰', '😂', '😮', '😡', '👍', '🙏'];
 const MAXW = 50;
-let HPK = 1.0, BOSSK = .45, SPK = 1;
-const DIFF = { e: { n: 'やさしい', hp: .75, cnt: .85, lk: .7 }, n: { n: 'ふつう', hp: 1.0, cnt: 1.1, lk: 1 }, h: { n: 'むずかしい', hp: 1.85, cnt: 1.4, lk: 1.3 } };
-let diffKey = localStorage.getItem('ctd3-diff') || 'n';
+let HPK = 1.15, BOSSK = .45, SPK = 1, SPD = .62, EDPS = 1.6, WCOST = 1, FLYK = .72;
+const DIFF = { e: { n: 'やさしい', hp: .65, cnt: .85, lk: .6 }, n: { n: 'ふつう', hp: 1.0, cnt: 1.1, lk: 1 }, h: { n: 'むずかしい', hp: 2.2, cnt: 1.5, lk: 1.3 } };
+let diffKey = localStorage.getItem('ctd5-diff') || 'n';
 const D = () => DIFF[(S && S.diff) || diffKey] || DIFF.n;
 const hpMul = w => HPK * D().hp * (1 + .12 * (w - 1) + .008 * (w - 1) * (w - 1));
 const upCost = tw => Math.round(TW[tw.t].cost * .75 * tw.lv);
 const xpNeed = lv => Math.round(30 * Math.pow(lv, 1.55));
+const PORTN = w => w < 4 ? 1 : w < 8 ? 2 : w < 13 ? 3 : w < 19 ? 4 : w < 26 ? 5 : 6;
+const PORD = [0, 3, 1, 4, 2, 5];
 
-// ---------------- map / geometry (logic units = cells) ----------------
-let PATH = null, PATHS = [], blocked = new Set(), pathCells = new Set();
-function buildPath() {
-  const pts = MAP.path.map(([c, r]) => ({ x: c + .5, y: r }));
-  const seg = []; let len = 0;
-  for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], l = Math.hypot(b.x - a.x, b.y - a.y); seg.push({ a, b, l, s: len }); len += l; }
-  PATH = { pts, seg, len };
-  PATHS = (MAP.paths || [MAP.path]).map(wp => { const p = wp.map(([c, r]) => ({ x: c + .5, y: r })), sg = []; let L = 0; for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], l = Math.hypot(b.x - a.x, b.y - a.y); sg.push({ a, b, l, s: L }); L += l; } return { pts: p, seg: sg, len: L }; });
-  pathCells = new Set(MAP.cells.map(([c, r]) => c + ',' + r));
-  blocked = new Set(MAP.blocked.map(([c, r]) => c + ',' + r));
-  const [hx, hy] = MAP.house; for (let dx = -1; dx <= 1; dx++) for (let dy = 0; dy <= 2; dy++) blocked.add((hx + dx) + ',' + (hy + dy));
+// ---------------- hex map / geometry (logic unit = 1 hex spacing) ----------------
+const S3 = Math.sqrt(3);
+const NB = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
+const hk = (q, r) => q + ',' + r;
+const HEX = new Map(); let PORTALS = [], GOALS = [];
+const hxy = (q, r) => ({ x: q + r / 2, y: r * S3 / 2 });
+function axial(x, y) {
+  const r = y * 2 / S3, q = x - r / 2, s = -q - r;
+  let rq = Math.round(q), rr = Math.round(r), rs = Math.round(s);
+  const dq = Math.abs(rq - q), dr = Math.abs(rr - r), ds = Math.abs(rs - s);
+  if (dq > dr && dq > ds) rq = -rr - rs; else if (dr > ds) rr = -rq - rs;
+  return [rq, rr];
 }
-function posAt(d, ln = 0) {
-  const PT = PATHS[ln] || PATH;
-  for (const s of PT.seg) if (d <= s.s + s.l) { const t = Math.max(0, (d - s.s) / s.l); return { x: s.a.x + (s.b.x - s.a.x) * t, y: s.a.y + (s.b.y - s.a.y) * t, dx: Math.sign(s.b.x - s.a.x), dy: Math.sign(s.b.y - s.a.y) }; }
-  const l = PT.seg[PT.seg.length - 1]; return { x: l.b.x, y: l.b.y, dx: 0, dy: 1 };
+const hexAt = (x, y) => { const [q, r] = axial(x, y); return HEX.get(hk(q, r)); };
+const hdist = (q, r) => (Math.abs(q) + Math.abs(r) + Math.abs(q + r)) / 2;
+function buildMap() {
+  HEX.clear();
+  for (const [q, r, h, t, to] of MAP.hexes) {
+    const c = hxy(q, r), o = { q, r, k: hk(q, r), h, t, x: c.x, y: c.y };
+    if (t === 'ramp') { o.to = hk(...to); const d = hxy(...to); o.ux = d.x - c.x; o.uy = d.y - c.y; }
+    HEX.set(o.k, o);
+  }
+  for (const o of HEX.values()) o.nb = NB.map(([dq, dr]) => HEX.get(hk(o.q + dq, o.r + dr))).filter(Boolean);
+  PORTALS = MAP.portals.map(([q, r]) => HEX.get(hk(q, r)));
+  GOALS = [...HEX.values()].filter(o => o.t === 'goal');
 }
-const wx = x => x * CW, wy = y => OFFY + y * CH;
-const buildable = (c, r) => c >= 0 && c < MAP.cols && r >= 0 && r < MAP.rows && !pathCells.has(c + ',' + r) && !blocked.has(c + ',' + r);
+const LH = () => MAP.lh || 1;
+function hAt(x, y) {
+  const o = hexAt(x, y); if (!o) return -.4;
+  if (o.t === 'water' || o.t === 'sea') return -.4;
+  if (o.t === 'ramp') { const t = Math.max(0, Math.min(1, .5 + ((x - o.x) * o.ux + (y - o.y) * o.uy))); return (o.h + t) * LH(); }
+  return o.h * LH();
+}
+const sx = x => (2 * x - MAP.cx) * PPU + MAPW / 2;
+const sy = (x, y, h) => ((2 * y - MAP.cz) * SN - ((h ?? hAt(x, y)) - (MAP.cy || 0)) * CS) * PPU + MAPH / 2;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const PASS = { land: 1, ramp: 1, portal: 1, goal: 1 };
+const HWALK = { land: 1, ramp: 1, portal: 1, goal: 1, forest: 1 };
+function canmove(a, b) {
+  if (!PASS[a.t] || !PASS[b.t]) return false;
+  const dh = b.h - a.h;
+  if (!dh) return true;
+  if (Math.abs(dh) !== 1) return false;
+  const lo = dh > 0 ? a : b, hi = dh > 0 ? b : a;
+  return lo.t === 'ramp' && lo.to === hi.k;
+}
+const nearPortal = o => PORTALS.some(p => hdist(o.q - p.q, o.r - p.r) <= 1);
+function canBuild(kind, o) {
+  if (!o || OCC.has(o.k)) return false;
+  if (o.t === 'goal' || o.t === 'portal' || nearPortal(o)) return false;
+  if (kind === 't') return o.t === 'land';
+  return o.t === 'land' || o.t === 'ramp';
+}
+// ---------- flow field (ground enemies) ----------
+let FLOW = new Map(), flowVer = 0, OCC = new Map();
+function structCost(k) { const o = OCC.get(k); if (!o || o.k === 'p') return 0; return 2 + o.o.hp / 80; }
+function computeFlow() {
+  const d = new Map(), open = [];
+  for (const g of GOALS) { d.set(g.k, 0); open.push(g); }
+  while (open.length) {
+    let bi = 0; for (let i = 1; i < open.length; i++) if (d.get(open[i].k) < d.get(open[bi].k)) bi = i;
+    const cur = open[bi]; open[bi] = open[open.length - 1]; open.pop();
+    const dc = d.get(cur.k) + 1 + structCost(cur.k);
+    for (const n of cur.nb) {
+      if (!canmove(n, cur)) continue;
+      if (d.has(n.k) && d.get(n.k) <= dc) continue;
+      if (!d.has(n.k)) open.push(n);
+      d.set(n.k, dc);
+    }
+  }
+  FLOW = d; flowVer++;
+}
 
 function stats(tw) {
   const B = TW[tw.t], L = tw.lv, m = Math.pow(1.5, L - 1);
   const s = { r: (B.r || 0) + .2 * (L - 1), d: (B.d || 0) * m, rt: B.rt || 1, air: B.air, arrow: B.arrow, splash: B.splash || 0, strong: B.strong, multi: 1, pierce: 0, aoe: 0,
     slow: B.slow ? Math.min(.6, B.slow + .05 * (L - 1)) : 0, sleep: B.sleep ? B.sleep + .25 * (L - 1) : 0, chain: B.chain ? B.chain + (L - 1) : 0,
-    burn: B.burn ? B.burn * m : 0, buff: B.buff ? B.buff + .1 * (L - 1) : 0, gold: B.gold ? B.gold * L : 0 };
+    burn: B.burn ? B.burn * m : 0, buff: B.buff ? B.buff + .1 * (L - 1) : 0, gold: B.gold ? B.gold * L : 0, hb: 0 };
   if (L === 4) {
     const b = tw.br;
     switch (tw.t) {
@@ -125,8 +185,12 @@ function stats(tw) {
       case 9: if (b) s.d *= 12; else s.aoe = 1; break;
     }
   }
+  const o = HEX.get(hk(tw.q, tw.r));
+  if (o && s.r && !s.buff) { s.hb = .5 * o.h; s.r += s.hb; }
   return s;
 }
+const towerMax = tw => Math.round((300 + 220 * (tw.lv - 1)) * (1 + .04 * ((S && S.wave) || 0)));
+const wallMax = w => Math.round(WL[w.lv - 1].hp * (1 + .04 * ((S && S.wave) || 0)));
 
 // ---------------- state ----------------
 let S = null, role = 'solo', me = 0, peer = null, conn = null, uid = 0, fxq = [];
@@ -134,41 +198,55 @@ let myHero = localStorage.getItem('ctd2-hero') || 'mike', partnerHero = null;
 const isAuth = () => role !== 'guest';
 const nPlayers = () => role === 'solo' ? 1 : 2;
 
+function heroStart(i) {
+  const ring = [...HEX.values()].filter(o => hdist(o.q, o.r) === 2 && HWALK[o.t]).sort((a, b) => a.x - b.x);
+  const o = i ? ring[ring.length - 1] : ring[0];
+  return o ? { x: o.x, y: o.y } : { x: i ? 1.5 : -1.5, y: 1 };
+}
 function newHero(k, x, y) { return { k, x, y, lv: 1, xp: 0, cds: [0, 0, 0, 0, 0], cd: 0, f: 'down', fl: 0, a: 0, atkT: 0, mvT: 0 }; }
 function freshState(heroKeys) {
-  const [hx, hy] = MAP.house;
-  return { wave: 0, status: 'build', hearts: 20, gold: heroKeys.map(() => role === 'solo' ? 420 : 300), towers: [], enemies: [], spawn: [], spawnT: 0,
-    heroes: heroKeys.map((k, i) => newHero(k, hx + .5 + (i ? 1.2 : -1.2), hy - 2)), shieldT: 0, buffT: 0, ready: [0, 0], speed: 1,
-    love: { usedW: -99, p: [-99, -99] }, time: 0, solo: role === 'solo', zones: [], clones: [], pend: [], wt: 1, diff: diffKey, slowT: 0 };
+  return { wave: 0, status: 'build', hearts: 20, gold: heroKeys.map(() => role === 'solo' ? 480 : 340), towers: [], walls: [], traps: [], enemies: [], spawn: [], spawnT: 0,
+    heroes: heroKeys.map((k, i) => { const p = heroStart(i); return newHero(k, p.x, p.y); }), shieldT: 0, buffT: 0, ready: [0, 0], speed: 1,
+    love: { usedW: -99, p: [-99, -99] }, time: 0, solo: role === 'solo', zones: [], clones: [], pend: [], wt: 1, diff: diffKey, slowT: 0, np: 1 };
 }
 function fx(o) { fxq.push(o); if (scene) scene.fx(o); }
 function msg(p, s) { fx({ k: 'msg', p, s }); }
-const ECO = 1.35;
+let ECO = 1.1;
 function addGold(g) { g *= ECO; if (S.solo) S.gold[0] += Math.round(g * 1.4); else { S.gold[0] += Math.round(g); S.gold[1] += Math.round(g); } }
 
+function rebuildOcc() {
+  OCC = new Map();
+  for (const t of S.towers) OCC.set(hk(t.q, t.r), { k: 't', o: t });
+  for (const w of S.walls) OCC.set(hk(w.q, w.r), { k: 'w', o: w });
+  for (const p of S.traps) OCC.set(hk(p.q, p.r), { k: 'p', o: p });
+}
 function relink() {
-  for (const t of S.towers) { t.s = stats(t); t.rm = 1; t.iceCombo = 0; t.burnCombo = 0; t.moonCombo = 0; }
+  rebuildOcc();
+  for (const o of [...S.walls, ...S.traps]) { const c = hxy(o.q, o.r); o.x = c.x; o.y = c.y; }
+  for (const t of S.towers) { const c = hxy(t.q, t.r); t.x = c.x; t.y = c.y; t.s = stats(t); t.rm = 1; t.iceCombo = 0; t.burnCombo = 0; t.moonCombo = 0; }
   for (const t of S.towers) for (const o of S.towers) {
     if (o === t) continue;
-    const adj = Math.abs(o.x - t.x) <= 1 && Math.abs(o.y - t.y) <= 1;
-    if (o.t === 8 && Math.hypot(o.x - t.x, o.y - t.y) <= o.s.r + .01) t.rm += o.s.buff;
+    const adj = hdist(o.q - t.q, o.r - t.r) === 1;
+    if (o.t === 8 && dist(o, t) <= o.s.r + .01) t.rm += o.s.buff;
     if (adj && t.t === 1 && o.t === 4) t.iceCombo = 1;
     if (adj && t.t === 5 && o.t === 6) t.burnCombo = o.s.burn;
     if (adj && t.t === 2 && o.t === 9) t.moonCombo = 1;
   }
+  computeFlow();
 }
 function makeWave(w) {
   const pool = Object.entries(EN).filter(([k, E]) => E.w && w >= E.w[0] && w <= E.w[1]).map(([k]) => k);
+  const np = PORTN(w);
   const n = Math.round((8 + w * 1.15) * D().cnt), gap = Math.max(.26, 1 - w * .015), list = [];
-  const lanes = Math.min(PATHS.length, w < 4 ? 1 : w < 9 ? 2 : 3);
-  for (let i = 0; i < n; i++) { const ty = pool[rnd(pool.length)]; list.push([gap * (EN[ty].hp > 100 ? 1.5 : 1) / (lanes > 1 ? 1.25 : 1), ty, Math.floor(i / 4) % lanes]); }
-  if (w % 10 === 0) list.push([3, BOSS[w / 10 - 1], 0]);
-  else if (w % 5 === 0) list.push([2, MINI[(w - 5) / 10], (w / 5) % lanes]);
+  for (let i = 0; i < n; i++) { const ty = pool[rnd(pool.length)]; list.push([gap * (EN[ty].hp > 100 ? 1.5 : 1) / (np > 1 ? 1.2 : 1), ty, PORD[Math.floor(i / 4) % np]]); }
+  if (w % 10 === 0) list.push([3, BOSS[w / 10 - 1], PORD[(w / 10) % np]]);
+  else if (w % 5 === 0) list.push([2, MINI[(w - 5) / 10], PORD[(w / 5) % np]]);
   return list;
 }
-function spawnEnemy(ty, d = 0, w = S.wave, noAffix = false, ln = 0) {
+function spawnEnemy(ty, pos, w = S.wave, noAffix = false) {
   const E = EN[ty], hp = Math.round(E.fixed ? E.hp * BOSSK * (1 + (w - 10) * .01) : E.hp * hpMul(w));
-  const e = { ln, id: ++uid, ty, d, hp, max: hp, ph: 0, stunT: 0, slowT: 0, slowF: 0, burnT: 0, burnD: 0, vs: 0, spMul: 1, last: -1, af: 0, sh: 0, hT: 0, sT: 6 };
+  const a = Math.random() * 6.28, rr = Math.random() * .22;
+  const e = { id: ++uid, ty, x: pos.x + Math.cos(a) * rr * 1.5, y: pos.y + Math.sin(a) * rr * 1.5, ox: Math.cos(a) * rr, oy: Math.sin(a) * rr, hp, max: hp, ph: 0, stunT: 0, slowT: 0, slowF: 0, burnT: 0, burnD: 0, vx: 0, vy: 0, spMul: 1, last: -1, af: 0, sh: 0, hT: 0, sT: 6, rem: 99, at: 0, nk: null, fv: -1 };
   if (!E.boss && !noAffix) {
     const r = Math.random(), hard = D().hp > 1.5 ? 1.5 : 1;
     if (w >= 10 && r < .07 * hard) { e.af |= 32; e.hp = e.max = Math.round(hp * 3.5); }
@@ -177,14 +255,14 @@ function spawnEnemy(ty, d = 0, w = S.wave, noAffix = false, ln = 0) {
     else if (w >= 6 && r < .42 * hard) { e.af |= 64; e.spMul = 1.5; }
     if (e.af & 8) e.sh = Math.round(e.max * .6);
   }
-  if (E.boss === 2) e.sh = 0;
   S.enemies.push(e); return e;
 }
 function startWave() {
   S.wave++; S.status = 'wave'; S.ready = [0, 0]; S.spawn = makeWave(S.wave); S.spawnT = 1; S.wt = S.spawn.length;
-  const w = S.wave, b = w % 10 === 0 ? BOSS[w / 10 - 1] : w % 5 === 0 ? MINI[(w - 5) / 10] : null;
-  fx({ k: 'banner', s: `Wave ${w}` + (w === 4 ? '\n⚠️ みぎからも てきがくる！' : w === 9 ? '\n⚠️ ひだりからも てきがくる！' : '') + (b ? `\n${EN[b].boss === 2 ? '👑 ボス' : '⚠️ つよいてき'}があらわれる！` : ''), big: !!b || w === 4 || w === 9 });
-  fx({ k: 'portals', n: Math.min(PATHS.length, w < 4 ? 1 : w < 9 ? 2 : 3) });
+  const w = S.wave, b = w % 10 === 0 ? BOSS[w / 10 - 1] : w % 5 === 0 ? MINI[(w - 5) / 10] : null, np = PORTN(w), newP = np > PORTN(w - 1) && w > 1;
+  S.np = np;
+  fx({ k: 'banner', s: `Wave ${w}` + (newP ? '\n⚠️ あたらしい ほうがくから てきがくる！' : '') + (b ? `\n${EN[b].boss === 2 ? '👑 ボス' : '⚠️ つよいてき'}があらわれる！` : ''), big: !!b || newP });
+  fx({ k: 'portals', n: np, nw: newP ? 1 : 0 });
 }
 function endWave() {
   const bonus = 20 + S.wave * 3; addGold(bonus);
@@ -192,22 +270,26 @@ function endWave() {
     const s = t.s; let g = s.gold || 0;
     if (s.bank) g += Math.min(80, Math.floor(S.gold[t.own] * .1));
     if (s.lucky) g = 10 + rnd(70 + S.wave * 6);
-    if (g) { S.gold[t.own] += g; fx({ k: 'txt', x: t.x + .5, y: t.y, s: `+${g}🪙`, c: '#ffe066' }); }
-    if (s.heal) { S.hearts = Math.min(40, S.hearts + 1); fx({ k: 'txt', x: t.x + .5, y: t.y, s: '+1❤️', c: '#ff8fab' }); }
+    if (g) { S.gold[t.own] += g; fx({ k: 'txt', x: t.x, y: t.y, s: `+${g}🪙`, c: '#ffe066' }); }
+    if (s.heal) { S.hearts = Math.min(40, S.hearts + 1); fx({ k: 'txt', x: t.x, y: t.y, s: '+1❤️', c: '#ff8fab' }); }
   }
-  fx({ k: 'banner', s: `Wave ${S.wave} クリア！ +${bonus}🪙` });
+  repairAll();
+  fx({ k: 'banner', s: `Wave ${S.wave} クリア！ +${bonus}🪙\n🔧 かべとタワーを なおしたよ` });
   S.status = S.wave >= MAXW ? 'win' : 'build';
   S.zones = []; S.clones = []; S.pend = [];
+  relink();
   saveGame();
 }
+function repairAll() { for (const t of S.towers) t.hp = t.max = towerMax(t); for (const w of S.walls) w.hp = w.max = wallMax(w); }
 function saveGame() {
   if (role === 'guest') return;
   try {
-    localStorage.setItem('ctd3-save', JSON.stringify({ diff: S.diff, wave: S.wave, hearts: S.hearts, gold: S.gold, solo: S.solo,
-      towers: S.towers.map(t => [t.t, t.x, t.y, t.lv, t.br, t.own, t.spent]), heroes: S.heroes.map(h => [h.k, h.lv, h.xp]) }));
+    localStorage.setItem('ctd5-save', JSON.stringify({ diff: S.diff, wave: S.wave, hearts: S.hearts, gold: S.gold, solo: S.solo,
+      towers: S.towers.map(t => [t.t, t.q, t.r, t.lv, t.br, t.own, t.spent]), walls: S.walls.map(w => [w.q, w.r, w.lv, w.own, w.spent]), traps: S.traps.map(p => [p.t, p.q, p.r, p.lv, p.own, p.spent]),
+      heroes: S.heroes.map(h => [h.k, h.lv, h.xp]) }));
   } catch (e) {}
 }
-function loadSave() { try { return JSON.parse(localStorage.getItem('ctd3-save')); } catch (e) { return null; } }
+function loadSave() { try { return JSON.parse(localStorage.getItem('ctd5-save')); } catch (e) { return null; } }
 
 function hurt(e, amt, src) {
   if (e.hp <= 0) return;
@@ -226,14 +308,14 @@ function affect(e, s) {
   const burn = s.burn || s.burnCombo || 0;
   if (burn) { e.burnT = 3; e.burnD = Math.max(e.burnD, burn); }
 }
-function epos(e) { if (e._pd !== e.d) { e._p = posAt(e.d, e.ln || 0); e._pd = e.d; } return e._p; }
-function enemiesNear(p, r, air = 1) { const out = []; for (const e of S.enemies) { if (e.hp <= 0 || e.d < 0) continue; if (!air && EN[e.ty].fly) continue; if (dist(epos(e), p) <= r) out.push(e); } return out; }
+const epos = e => e;
+function enemiesNear(p, r, air = 1) { const out = []; for (const e of S.enemies) { if (e.hp <= 0) continue; if (!air && EN[e.ty].fly) continue; if (dist(e, p) <= r) out.push(e); } return out; }
 function bestTarget(h, R) {
   let best = null, bc = -1;
   for (const e of S.enemies) {
-    if (e.hp <= 0) continue; const p = epos(e); if (dist(p, h) > R) continue;
-    let c = 0; for (const o of S.enemies) if (dist(epos(o), p) < 1.6) c += EN[o.ty].boss ? 4 : 1;
-    if (c > bc) { bc = c; best = p; }
+    if (e.hp <= 0) continue; if (dist(e, h) > R) continue;
+    let c = 0; for (const o of S.enemies) if (dist(o, e) < 1.6) c += EN[o.ty].boss ? 4 : 1;
+    if (c > bc) { bc = c; best = e; }
   }
   return best ? { x: best.x, y: best.y } : null;
 }
@@ -255,18 +337,17 @@ function heroAttack(h, i, dt, isClone) {
   const s = heroStats(h), mult = (S.buffT > 0 ? 2 : 1);
   h.cd -= dt * mult; h.atkT = Math.max(0, h.atkT - dt);
   if (h.cd > 0) return;
-  const tg = enemiesNear(h, s.r).sort((a, b) => b.d - a.d);
+  const tg = enemiesNear(h, s.r).sort((a, b) => a.rem - b.rem);
   if (!tg.length) { h.cd = 0; return; }
   h.cd = s.rt; h.atkT = .35;
   const src = { hero: i, d: s.d };
   const targets = tg.slice(0, s.multi || 1);
   for (const t of targets) {
-    const p = epos(t);
-    if (s.splash) { for (const e of enemiesNear(p, s.splash)) { hurt(e, s.d, src); affect(e, s); } }
+    if (s.splash) { for (const e of enemiesNear(t, s.splash)) { hurt(e, s.d, src); affect(e, s); } }
     else { hurt(t, s.d, src); affect(t, s); }
-    fx({ k: 'hshot', h: h.k, a: [h.x, h.y, p.x, p.y], c: isClone ? 1 : 0 });
+    fx({ k: 'hshot', h: h.k, a: [r2(h.x), r2(h.y), r2(t.x), r2(t.y)], c: isClone ? 1 : 0 });
   }
-  const p0 = epos(targets[0]), dx = p0.x - h.x, dy = p0.y - h.y;
+  const p0 = targets[0], dx = p0.x - h.x, dy = (p0.y - h.y) * SN;
   if (!isClone) { if (Math.abs(dx) > Math.abs(dy) * .7) { h.f = 'right'; h.fl = dx < 0 ? 1 : 0; } else { h.f = dy > 0 ? 'down' : 'up'; } }
 }
 function castSpell(p, slot) {
@@ -278,31 +359,31 @@ function castSpell(p, slot) {
   if (S.status !== 'wave' && !['heal', 'shield'].includes(sp.k)) return msg(p, 'Waveちゅうだけ つかえるよ');
   const m = (1 + .06 * S.wave) * SPK;
   let tg = sp.self ? { x: h.x, y: h.y } : (bestTarget(h, 8) || null);
-  if (!tg && ['nuke', 'rain', 'beam', 'pull', 'zone', 'chain'].includes(sp.k)) return msg(p, 'ちかくに てきがいないよ');
+  if (!tg && (['nuke', 'rain', 'beam', 'pull', 'zone', 'chain'].includes(sp.k) || (sp.k === 'freeze' && sp.r))) return msg(p, 'ちかくに てきがいないよ');
   const src = { spell: 1, hero: p };
-  const f = { k: 'spell', h: h.k, s: slot, p, hx: h.x, hy: h.y, x: tg ? tg.x : h.x, y: tg ? tg.y : h.y };
+  const f = { k: 'spell', h: h.k, s: slot, p, hx: r2(h.x), hy: r2(h.y), x: tg ? r2(tg.x) : r2(h.x), y: tg ? r2(tg.y) : r2(h.y) };
   switch (sp.k) {
     case 'nuke': for (const e of enemiesNear(tg, sp.r)) { hurt(e, sp.d * m, src); affect(e, { stun: sp.stun, burn: sp.burn }); } break;
-    case 'rain': for (let i = 0; i < sp.c; i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * sp.r; S.pend.push({ t: S.time + .25 + i * .09, x: tg.x + Math.cos(a) * r, y: tg.y + Math.sin(a) * r * .9, r: .8, d: sp.d * m, slow: sp.slow, p }); } f.c = sp.c; break;
+    case 'rain': for (let i = 0; i < sp.c; i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * sp.r; S.pend.push({ t: S.time + .25 + i * .09, x: tg.x + Math.cos(a) * r, y: tg.y + Math.sin(a) * r, r: .8, d: sp.d * m, slow: sp.slow, p }); } f.c = sp.c; break;
     case 'beam': {
       const dx = tg.x - h.x, dy = tg.y - h.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
-      f.x2 = h.x + ux * sp.len; f.y2 = h.y + uy * sp.len;
-      for (const e of S.enemies) { const q = epos(e), t = (q.x - h.x) * ux + (q.y - h.y) * uy; if (t < 0 || t > sp.len) continue; const off = Math.abs((q.x - h.x) * uy - (q.y - h.y) * ux); if (off <= sp.w / 2 + .3) { hurt(e, sp.d * m, src); affect(e, { burn: sp.burn }); } }
+      f.x2 = r2(h.x + ux * sp.len); f.y2 = r2(h.y + uy * sp.len);
+      for (const e of S.enemies) { const t = (e.x - h.x) * ux + (e.y - h.y) * uy; if (t < 0 || t > sp.len) continue; const off = Math.abs((e.x - h.x) * uy - (e.y - h.y) * ux); if (off <= sp.w / 2 + .3) { hurt(e, sp.d * m, src); affect(e, { burn: sp.burn }); } }
       break;
     }
     case 'pull': S.zones.push({ x: tg.x, y: tg.y, r: sp.r, until: S.time + 3, dps: sp.d * m / 3, pull: 1, p, c: sp.col }); break;
     case 'zone': S.zones.push({ x: tg.x, y: tg.y, r: sp.r, until: S.time + sp.t, dps: sp.dps * m, slow: sp.slow, p, c: sp.col }); f.t = sp.t; break;
-    case 'global': for (const e of S.enemies) hurt(e, sp.d * m, src); if (sp.heal) S.hearts = Math.min(40, S.hearts + sp.heal); break;
+    case 'global': for (const e of S.enemies) hurt(e, sp.d * m, src); if (sp.heal) { S.hearts = Math.min(40, S.hearts + sp.heal); repairAll(); } break;
     case 'freeze': for (const e of (sp.r ? enemiesNear(tg, sp.r) : S.enemies)) { hurt(e, sp.d * m, src); affect(e, { stun: sp.t }); } f.g = !sp.r; break;
-    case 'heal': S.hearts = Math.min(40, S.hearts + sp.c); break;
+    case 'heal': S.hearts = Math.min(40, S.hearts + sp.c); for (const w of S.walls) w.hp = Math.min(w.max, w.hp + w.max * .5); for (const t of S.towers) t.hp = Math.min(t.max, t.hp + t.max * .5); break;
     case 'shield': S.shieldT = sp.t; break;
     case 'buff': S.buffT = sp.t; break;
     case 'clone': S.clones.push({ ...newHero(h.k, h.x + .8, h.y), lv: h.lv, until: S.time + sp.t, p }); break;
     case 'chain': {
-      let cur = enemiesNear(h, 8).sort((a, b) => b.d - a.d)[0]; const done = new Set(), pts = [[h.x, h.y]];
+      let cur = enemiesNear(h, 8).sort((a, b) => a.rem - b.rem)[0]; const done = new Set(), pts = [[r2(h.x), r2(h.y)]];
       for (let k = 0; k < sp.c && cur; k++) {
-        done.add(cur); hurt(cur, sp.d * m, src); const q = epos(cur); pts.push([q.x, q.y]);
-        let best = null, bd = 3; for (const e of S.enemies) { if (done.has(e) || e.hp <= 0) continue; const dd = dist(epos(e), q); if (dd < bd) { bd = dd; best = e; } } cur = best;
+        done.add(cur); hurt(cur, sp.d * m, src); pts.push([r2(cur.x), r2(cur.y)]);
+        let best = null, bd = 3; for (const e of S.enemies) { if (done.has(e) || e.hp <= 0) continue; const dd = dist(e, cur); if (dd < bd) { bd = dd; best = e; } } cur = best;
       }
       f.pts = pts; break;
     }
@@ -318,34 +399,80 @@ function castLove(p) {
   if (S.solo || S.time - S.love.p[1 - p] <= 3) {
     S.love.usedW = S.wave;
     for (const e of S.enemies) hurt(e, EN[e.ty].boss === 2 ? e.max * .12 : 400 + S.wave * 30, { spell: 1 });
-    S.hearts = Math.min(40, S.hearts + 5); S.slowT = .9; fx({ k: 'cutin', love: 1 }); fx({ k: 'love' });
+    S.hearts = Math.min(40, S.hearts + 5); repairAll(); S.slowT = .9; fx({ k: 'cutin', love: 1 }); fx({ k: 'love' });
   } else msg(1 - p, '💞 あいてがラブパワーをおしたよ！3びょういないにおして！');
 }
 
 // ---------------- simulation ----------------
+const CASTLE = { x: 0, y: 0 };
+function moveEnemy(e, dt) {
+  const E = EN[e.ty];
+  const m = e.stunT > 0 ? 0 : (1 - e.slowF);
+  const sp = E.sp * m * e.spMul * SPD * (E.fly ? FLYK : 1);
+  e.at = 0;
+  if (E.fly) {
+    const dx = CASTLE.x - e.x, dy = CASTLE.y - e.y, L = Math.hypot(dx, dy) || 1;
+    e.rem = L; if (L < .8) return 'leak';
+    e.vx = dx / L * sp; e.vy = dy / L * sp; e.x += e.vx * dt; e.y += e.vy * dt; return;
+  }
+  const cur = hexAt(e.x, e.y);
+  if (!cur) { e.x *= .98; e.y *= .98; return; }
+  const fc = FLOW.get(cur.k);
+  if (fc === 0) return 'leak';
+  if (e.ck !== cur.k || e.fv !== flowVer || !e.nk) {
+    e.ck = cur.k; e.fv = flowVer; let best = null, bd = fc ?? 1e9;
+    for (const n of cur.nb) { if (!canmove(cur, n)) continue; const d = FLOW.get(n.k); if (d !== undefined && d < bd - 1e-6) { bd = d; best = n; } }
+    e.nk = best ? best.k : null;
+  }
+  let tx, ty, blocker = null;
+  const nx = e.nk && HEX.get(e.nk);
+  if (nx) {
+    const oc = OCC.get(nx.k);
+    if (oc && oc.k !== 'p') { blocker = oc.o; tx = cur.x + (nx.x - cur.x) * .36 + e.ox * .6; ty = cur.y + (nx.y - cur.y) * .36 + e.oy * .6; }
+    else { tx = nx.x + e.ox; ty = nx.y + e.oy; }
+    e.rem = (FLOW.get(nx.k) || 0) + dist(e, nx);
+  } else { tx = cur.x * .9; ty = cur.y * .9; e.rem = (fc ?? 30) + 1; }
+  const dx = tx - e.x, dy = ty - e.y, L = Math.hypot(dx, dy);
+  if (blocker && L < .12) {
+    e.vx = e.vy = 0; e.at = 1;
+    if (e.stunT <= 0) { blocker.hp -= edps(e) * (1 - e.slowF * .5) * dt; e.atkDir = [nx.x - e.x, nx.y - e.y]; if (blocker.hp <= 0 && !blocker.dead) { blocker.dead = 1; S.broke = 1; } }
+    return;
+  }
+  const v = Math.min(sp * dt, L);
+  if (L > 1e-4) { e.vx = dx / L * sp; e.vy = dy / L * sp; e.x += dx / L * v; e.y += dy / L * v; } else e.vx = e.vy = 0;
+}
+const edps = e => { const E = EN[e.ty]; return (E.boss === 2 ? 90 : E.boss ? 30 : 3 + E.hp * .025) * (1 + .05 * S.wave) * (e.af & 32 ? 2 : 1) * EDPS; };
 function step(dt) {
   if (S.slowT > 0) { S.slowT -= dt; dt *= .3; }
   S.time += dt;
   S.shieldT = Math.max(0, S.shieldT - dt); S.buffT = Math.max(0, S.buffT - dt);
   for (const h of S.heroes) for (let i = 0; i < 5; i++) h.cds[i] = Math.max(0, h.cds[i] - dt);
-  if (S.spawn.length) { S.spawnT -= dt; while (S.spawn.length && S.spawnT <= 0) { const [g, ty, ln] = S.spawn.shift(); spawnEnemy(ty, 0, S.wave, false, ln || 0); S.spawnT += g; } }
-  // enemies move
+  if (S.spawn.length) { S.spawnT -= dt; while (S.spawn.length && S.spawnT <= 0) { const [g, ty, pi] = S.spawn.shift(); spawnEnemy(ty, PORTALS[pi] || PORTALS[0]); S.spawnT += g; } }
+  // damaged structures change path costs → refresh flow a few times per second
+  S.flowT = (S.flowT || 0) - dt; if (S.flowT <= 0) { S.flowT = .5; computeFlow(); }
+  const leaks = [];
   for (const e of S.enemies) {
     const E = EN[e.ty];
     e.stunT = Math.max(0, e.stunT - dt); e.slowT = Math.max(0, e.slowT - dt); if (!e.slowT) e.slowF = 0;
     if (e.burnT > 0) { e.burnT -= dt; e.hp -= e.burnD * dt; }
-    const m = e.stunT > 0 ? 0 : (1 - e.slowF);
-    e.vs = E.sp * m * e.spMul * 1.25; e.d += e.vs * dt; e._pd = -1;
-    if (e.af & 16 && e.hp > 0) { e.hT -= dt; if (e.hT <= 0) { e.hT = 1.2; const p = epos(e); for (const o of S.enemies) if (o !== e && o.hp > 0 && dist(epos(o), p) < 2) o.hp = Math.min(o.max, o.hp + o.max * .06); fx({ k: 'heal2', x: p.x, y: p.y }); } }
-    if (E.boss === 2 && e.hp > 0 && e.d > 1) { e.sT -= dt; if (e.sT <= 0 && e.d < PATHS[e.ln || 0].len * .55 && (e.nS = (e.nS || 0) + 1) <= 3) { e.sT = 10; const pool = ['blob', 'pblob', 'tribal', 'ninja', 'ghost', 'bee']; for (let k = 0; k < 3; k++) spawnEnemy(pool[Math.min(pool.length - 1, Math.floor(S.wave / 9) + rnd(2))], Math.max(0, e.d - .6 - k * .5), S.wave, true, e.ln || 0); const p = epos(e); fx({ k: 'boss', x: p.x, y: p.y }); }
-      if (!e.shOnce && e.hp < e.max * .5) { e.shOnce = 1; e.sh = e.max * .1; const p = epos(e); fx({ k: 'banner', s: '🛡️ ボスがバリアをはった！' }); } }
+    if (moveEnemy(e, dt) === 'leak') { e.leak = 1; continue; }
+    if (e.af & 16 && e.hp > 0) { e.hT -= dt; if (e.hT <= 0) { e.hT = 1.2; for (const o of S.enemies) if (o !== e && o.hp > 0 && dist(o, e) < 2) o.hp = Math.min(o.max, o.hp + o.max * .06); fx({ k: 'heal2', x: r2(e.x), y: r2(e.y) }); } }
+    if (E.boss === 2 && e.hp > 0) { e.sT -= dt; if (e.sT <= 0 && e.rem > 3 && (e.nS = (e.nS || 0) + 1) <= 3) { e.sT = 10; const pool = ['blob', 'pblob', 'tribal', 'ninja', 'ghost', 'bee']; for (let k = 0; k < 3; k++) spawnEnemy(pool[Math.min(pool.length - 1, Math.floor(S.wave / 9) + rnd(2))], e, S.wave, true); fx({ k: 'boss', x: r2(e.x), y: r2(e.y) }); }
+      if (!e.shOnce && e.hp < e.max * .5) { e.shOnce = 1; e.sh = e.max * .1; fx({ k: 'banner', s: '🛡️ ボスがバリアをはった！' }); } }
     if (E.phases) {
       const f = e.hp / e.max, ph = f < .33 ? 2 : f < .66 ? 1 : 0;
-      if (ph > e.ph) { e.ph = ph; e.spMul = ph === 1 ? 1.3 : 1.6; for (let k = 0; k < 6; k++) spawnEnemy(ph === 1 ? 'bee2' : 'ghost2', Math.max(0, e.d - .5 - k * .4), S.wave, true, e.ln || 0); const p = epos(e); fx({ k: 'boss', x: p.x, y: p.y }); fx({ k: 'banner', s: ph === 1 ? '🐉 ドラゴンがおこった！' : '🐉 さいごのちから！', big: 1 }); }
+      if (ph > e.ph) { e.ph = ph; e.spMul = ph === 1 ? 1.3 : 1.6; for (let k = 0; k < 6; k++) spawnEnemy(ph === 1 ? 'bee2' : 'ghost2', e, S.wave, true); fx({ k: 'boss', x: r2(e.x), y: r2(e.y) }); fx({ k: 'banner', s: ph === 1 ? '🐉 ドラゴンがおこった！' : '🐉 さいごのちから！', big: 1 }); }
     }
   }
+  // traps
+  for (const p of S.traps) {
+    const T = TR[p.t], m = Math.pow(1.6, p.lv - 1) * (1 + .03 * S.wave);
+    const inH = S.enemies.filter(e => e.hp > 0 && !EN[e.ty].fly && Math.abs(e.x - p.x) < .55 && Math.abs(e.y - p.y) < .55);
+    if (T.dps) for (const e of inH) { hurt(e, T.dps * m * dt, {}); if (T.slow) affect(e, { slow: Math.min(.7, T.slow + .05 * (p.lv - 1)) }); }
+    if (T.boom) { p.cd = (p.cd || 0) - dt; if (p.cd <= 0 && inH.length) { p.cd = T.cd; for (const e of enemiesNear(p, 1.25, 0)) hurt(e, T.boom * m, {}); fx({ k: 'trapboom', x: r2(p.x), y: r2(p.y) }); } }
+  }
   // zones & pending hits
-  for (const z of S.zones) for (const e of enemiesNear(z, z.r)) { hurt(e, z.dps * dt, { spell: 1, hero: z.p }); if (z.slow) affect(e, { slow: z.slow }); if (z.pull) e.d = Math.max(0, e.d - 1.2 * dt); }
+  for (const z of S.zones) for (const e of enemiesNear(z, z.r)) { hurt(e, z.dps * dt, { spell: 1, hero: z.p }); if (z.slow) affect(e, { slow: z.slow }); if (z.pull) { const dx = z.x - e.x, dy = z.y - e.y, L = Math.hypot(dx, dy); if (L > .2) { e.x += dx / L * 1.2 * dt; e.y += dy / L * 1.2 * dt; } } }
   S.zones = S.zones.filter(z => z.until > S.time);
   S.pend = S.pend.filter(q => { if (q.t > S.time) return true; for (const e of enemiesNear(q, q.r)) { hurt(e, q.d, { spell: 1, hero: q.p }); if (q.slow) affect(e, { slow: q.slow }); } return false; });
   // heroes & clones
@@ -355,34 +482,39 @@ function step(dt) {
   for (const tw of S.towers) {
     const s = tw.s; if (!s.d && !s.slow && !s.sleep) continue;
     tw.cd = (tw.cd || 0) - dt * tw.rm * (S.buffT > 0 ? 1.6 : 1); if (tw.cd > 0) continue;
-    const c = { x: tw.x + .5, y: tw.y }, inR = enemiesNear(c, s.r, s.air);
+    const inR = enemiesNear(tw, s.r, s.air);
     if (!inR.length) { tw.cd = 0; continue; }
     tw.cd = s.rt;
-    inR.sort(s.strong ? (a, b) => b.hp - a.hp : (a, b) => b.d - a.d);
+    inR.sort(s.strong ? (a, b) => b.hp - a.hp : (a, b) => a.rem - b.rem);
     const dmg = s.d * (tw.iceCombo ? 2 : 1), src = { ...s, moonCombo: tw.moonCombo, burnCombo: tw.burnCombo };
-    if (s.aoe) { for (const e of inR) { if (s.d) hurt(e, dmg, src); affect(e, src); } fx({ k: 'ring', x: c.x, y: c.y, r: s.r, c: TW[tw.t].col, tid: tw.id }); }
+    if (s.aoe) { for (const e of inR) { if (s.d) hurt(e, dmg, src); affect(e, src); } fx({ k: 'ring', x: tw.x, y: tw.y, r: s.r, c: TW[tw.t].col, tid: tw.id }); }
     else if (s.chain) {
-      let cur = inR[0]; const done = new Set(), pts = [[c.x, c.y - .6]];
-      for (let k = 0; k < s.chain && cur; k++) { done.add(cur); hurt(cur, dmg * Math.pow(.85, k), src); affect(cur, src); const q = epos(cur); pts.push([q.x, q.y]); let best = null, bd = 1.8; for (const e of S.enemies) { if (done.has(e) || e.hp <= 0) continue; const dd = dist(epos(e), q); if (dd < bd) { bd = dd; best = e; } } cur = best; }
+      let cur = inR[0]; const done = new Set(), pts = [[tw.x, tw.y]];
+      for (let k = 0; k < s.chain && cur; k++) { done.add(cur); hurt(cur, dmg * Math.pow(.85, k), src); affect(cur, src); pts.push([r2(cur.x), r2(cur.y)]); let best = null, bd = 1.8; for (const e of S.enemies) { if (done.has(e) || e.hp <= 0) continue; const dd = dist(e, cur); if (dd < bd) { bd = dd; best = e; } } cur = best; }
       fx({ k: 'zap', pts, tid: tw.id });
     } else for (const t of inR.slice(0, s.multi)) {
-      const p = epos(t);
-      if (s.splash) { for (const e of enemiesNear(p, s.splash, s.air)) { hurt(e, dmg, src); affect(e, src); } }
+      if (s.splash) { for (const e of enemiesNear(t, s.splash, s.air)) { hurt(e, dmg, src); affect(e, src); } }
       else { hurt(t, dmg, src); affect(t, src); }
-      fx({ k: 'shot', a: [c.x, c.y, p.x, p.y], t: tw.t, tid: tw.id, boom: s.splash });
+      fx({ k: 'shot', a: [tw.x, tw.y, r2(t.x), r2(t.y)], t: tw.t, tid: tw.id, boom: s.splash });
     }
+  }
+  // broken structures
+  if (S.broke) {
+    S.broke = 0;
+    for (const arr of [S.towers, S.walls]) for (let i = arr.length - 1; i >= 0; i--) if (arr[i].dead) { const o = arr[i]; fx({ k: 'broke', x: o.x ?? hxy(o.q, o.r).x, y: o.y ?? hxy(o.q, o.r).y, w: arr === S.walls ? 1 : 0 }); arr.splice(i, 1); }
+    relink();
   }
   // deaths / leaks
   const keep = [];
   for (const e of S.enemies) {
     const E = EN[e.ty];
     if (e.hp <= 0) {
-      const p = epos(e), g = E.g * (e.af & 32 ? 3 : 1); addGold(g); gainXp(g * .7, e.last);
-      fx({ k: 'pop', x: p.x, y: p.y, ty: e.ty, g, el: e.af & 32 });
-      if (E.split) for (let k = 0; k < 8; k++) keep.push(detached(E.split, Math.max(0, e.d - k * .35), e.ln || 0));
+      const g = E.g * (e.af & 32 ? 3 : 1); addGold(g); gainXp(g * .7, e.last);
+      fx({ k: 'pop', x: r2(e.x), y: r2(e.y), ty: e.ty, g, el: e.af & 32 });
+      if (E.split) for (let k = 0; k < 8; k++) keep.push(detached(E.split, e));
       continue;
     }
-    if (e.d >= PATHS[e.ln || 0].len) {
+    if (e.leak) {
       (S.lkLog = S.lkLog || {})[e.ty] = (S.lkLog[e.ty] || 0) + 1; if (S.shieldT > 0) fx({ k: 'bubble' }); else { S.hearts -= Math.max(1, Math.round(((E.lk || 1) + (e.af & 32 ? 2 : 0)) * D().lk)); fx({ k: 'hurt' }); }
       continue;
     }
@@ -392,33 +524,63 @@ function step(dt) {
   if (S.hearts <= 0) { S.hearts = 0; S.status = 'lose'; S.spawn = []; fx({ k: 'banner', s: '💔 おしろが こわれちゃった', big: 1 }); return; }
   if (!S.spawn.length && !S.enemies.length) endWave();
 }
-function detached(ty, d, ln = 0) { const E = EN[ty], hp = Math.round(E.hp * hpMul(S.wave)); return { ln, id: ++uid, ty, d, hp, max: hp, ph: 0, stunT: 0, slowT: 0, slowF: 0, burnT: 0, burnD: 0, vs: 0, spMul: 1, last: -1, af: 0, sh: 0, hT: 0, sT: 99 }; }
+function detached(ty, p) { const E = EN[ty], hp = Math.round(E.hp * hpMul(S.wave)), a = Math.random() * 6.28; return { id: ++uid, ty, x: p.x + Math.cos(a) * .4, y: p.y + Math.sin(a) * .4, ox: Math.cos(a) * .2, oy: Math.sin(a) * .2, hp, max: hp, ph: 0, stunT: 0, slowT: 0, slowF: 0, burnT: 0, burnD: 0, vx: 0, vy: 0, spMul: 1, last: -1, af: 0, sh: 0, hT: 0, sT: 99, rem: 99, at: 0, fv: -1 }; }
 
+const enemyOnHex = o => S.enemies.some(e => !EN[e.ty].fly && hexAt(e.x, e.y) === o);
 function handle(p, a) {
   if (!S || !a) return;
-  const T = S.towers;
+  const T = S.towers, over = ['lose', 'win', 'menu'].includes(S.status);
+  const o = a.q !== undefined ? HEX.get(hk(a.q, a.r)) : null;
   switch (a.a) {
     case 'build': {
-      const B = TW[a.t]; if (!B || ['lose', 'win', 'menu'].includes(S.status)) return;
-      if (!buildable(a.x, a.y) || T.some(t => t.x === a.x && t.y === a.y)) return;
+      const B = TW[a.t]; if (!B || over || !canBuild('t', o)) return;
+      if (S.status === 'wave' && enemyOnHex(o)) return msg(p, 'てきがいるところには たてられないよ');
       if (S.gold[p] < B.cost) return msg(p, 'コインがたりないよ 🥲');
-      S.gold[p] -= B.cost; T.push({ id: ++uid, t: a.t, x: a.x, y: a.y, lv: 1, br: 0, own: p, spent: B.cost, cd: 0 }); relink(); fx({ k: 'build', x: a.x, y: a.y });
+      S.gold[p] -= B.cost; const tw = { id: ++uid, t: a.t, q: o.q, r: o.r, lv: 1, br: 0, own: p, spent: B.cost, cd: 0 }; tw.hp = tw.max = towerMax(tw); T.push(tw); relink(); fx({ k: 'build', x: o.x, y: o.y });
+      break;
+    }
+    case 'wall': {
+      if (over || !canBuild('w', o)) return;
+      if (S.status === 'wave' && enemyOnHex(o)) return msg(p, 'てきがいるところには たてられないよ');
+      const c = Math.round(WL[0].cost * WCOST); if (S.gold[p] < c) return msg(p, 'コインがたりないよ 🥲');
+      S.gold[p] -= c; const w = { id: ++uid, q: o.q, r: o.r, lv: 1, own: p, spent: c }; w.hp = w.max = wallMax(w); S.walls.push(w); relink(); fx({ k: 'build', x: o.x, y: o.y, w: 1 });
+      break;
+    }
+    case 'trap': {
+      const B = TR[a.t]; if (!B || over || !canBuild('p', o)) return;
+      if (S.gold[p] < B.cost) return msg(p, 'コインがたりないよ 🥲');
+      S.gold[p] -= B.cost; S.traps.push({ id: ++uid, t: a.t, q: o.q, r: o.r, lv: 1, own: p, spent: B.cost, cd: 0 }); relink(); fx({ k: 'build', x: o.x, y: o.y, w: 1 });
       break;
     }
     case 'up': {
       const tw = T.find(t => t.id === a.id); if (!tw || tw.lv >= 4) return;
       const c = upCost(tw); if (S.gold[p] < c) return msg(p, 'コインがたりないよ 🥲');
       if (tw.lv === 3) tw.br = a.br ? 1 : 0;
-      S.gold[p] -= c; tw.spent += c; tw.lv++; relink(); fx({ k: 'build', x: tw.x, y: tw.y, up: 1 });
+      const f = tw.hp / tw.max; S.gold[p] -= c; tw.spent += c; tw.lv++; tw.max = towerMax(tw); tw.hp = Math.round(tw.max * f); relink(); fx({ k: 'build', x: tw.x, y: tw.y, up: 1 });
       break;
     }
-    case 'sell': { const i = T.findIndex(t => t.id === a.id); if (i < 0) return; const g = Math.floor(T[i].spent * .7); S.gold[p] += g; fx({ k: 'txt', x: T[i].x + .5, y: T[i].y, s: `+${g}🪙`, c: '#ffe066' }); T.splice(i, 1); relink(); break; }
+    case 'wup': {
+      const w = S.walls.find(t => t.id === a.id); if (!w || w.lv >= 3) return;
+      const c = Math.round(WL[w.lv].cost * WCOST); if (S.gold[p] < c) return msg(p, 'コインがたりないよ 🥲');
+      S.gold[p] -= c; w.spent += c; w.lv++; w.hp = w.max = wallMax(w); relink(); const q = hxy(w.q, w.r); fx({ k: 'build', x: q.x, y: q.y, up: 1, w: 1 });
+      break;
+    }
+    case 'pup': {
+      const t = S.traps.find(t => t.id === a.id); if (!t || t.lv >= 3) return;
+      const c = trCost(t.t, t.lv); if (S.gold[p] < c) return msg(p, 'コインがたりないよ 🥲');
+      S.gold[p] -= c; t.spent += c; t.lv++; relink(); fx({ k: 'build', x: t.x, y: t.y, up: 1, w: 1 });
+      break;
+    }
+    case 'sell': {
+      for (const arr of [T, S.walls, S.traps]) { const i = arr.findIndex(t => t.id === a.id); if (i < 0) continue; const g = Math.floor(arr[i].spent * .7); S.gold[p] += g; const c = hxy(arr[i].q, arr[i].r); fx({ k: 'txt', x: c.x, y: c.y, s: `+${g}🪙`, c: '#ffe066' }); arr.splice(i, 1); relink(); break; }
+      break;
+    }
     case 'cast': castSpell(p, a.s); break;
     case 'ready': if (S.status !== 'build') return; S.ready[p] = 1; if (S.solo || (S.ready[0] && S.ready[1])) startWave(); else msg(1 - p, '✅ あいてはじゅんびOK'); break;
     case 'gift': { const n = Math.min(a.n | 0, Math.floor(S.gold[p])); if (n <= 0 || S.solo) return; S.gold[p] -= n; S.gold[1 - p] += n; fx({ k: 'gift', p, n }); break; }
     case 'emo': if (EMOS.includes(a.s)) fx({ k: 'emo', s: a.s, p }); break;
     case 'speed': S.speed = S.speed === 1 ? 2 : 1; break;
-    case 'restart': if (['lose', 'win'].includes(S.status)) { const ks = S.heroes.map(h => h.k); S = freshState(ks); fx({ k: 'restart' }); } break;
+    case 'restart': if (['lose', 'win'].includes(S.status)) { const ks = S.heroes.map(h => h.k); S = freshState(ks); relink(); fx({ k: 'restart' }); } break;
   }
 }
 
@@ -426,24 +588,30 @@ function handle(p, a) {
 function send(o) { if (conn && conn.open) try { conn.send(o); } catch (e) {} }
 const r2 = v => Math.round(v * 100) / 100;
 function snapshot() {
-  return { t: 's', df: S.diff, w: S.wave, st: S.status, h: S.hearts, g: S.gold.map(Math.floor), sh: Math.ceil(S.shieldT), bf: Math.ceil(S.buffT), rd: S.ready, sp: S.speed, lu: S.love.usedW,
+  const sm = S.speed * (S.slowT > 0 ? .3 : 1);
+  return { t: 's', df: S.diff, w: S.wave, st: S.status, h: S.hearts, g: S.gold.map(Math.floor), sh: Math.ceil(S.shieldT), bf: Math.ceil(S.buffT), rd: S.ready, sp: S.speed, lu: S.love.usedW, np: S.np,
     lp: [S.time - S.love.p[0] <= 3 ? 1 : 0, S.time - S.love.p[1] <= 3 ? 1 : 0], wt: S.wt, wl: S.spawn.length + S.enemies.length,
     he: S.heroes.map(h => [h.k, r2(h.x), r2(h.y), h.lv, Math.floor(h.xp), h.f, h.fl, h.a, r2(h.atkT), h.cds.map(c => Math.ceil(c))]),
     cl: S.clones.map(c => [c.k, r2(c.x), r2(c.y), c.f, c.fl, r2(c.atkT)]),
-    tw: S.towers.map(t => [t.id, t.t, t.x, t.y, t.lv, t.br, t.own, t.spent]),
-    en: S.enemies.map(e => [e.ln || 0, e.id, e.ty, r2(e.d), Math.ceil(e.hp), e.max, e.ph, (e.stunT > 0 ? 1 : 0) | (e.slowT > 0 ? 2 : 0) | (e.burnT > 0 ? 4 : 0) | (e.sh > 0 ? 8 : 0) | (e.af & 112), r2(e.vs * S.speed * (S.slowT > 0 ? .3 : 1))]),
+    tw: S.towers.map(t => [t.id, t.t, t.q, t.r, t.lv, t.br, t.own, t.spent, Math.ceil(t.hp), t.max]),
+    wl2: S.walls.map(w => [w.id, w.q, w.r, w.lv, w.own, w.spent, Math.ceil(w.hp), w.max]),
+    tp: S.traps.map(p => [p.id, p.t, p.q, p.r, p.lv, p.own, p.spent]),
+    en: S.enemies.map(e => [e.id, e.ty, r2(e.x), r2(e.y), Math.ceil(e.hp), e.max, e.ph, (e.stunT > 0 ? 1 : 0) | (e.slowT > 0 ? 2 : 0) | (e.burnT > 0 ? 4 : 0) | (e.sh > 0 ? 8 : 0) | (e.af & 112) | (e.at ? 128 : 0), r2(e.vx * sm), r2(e.vy * sm)]),
     zn: S.zones.map(z => [r2(z.x), r2(z.y), z.r, z.c]), fx: fxq.splice(0) };
 }
-let guestEn = new Map(), lastSnap = 0;
+let guestEn = new Map(), lastSnap = 0, guestSig = '';
 function onSnapshot(m) {
   lastSnap = performance.now();
-  const en = m.en.map(([ln, id, ty, d, hp, max, ph, f, vs]) => { const o = guestEn.get(id); return { ln, id, ty, d, vd: o ? o.vd : d, hp, max, ph, stunT: f & 1, slowT: f & 2, burnT: f & 4, sh: f & 8, af: f & 112, vs }; });
+  const en = m.en.map(([id, ty, x, y, hp, max, ph, f, vx, vy]) => { const o = guestEn.get(id); return { id, ty, x, y, px: o ? o.px : x, py: o ? o.py : y, hp, max, ph, stunT: f & 1, slowT: f & 2, burnT: f & 4, sh: f & 8, af: f & 112, at: f & 128, vx, vy }; });
   guestEn = new Map(en.map(e => [e.id, e]));
   const prevHeroes = S && S.heroes;
-  S = { diff: m.df, wave: m.w, status: m.st, hearts: m.h, gold: m.g, shieldT: m.sh, buffT: m.bf, ready: m.rd, speed: m.sp, love: { usedW: m.lu, pend: m.lp }, wt: m.wt, wl: m.wl, solo: false,
+  S = { diff: m.df, wave: m.w, status: m.st, hearts: m.h, gold: m.g, shieldT: m.sh, buffT: m.bf, ready: m.rd, speed: m.sp, love: { usedW: m.lu, pend: m.lp }, wt: m.wt, wl: m.wl, solo: false, np: m.np,
     heroes: m.he.map(([k, x, y, lv, xp, f, fl, a, atkT, cds], i) => { const o = prevHeroes && prevHeroes[i]; return { k, x, y, lv, xp, f, fl, a, atkT, cds, vx: o ? o.vx ?? x : x, vy: o ? o.vy ?? y : y }; }),
     clones: m.cl.map(([k, x, y, f, fl, atkT]) => ({ k, x, y, f, fl, atkT })), enemies: en, zones: m.zn.map(([x, y, r, c]) => ({ x, y, r, c })),
-    towers: m.tw.map(([id, t, x, y, lv, br, own, spent]) => ({ id, t, x, y, lv, br, own, spent })) };
+    towers: m.tw.map(([id, t, q, r, lv, br, own, spent, hp, max]) => { const c = hxy(q, r); return { id, t, q, r, x: c.x, y: c.y, lv, br, own, spent, hp, max }; }),
+    walls: m.wl2.map(([id, q, r, lv, own, spent, hp, max]) => { const c = hxy(q, r); return { id, q, r, x: c.x, y: c.y, lv, own, spent, hp, max }; }),
+    traps: m.tp.map(([id, t, q, r, lv, own, spent]) => { const c = hxy(q, r); return { id, t, q, r, x: c.x, y: c.y, lv, own, spent }; }) };
+  rebuildOcc(); const sig = S.walls.map(w => w.id + ':' + (w.hp / w.max * 4 | 0)).join() + '|' + S.towers.map(t => t.id + ':' + (t.hp / t.max * 4 | 0)).join(); if (sig !== guestSig) { guestSig = sig; computeFlow(); }
   if (local && S.heroes[me]) { S.heroes[me].x = local.x; S.heroes[me].y = local.y; S.heroes[me].f = local.f; S.heroes[me].fl = local.fl; }
   for (const f of m.fx) scene && scene.fx(f);
 }
@@ -483,24 +651,24 @@ function join(code) {
 function solo() { role = 'solo'; me = 0; showSelect(); }
 
 // ---------------- lobby / select UI ----------------
-function showLobby(id) { $('lobby').classList.remove('hide'); ['lHome', 'lWait', 'sel'].forEach(s => $(s).classList.toggle('hide', s !== id)); }
+function showLobby(id) { $('lobby').classList.remove('hide'); ['lHome', 'lWait', 'sel', 'credits'].forEach(s => $(s).classList.toggle('hide', s !== id)); }
 function showSelect() { showLobby('sel'); renderSelect(); }
 function renderSelect() {
   const g = $('selGrid');
   g.innerHTML = HKEYS.map(k => { const H = HEROES[k]; return `<button class="hc ${k === myHero ? 'me' : ''} ${role !== 'solo' && k === partnerHero ? 'them' : ''}" data-h="${k}"><span class="tag">${H.e}</span><img src="p_${k}.webp${V}"><b>${H.n}</b><small>${H.role}</small></button>`; }).join('');
   g.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { myHero = b.dataset.h; try { localStorage.setItem('ctd2-hero', myHero); } catch (e) {} send({ t: 'pick', hero: myHero }); renderSelect(); });
   const H = HEROES[myHero];
-  $('selInfo').innerHTML = `<b>${H.e} ${H.n}</b> — ${H.desc}<br>${H.sp.map(s => `${s.e}${s.n}<small>(Lv${s.lv})</small>`).join(' · ')}` + (role !== 'solo' ? `<br>あいて: ${partnerHero ? HEROES[partnerHero].e + ' ' + HEROES[partnerHero].n : 'えらびちゅう…'}` : '');
+  $('selInfo').innerHTML = `<b>${H.e} ${H.n}</b> — ${H.desc}<div class="spl">${H.sp.map(s => `<span>${s.e}${s.n}<small>Lv${s.lv}</small></span>`).join('')}</div>` + (role !== 'solo' ? `<div class="partner">あいて: ${partnerHero ? HEROES[partnerHero].e + ' ' + HEROES[partnerHero].n : 'えらびちゅう…'}</div>` : '');
   const dr = $('diffRow');
   dr.innerHTML = Object.entries(DIFF).map(([k, v]) => `<button data-d="${k}" class="${k === diffKey ? 'on' : ''}">${v.n}</button>`).join('');
   dr.classList.toggle('hide', role === 'guest');
-  dr.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { diffKey = b.dataset.d; try { localStorage.setItem('ctd3-diff', diffKey); } catch (e) {} renderSelect(); });
+  dr.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { diffKey = b.dataset.d; try { localStorage.setItem('ctd5-diff', diffKey); } catch (e) {} renderSelect(); });
   const save = role !== 'guest' && loadSave();
   $('bStart').classList.toggle('hide', role === 'guest'); $('bStart').disabled = role === 'host' && !partnerHero;
-  $('bStart').textContent = role === 'guest' ? '' : '▶ はじめから';
+  $('bStart').innerHTML = role === 'guest' ? '' : gi('play') + ' はじめから';
   $('bContinue').classList.toggle('hide', !save || role === 'guest' || (save.solo !== (role === 'solo')));
-  if (save) $('bContinue').textContent = `💾 つづきから（Wave ${save.wave}）`;
-  if (role === 'guest') $('selInfo').innerHTML += '<br>🎮 あいてが スタートするのを まってね';
+  if (save) $('bContinue').innerHTML = `${gi('crown')} つづきから（Wave ${save.wave}）`;
+  if (role === 'guest') $('selInfo').innerHTML += '<div class="partner">🎮 あいてが スタートするのを まってね</div>';
 }
 function beginGame(cont) {
   const keys = role === 'solo' ? [myHero] : [myHero, partnerHero || 'mike'];
@@ -508,10 +676,15 @@ function beginGame(cont) {
   const sv = cont && loadSave();
   if (sv) {
     S.wave = sv.wave; S.hearts = sv.hearts; if (sv.diff) S.diff = sv.diff; S.gold = sv.gold.slice(0, keys.length);
-    S.towers = sv.towers.map(([t, x, y, lv, br, own, spent]) => ({ id: ++uid, t, x, y, lv, br, own: Math.min(own, keys.length - 1), spent, cd: 0 }));
+    const own = o => Math.min(o, keys.length - 1);
+    S.towers = sv.towers.map(([t, q, r, lv, br, o, spent]) => ({ id: ++uid, t, q, r, lv, br, own: own(o), spent, cd: 0 }));
+    S.walls = (sv.walls || []).map(([q, r, lv, o, spent]) => ({ id: ++uid, q, r, lv, own: own(o), spent }));
+    S.traps = (sv.traps || []).map(([t, q, r, lv, o, spent]) => { const c = hxy(q, r); return { id: ++uid, t, q, r, x: c.x, y: c.y, lv, own: own(o), spent, cd: 0 }; });
     S.heroes.forEach((h, i) => { const o = sv.heroes[i]; if (o) { h.lv = o[1]; h.xp = o[2]; } });
-    relink();
+    S.np = PORTN(S.wave);
   }
+  for (const p of S.traps) { const c = hxy(p.q, p.r); p.x = c.x; p.y = c.y; }
+  relink(); repairAll();
   send({ t: 'begin' });
   enterGame();
 }
@@ -519,14 +692,14 @@ $('bStart').onclick = () => beginGame(false);
 $('bContinue').onclick = () => beginGame(true);
 
 // ---------------- in-game UI ----------------
-let sel = null, lastHurt = 0, local = null;
+let sel = null, lastHurt = 0, local = null, buildTab = 't';
 function enterGame() {
   $('lobby').classList.add('hide'); $('app').classList.remove('hide');
   local = null;
   [30, 250, 700].forEach(t => setTimeout(() => scene && scene.layout(), t));
   if (scene) scene.resetWorld();
   buildSpellBar();
-  toast('🕹️ ひだりしたで うごかす · くさをタップで タワー', 3500);
+  toast('🕹️ ひだりしたで うごかす · じめんをタップで たてもの', 3500);
 }
 let toastT = 0;
 function toast(s, ms = 1800) { const t = $('toast'); t.textContent = s; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
@@ -536,28 +709,46 @@ function towerIcon(t, look, w) {
   const fw = MF.towers.fw, fh = MF.towers.fh, k = w / fw, H = fh * k;
   return `background-image:url(towers.webp${V});background-size:${5 * w}px ${10 * H}px;background-position:${-look * w}px ${-(t * H) - H * .1}px;height:${H * .82}px`;
 }
+function structIcon(frame, w) {
+  const st = MF.struct, k = w / st.fw;
+  return `background-image:url(struct.webp${V});background-size:${st.cols * w}px ${Math.ceil(st.n / st.cols) * st.fh * k}px;background-position:${-(frame % st.cols) * w}px ${-Math.floor(frame / st.cols) * st.fh * k - st.fh * k * .3}px;height:${st.fh * k * .62}px;width:${w}px;margin:0 auto`;
+}
 const lookOf = tw => tw.lv < 4 ? tw.lv - 1 : 3 + tw.br;
-
-function openBuild(cx, cy) {
-  sel = { cx, cy }; scene.select(sel);
+const coin = n => `<i class="cn">${gi('coin')}${n}</i>`;
+function sheetHead(title, g) { return `<h3><span>${title}</span><span class="gold">${gi('coin')}${Math.floor(g)}</span><button class="x" data-x>${gi('close')}</button></h3>`; }
+function openBuild(o) {
+  sel = { q: o.q, r: o.r }; scene.select(sel);
   const g = S.gold[me];
-  let h = `<h3><span>🏗️ タワーをたてる · 🪙${Math.floor(g)}</span><button class="x" data-x>✕</button></h3><div class="grid5">`;
-  TW.forEach((B, i) => { h += `<button class="tcard ${g < B.cost ? 'no' : ''}" data-t="${i}"><div class="ti" style="${towerIcon(i, 0, 60)}"></div>${esc(B.n)}<br><i>🪙${B.cost}</i></button>`; });
-  h += `</div><div class="desc" id="tdesc">タワーをえらんでね</div>`;
+  const tabs = [['t', 'tower', 'タワー'], ['w', 'wall', 'かべ'], ['p', 'trap', 'わな']];
+  if (!canBuild(buildTab, o)) buildTab = canBuild('w', o) ? 'w' : 't';
+  let h = sheetHead('たてる', g) + `<div class="tabs">${tabs.map(([k, ic, n]) => `<button data-tab="${k}" class="${k === buildTab ? 'on' : ''} ${canBuild(k, o) ? '' : 'no'}">${gi(ic)}${n}</button>`).join('')}</div>`;
+  if (buildTab === 't') {
+    h += `<div class="grid5">` + TW.map((B, i) => `<button class="tcard ${g < B.cost ? 'no' : ''}" data-t="${i}"><div class="ti" style="${towerIcon(i, 0, 60)}"></div><span>${esc(B.n)}</span>${coin(B.cost)}</button>`).join('') + `</div>`;
+    h += `<div class="desc" id="tdesc">${o.h ? `⛰️ たかいところ：しゃてい +${(.5 * o.h).toFixed(1)}` : 'タワーをえらんでね'}</div>`;
+  } else if (buildTab === 'w') {
+    const c = Math.round(WL[0].cost * WCOST);
+    h += `<div class="grid3"><button class="tcard big ${g < c ? 'no' : ''}" data-w="1"><div class="ti" style="${structIcon(24, 84)}"></div><span>${WL[0].n}</span>${coin(c)}</button><div class="desc">かべで みちをふさごう！<br>てきは まわりみちするか かべをこわそうとする。<br>Waveがおわると ぜんぶ なおるよ 🔧</div></div>`;
+  } else {
+    h += `<div class="grid3">` + TR.map((B, i) => `<button class="tcard big ${g < B.cost ? 'no' : ''}" data-p="${i}"><div class="ti" style="${structIcon(21 + i, 84)}"></div><span>${B.n}</span>${coin(B.cost)}</button>`).join('') + `</div><div class="desc">わなは みちをふさがないよ · そらのてきには きかない</div>`;
+  }
   const sh = $('sheet'); sh.innerHTML = h; sh.classList.remove('hide');
+  sh.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { if (!canBuild(b.dataset.tab, o)) return toast(b.dataset.tab === 't' ? 'タワーは たいらなくさちに たてよう' : 'ここには たてられないよ'); buildTab = b.dataset.tab; openBuild(o); });
   sh.querySelectorAll('[data-t]').forEach(b => b.onclick = () => {
     const i = +b.dataset.t, B = TW[i];
     if (S.gold[me] < B.cost) { $('tdesc').textContent = `${B.n}：${B.desc} · コインがたりないよ`; return; }
-    act({ a: 'build', t: i, x: cx, y: cy }); closeSheet();
+    act({ a: 'build', t: i, q: o.q, r: o.r }); closeSheet();
   });
+  sh.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { act({ a: 'wall', q: o.q, r: o.r }); closeSheet(); });
+  sh.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { act({ a: 'trap', t: +b.dataset.p, q: o.q, r: o.r }); closeSheet(); });
 }
+function hpBar(o) { const f = Math.max(0, o.hp / o.max); return `<div class="hpb"><i style="width:${f * 100}%;background:${f > .5 ? '#5fd38d' : f > .25 ? '#fcc419' : '#ff6b6b'}"></i><span>${Math.ceil(o.hp)} / ${o.max}</span></div>`; }
 function openTower(tw) {
-  sel = { cx: tw.x, cy: tw.y, id: tw.id }; scene.select(sel, stats(tw).r);
+  sel = { q: tw.q, r: tw.r, id: tw.id }; scene.select(sel, stats(tw).r);
   const B = TW[tw.t], s = stats(tw), g = S.gold[me], info = [];
-  if (s.d) info.push(`⚔️ ${Math.round(s.d)}`); if (s.r) info.push(`📏 ${s.r.toFixed(1)}`); if (s.gold) info.push(`🪙 +${s.gold}/wave`); if (s.buff) info.push(`⏩ +${Math.round(s.buff * 100)}%`);
-  let h = `<h3><span>${esc(B.n)} · Lv${tw.lv}</span><button class="x" data-x>✕</button></h3><div class="tw"><div class="ti" style="${towerIcon(tw.t, lookOf(tw), 64)}"></div><div class="desc">${esc(B.desc)}<br>${info.join(' · ')}</div></div>`;
-  const sell = `<button data-sell>💰 うる +${Math.floor(tw.spent * .7)}</button>`;
-  if (tw.lv < 3) h += `<div class="row"><button class="mint" data-up ${g < upCost(tw) ? 'disabled' : ''}>⬆️ Lv${tw.lv + 1} · 🪙${upCost(tw)}</button>${sell}</div>`;
+  if (s.d) info.push(`⚔️ ${Math.round(s.d)}`); if (s.r) info.push(`📏 ${s.r.toFixed(1)}${s.hb ? '⛰️' : ''}`); if (s.gold) info.push(`🪙 +${s.gold}/wave`); if (s.buff) info.push(`⏩ +${Math.round(s.buff * 100)}%`);
+  let h = sheetHead(`${esc(B.n)} · Lv${tw.lv}`, g) + `<div class="tw"><div class="ti" style="${towerIcon(tw.t, lookOf(tw), 64)}"></div><div class="desc">${esc(B.desc)}<br>${info.join(' · ')}${hpBar(tw)}</div></div>`;
+  const sell = `<button data-sell>${gi('sell')} うる +${Math.floor(tw.spent * .7)}</button>`;
+  if (tw.lv < 3) h += `<div class="row"><button class="gold" data-up ${g < upCost(tw) ? 'disabled' : ''}>${gi('up')} Lv${tw.lv + 1} · ${upCost(tw)}</button>${sell}</div>`;
   else if (tw.lv === 3) h += `<div class="desc">⭐ Lv4 のすがたをえらんでね（🪙${upCost(tw)}）</div><div class="brs">${B.b.map((b, i) => `<button data-br="${i}" ${g < upCost(tw) ? 'disabled' : ''}><div class="ti" style="${towerIcon(tw.t, 3 + i, 48)}"></div>${esc(b)}</button>`).join('')}</div><div class="row">${sell}</div>`;
   else h += `<div class="desc">👑 さいだいレベル！</div><div class="row">${sell}</div>`;
   const sh = $('sheet'); sh.innerHTML = h; sh.classList.remove('hide');
@@ -565,14 +756,49 @@ function openTower(tw) {
   sh.querySelectorAll('[data-br]').forEach(b => b.onclick = () => { act({ a: 'up', id: tw.id, br: +b.dataset.br }); closeSheet(); });
   sh.querySelector('[data-sell]').onclick = () => { act({ a: 'sell', id: tw.id }); closeSheet(); };
 }
+function openWall(w) {
+  sel = { q: w.q, r: w.r, id: w.id }; scene.select(sel);
+  const g = S.gold[me], L = WL[w.lv - 1];
+  let h = sheetHead(`${L.n} · Lv${w.lv}`, g) + `<div class="tw"><div class="ti" style="${structIcon(24 + w.lv - 1, 70)};width:70px"></div><div class="desc">てきのみちを ふさぐ<br>${hpBar(w)}</div></div>`;
+  const sell = `<button data-sell>${gi('sell')} うる +${Math.floor(w.spent * .7)}</button>`;
+  if (w.lv < 3) { const c = Math.round(WL[w.lv].cost * WCOST); h += `<div class="row"><button class="gold" data-up ${g < c ? 'disabled' : ''}>${gi('up')} ${WL[w.lv].n} · ${c}</button>${sell}</div>`; }
+  else h += `<div class="row">${sell}</div>`;
+  const sh = $('sheet'); sh.innerHTML = h; sh.classList.remove('hide');
+  const up = sh.querySelector('[data-up]'); if (up) up.onclick = () => { act({ a: 'wup', id: w.id }); closeSheet(); };
+  sh.querySelector('[data-sell]').onclick = () => { act({ a: 'sell', id: w.id }); closeSheet(); };
+}
+function openTrap(p) {
+  sel = { q: p.q, r: p.r, id: p.id }; scene.select(sel, TR[p.t].boom ? 1.25 : 0);
+  const g = S.gold[me], B = TR[p.t];
+  let h = sheetHead(`${B.n} · Lv${p.lv}`, g) + `<div class="tw"><div class="ti" style="${structIcon(21 + p.t, 70)};width:70px"></div><div class="desc">${B.desc}<br>つよさ ×${Math.pow(1.6, p.lv - 1).toFixed(1)}</div></div>`;
+  const sell = `<button data-sell>${gi('sell')} うる +${Math.floor(p.spent * .7)}</button>`;
+  if (p.lv < 3) { const c = trCost(p.t, p.lv); h += `<div class="row"><button class="gold" data-up ${g < c ? 'disabled' : ''}>${gi('up')} Lv${p.lv + 1} · ${c}</button>${sell}</div>`; }
+  else h += `<div class="row">${sell}</div>`;
+  const sh = $('sheet'); sh.innerHTML = h; sh.classList.remove('hide');
+  const up = sh.querySelector('[data-up]'); if (up) up.onclick = () => { act({ a: 'pup', id: p.id }); closeSheet(); };
+  sh.querySelector('[data-sell]').onclick = () => { act({ a: 'sell', id: p.id }); closeSheet(); };
+}
 $('sheet').addEventListener('click', e => { if (e.target.closest('[data-x]')) closeSheet(); });
-function onMapTap(x, y) {
+function pickHex(X, Y) {
+  const cy = MAP.cy || 0;
+  for (const lv of [2, 1, 0]) {
+    const h = lv * LH(), x = ((X - MAPW / 2) / PPU + MAP.cx) / 2, zW = ((Y - MAPH / 2) / PPU + (h - cy) * CS) / SN + MAP.cz, y = zW / 2;
+    const [q, r] = axial(x, y), o = HEX.get(hk(q, r));
+    if (o && (o.h === lv || (o.t === 'ramp' && (o.h === lv || o.h + 1 === lv)))) return o;
+    if (lv === 0 && o) return o;
+  }
+  return null;
+}
+function onMapTap(X, Y) {
   if (!S || ['lose', 'win'].includes(S.status)) return;
   $('emoBox').classList.add('hide');
-  const c = Math.floor(x / CW), r = Math.round((y - OFFY) / CH);
-  const tw = S.towers.find(t => t.x === c && t.y === r);
-  if (tw) return openTower(tw);
-  if (buildable(c, r)) return openBuild(c, r);
+  const o = pickHex(X, Y); if (!o) return closeSheet();
+  const oc = OCC.get(o.k);
+  if (oc) return oc.k === 't' ? openTower(oc.o) : oc.k === 'w' ? openWall(oc.o) : openTrap(oc.o);
+  if (canBuild('w', o)) return openBuild(o);
+  if (o.t === 'goal') toast('🏰 ここは おしろ！まもりきろう');
+  else if (o.t === 'portal' || nearPortal(o)) toast('🌀 てきの でぐちのちかくは たてられないよ');
+  else if (o.t === 'forest' || o.t === 'mtn') toast('🌲 ここには たてられないよ');
   closeSheet();
 }
 
@@ -582,8 +808,8 @@ function buildSpellBar() {
   const H = HEROES[myHero];
   $('portImg').src = `p_${myHero}.webp${V}`;
   spBtns = [...H.sp, LOVE].map((sp, i) => {
-    const b = document.createElement('button'); b.className = 'sp';
-    b.innerHTML = `${sp.e}<small>${sp.n}</small><div class="cd"></div><div class="cdt"></div>`;
+    const b = document.createElement('button'); b.className = 'sp' + (i === 5 ? ' love' : i === 4 ? ' ult' : '');
+    b.innerHTML = `<span class="e">${sp.e}</span><small>${sp.n}</small><div class="cd"></div><div class="cdt"></div>`;
     b.onclick = () => {
       if (!S) return;
       const h = S.heroes[me];
@@ -601,7 +827,7 @@ function renderSpells() {
     const b = spBtns[i]; if (!b) return; const cd = h.cds[i] || 0, lock = h.lv < sp.lv;
     b.classList.toggle('lock', lock); b.classList.toggle('ready', !lock && !cd && S.status === 'wave');
     b.querySelector('.cd').style.height = (cd > 0 ? cd / sp.cd * 100 : 0) + '%';
-    b.querySelector('.cdt').textContent = lock ? '🔒' : cd > 0 ? Math.ceil(cd) : '';
+    b.querySelector('.cdt').textContent = lock ? 'Lv' + sp.lv : cd > 0 ? Math.ceil(cd) : '';
   });
   const lb = spBtns[5]; if (lb) {
     const wait = S.wave - S.love.usedW < 10;
@@ -617,14 +843,15 @@ $('bReady').onclick = () => { if (S && S.status === 'build') act({ a: 'ready' })
 $('bSpeed').onclick = () => act({ a: 'speed' });
 $('bGift').onclick = () => {
   if (!S || S.solo) return toast('ひとりのときは いらないよ');
-  const sh = $('sheet'); sh.innerHTML = `<h3><span>💸 あいてにコインをおくる · 🪙${Math.floor(S.gold[me])}</span><button class="x" data-x>✕</button></h3><div class="row">${[20, 50, 100, 300].map(n => `<button data-g="${n}">🪙${n}</button>`).join('')}</div>`;
+  const sh = $('sheet'); sh.innerHTML = sheetHead('あいてにコインをおくる', S.gold[me]) + `<div class="row">${[20, 50, 100, 300].map(n => `<button data-g="${n}">${coin(n)}</button>`).join('')}</div>`;
   sh.classList.remove('hide'); sh.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { act({ a: 'gift', n: +b.dataset.g }); closeSheet(); });
 };
 $('emoBox').innerHTML = EMOS.map(e => `<button>${e}</button>`).join('');
 $('emoBox').querySelectorAll('button').forEach(b => b.onclick = () => { act({ a: 'emo', s: b.textContent }); $('emoBox').classList.add('hide'); });
 $('bEmo').onclick = () => $('emoBox').classList.toggle('hide');
-$('bMute').textContent = Snd.muted ? '🔇' : '🔊';
-$('bMute').onclick = () => { Snd.setMuted(!Snd.muted); $('bMute').textContent = Snd.muted ? '🔇' : '🔊'; };
+const muteIc = () => $('bMute').innerHTML = gi(Snd.muted ? 'mute' : 'sound');
+muteIc();
+$('bMute').onclick = () => { Snd.setMuted(!Snd.muted); muteIc(); };
 document.addEventListener('click', e => { if (e.target.closest('button')) Snd.play('tap'); });
 $('follow').onclick = () => { if (scene) scene.follow = true; };
 
@@ -642,16 +869,17 @@ const JOY = { x: 0, y: 0, on: false };
 let overKey = '';
 function renderHud() {
   if (!S) return;
-  $('hHeart').textContent = `❤️ ${S.hearts}` + (S.shieldT > 0 ? '🛡️' : '');
-  $('hGold').textContent = `🪙${Math.floor(S.gold[me] || 0)}`;
-  $('hPart').textContent = S.solo || !S.heroes[1 - me] ? '🎮' : `${HEROES[S.heroes[1 - me].k].e}Lv${S.heroes[1 - me].lv} 🪙${Math.floor(S.gold[1 - me] || 0)}`;
+  $('hHeart').innerHTML = `${gi('castle')}<b>${S.hearts}</b>` + (S.shieldT > 0 ? '🛡️' : '');
+  $('hGold').innerHTML = `${gi('coin')}<b>${Math.floor(S.gold[me] || 0)}</b>`;
+  $('hPart').classList.toggle('hide', !!(S.solo || !S.heroes[1 - me]));
+  if (!S.solo && S.heroes[1 - me]) $('hPart').innerHTML = `<img src="p_${S.heroes[1 - me].k}.webp${V}"><b>Lv${S.heroes[1 - me].lv}</b><small>${gi('coin')}${Math.floor(S.gold[1 - me] || 0)}</small>`;
   const wl = S.wl ?? (S.spawn.length + S.enemies.length), wt = S.wt || 1;
-  $('hWave').textContent = `🌊 ${S.wave}/${MAXW}` + (S.status === 'wave' ? ` · のこり${wl}` : '') + (S.buffT > 0 ? ' · 🎵' : '');
+  $('hWave').innerHTML = `<b>WAVE ${S.wave}</b><small>/${MAXW}</small>` + (S.status === 'wave' ? `<em>のこり ${wl}</em>` : '') + (S.buffT > 0 ? '🎵' : '');
   $('prog').firstChild.style.width = (S.status === 'wave' ? Math.max(0, Math.min(1, 1 - wl / wt)) * 100 : S.wave / MAXW * 100) + '%';
   const r = $('bReady');
-  if (S.status === 'build') { const mine = S.ready[me], other = S.ready[1 - me]; r.disabled = !!mine; r.textContent = mine ? '⏳ あいてをまってるよ' : (other ? '▶ スタート（あいてOK✅）' : `▶ Wave ${S.wave + 1} スタート`); }
-  else { r.disabled = true; r.textContent = S.status === 'wave' ? '⚔️ たたかいちゅう！' : '...'; }
-  $('bSpeed').textContent = S.speed === 2 ? '⏩2' : '⏩';
+  if (S.status === 'build') { const mine = S.ready[me], other = S.ready[1 - me]; r.disabled = !!mine; r.classList.remove('hide'); r.innerHTML = mine ? '⏳ あいてをまってるよ' : (other ? `${gi('swords')} スタート（あいてOK）` : `${gi('swords')} Wave ${S.wave + 1} スタート`); }
+  else r.classList.add('hide');
+  $('bSpeed').classList.toggle('on', S.speed === 2);
   renderSpells();
   const k = S.status + S.wave;
   if (k === overKey) return; overKey = k;
@@ -660,10 +888,10 @@ function renderHud() {
   closeSheet(); Snd.play(S.status === 'win' ? 'win' : 'lose');
   const ports = `<div class="heroes6">${S.heroes.map(h => `<img src="p_${h.k}.webp${V}">`).join('')}</div>`;
   box.innerHTML = S.status === 'win'
-    ? `${ports}<h1>ぜんぶクリア！🎉</h1><p>Wave ${MAXW} までまもりきった！<br>ふたりなら なんでものりこえられる 💞</p><button class="pink" data-r>🔁 もういちど</button>`
-    : `${ports}<h1>まけちゃった…</h1><p>Wave ${S.wave} でおしろがこわれた。<br>タワーのコンボ（❄️+たいほう、⚡+🔥、💤+カタパルト）や まほうをためしてみて！</p><button class="pink" data-r>🔁 さいしょから</button><button class="lav" data-c>💾 Wave ${Math.max(0, S.wave - 1)} からやりなおす</button>`;
+    ? `${ports}<h1>ぜんぶクリア！🎉</h1><p>Wave ${MAXW} までまもりきった！<br>ふたりなら なんでものりこえられる 💞</p><button class="gold" data-r>🔁 もういちど</button>`
+    : `${ports}<h1>まけちゃった…</h1><p>Wave ${S.wave} でおしろがこわれた。<br>かべで みちをながくして、タワーのコンボ（❄️+たいほう、⚡+🔥、💤+カタパルト）をためしてみて！</p><button class="gold" data-r>🔁 さいしょから</button><button class="glass" data-c>💾 Wave ${Math.max(0, S.wave - 1)} からやりなおす</button>`;
   ov.classList.remove('hide');
-  box.querySelector('[data-r]').onclick = () => { if (isAuth()) { const ks = S.heroes.map(h => h.k); S = freshState(ks); scene.resetWorld(); } else act({ a: 'restart' }); };
+  box.querySelector('[data-r]').onclick = () => { if (isAuth()) { const ks = S.heroes.map(h => h.k); S = freshState(ks); relink(); scene.resetWorld(); } else act({ a: 'restart' }); };
   const c = box.querySelector('[data-c]'); if (c) c.onclick = () => { if (isAuth()) beginGame(true); };
 }
 
@@ -681,14 +909,11 @@ function cutin(f) {
   if (navigator.vibrate) try { navigator.vibrate([30, 40, 60]); } catch (e) {}
 }
 const mini = { c: null, base: null, sc: 0 };
-function miniInit() {
-  const cv = $('mini'), w = 84, sc = w / MAPW, h = Math.round(MAPH * sc);
+function miniInit(img) {
+  const cv = $('mini'), w = 116, sc = w / MAPW, h = Math.round(MAPH * sc);
   cv.width = w * 2; cv.height = h * 2; cv.style.height = h + 'px'; mini.c = cv; mini.sc = sc * 2;
   const b = document.createElement('canvas'); b.width = cv.width; b.height = cv.height; const g = b.getContext('2d');
-  g.fillStyle = '#8fd694'; g.fillRect(0, 0, b.width, b.height);
-  g.fillStyle = '#e9f3f8'; g.fillRect(0, 0, b.width, wy(10) * mini.sc);
-  g.fillStyle = '#f0a070'; for (const [c, r] of MAP.cells) g.fillRect(c * CW * mini.sc, (wy(r) - CH / 2) * mini.sc, CW * mini.sc + .5, CH * mini.sc + .5);
-  const [hx, hy] = MAP.house; g.fillStyle = '#b197fc'; g.fillRect((hx - .5) * CW * mini.sc, (wy(hy) - CH) * mini.sc, CW * 2 * mini.sc, CH * 2 * mini.sc);
+  g.drawImage(img, 0, 0, b.width, b.height);
   mini.base = b;
   const jump = e => { const r = cv.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * MAPW, y = (e.clientY - r.top) / r.height * MAPH; if (scene) { scene.follow = false; scene.cameras.main.centerOn(x, y); } };
   cv.addEventListener('pointerdown', e => { e.stopPropagation(); jump(e); cv.setPointerCapture(e.pointerId); });
@@ -697,16 +922,18 @@ function miniInit() {
 function miniDraw() {
   if (!mini.c || !S) return; const g = mini.c.getContext('2d'), k = mini.sc;
   g.drawImage(mini.base, 0, 0);
-  g.fillStyle = '#5c3d99'; for (const t of S.towers) g.fillRect((t.x + .2) * CW * k, (wy(t.y) - CH * .3) * k, CW * .6 * k, CH * .6 * k);
-  for (const e of S.enemies) { const p = posAt(e.vd ?? e.d, e.ln || 0); g.fillStyle = EN[e.ty].boss ? '#ff2d55' : '#e03131'; const r = EN[e.ty].boss ? 5 : 2.6; g.beginPath(); g.arc(wx(p.x) * k, wy(p.y) * k, r, 0, 7); g.fill(); }
-  S.heroes.forEach((h, i) => { g.fillStyle = i === me ? '#ff7aa8' : '#ffffff'; g.strokeStyle = '#2b2238'; g.lineWidth = 2; g.beginPath(); g.arc(wx(h.x) * k, wy(h.y) * k, 5, 0, 7); g.fill(); g.stroke(); });
-  const c = scene.cameras.main; g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(c.scrollX * k, c.scrollY * k, GW * k, GH * k);
+  g.fillStyle = '#c8a24a'; for (const w of S.walls) { const c = hxy(w.q, w.r); g.fillRect(sx(c.x) * k - 3, sy(c.x, c.y) * k - 3, 6, 6); }
+  g.fillStyle = '#7048e8'; for (const t of S.towers) g.fillRect(sx(t.x) * k - 4, sy(t.x, t.y) * k - 4, 8, 8);
+  for (let i = 0; i < (S.np || 1); i++) { const p = PORTALS[PORD[i]]; if (!p) continue; g.strokeStyle = '#d0a0ff'; g.lineWidth = 3; g.beginPath(); g.arc(sx(p.x) * k, sy(p.x, p.y) * k, 7, 0, 7); g.stroke(); }
+  for (const e of S.enemies) { g.fillStyle = EN[e.ty].boss ? '#ff2d55' : '#e03131'; const r = EN[e.ty].boss ? 5 : 2.6; g.beginPath(); g.arc(sx(e.x) * k, sy(e.x, e.y) * k, r, 0, 7); g.fill(); }
+  S.heroes.forEach((h, i) => { g.fillStyle = i === me ? '#ff7aa8' : '#ffffff'; g.strokeStyle = '#2b2238'; g.lineWidth = 2; g.beginPath(); g.arc(sx(h.x) * k, sy(h.x, h.y) * k, 5, 0, 7); g.fill(); g.stroke(); });
+  const c = scene.cameras.main, wv = c.worldView; g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(wv.x * k, wv.y * k, wv.width * k, wv.height * k);
 }
 
 // ---------------- Phaser scene ----------------
 let scene = null, GH = 640, GW = 480;
-const HSC = .76 / 1.5, TSC = 1.28 / 1.5;
-const FONT = '"M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif';
+const HSC = .72 / 1.5, TSC = 1.0 / 1.5;
+const FONT = '"Zen Maru Gothic","M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif';
 const SPFX = {
   mike: [['meteor'], ['starhit'], ['rainbow', 'meteor'], ['hole', 'meteor'], ['nova', 'starhit']],
   shiro: [['icicle'], ['freeze'], ['bliz'], ['pillar'], ['zero', 'icicle']],
@@ -717,6 +944,7 @@ const SPFX = {
 };
 const HSHOT = { mike: ['fx_star_04', 0xffe066, .32], shiro: ['fx_spark_04', 0x9fe8ff, .3], momo: ['fx_star_01', 0xff8cc6, .3], kuro: ['fx_spark_01', 0xffffff, .26], taro: ['fx_slash_02', 0xffffff, .55], shino: ['fx_flame_02', 0xff922b, .34] };
 const TSHOT = [['fx_spark_01', 0xffd8a8, .18], ['fx_circle_05', 0x343a40, .18], ['fx_circle_05', 0x5c3d2e, .26], ['fx_spark_06', 0xffe066, .12], ['fx_spark_04', 0x9fe8ff, .22], null, ['fx_flame_02', 0xff6b3d, .26], null, null, ['fx_star_06', 0xb197fc, .22]];
+const P = (x, y) => [sx(x), sy(x, y)];
 
 class Main extends Phaser.Scene {
   constructor() { super('main'); }
@@ -724,6 +952,7 @@ class Main extends Phaser.Scene {
     this.load.on('progress', v => $('loadBar').style.width = (v * 100) + '%');
     this.load.image('map', 'map.webp' + V);
     this.load.spritesheet('towers', 'towers.webp' + V, { frameWidth: MF.towers.fw, frameHeight: MF.towers.fh });
+    this.load.spritesheet('struct', 'struct.webp' + V, { frameWidth: MF.struct.fw, frameHeight: MF.struct.fh });
     for (const [k, v] of Object.entries(MF.heroes)) this.load.spritesheet('h_' + k, `h_${k}.webp${V}`, { frameWidth: v.fw, frameHeight: v.fh });
     for (const [k, v] of Object.entries(MF.monsters)) this.load.spritesheet('m_' + k, `m_${k}.webp${V}`, { frameWidth: v.fw, frameHeight: v.fh });
     for (const f of MF.fx) this.load.image('fx_' + f, `fx_${f}.webp${V}`);
@@ -737,76 +966,170 @@ class Main extends Phaser.Scene {
     for (const [k, v] of Object.entries(MF.efx || {})) this.anims.create({ key: 'E_' + k, frames: this.anims.generateFrameNumbers('e_' + k, { start: 0, end: v.n - 1 }), frameRate: Math.max(10, Math.min(24, v.n / Math.max(.45, v.dur))), repeat: 0 });
     for (const [k, v] of Object.entries(MF.monsters)) for (const [a, [s, n]] of Object.entries(v.anims))
       this.anims.create({ key: `m_${k}_${a}`, frames: this.anims.generateFrameNumbers('m_' + k, { start: s, end: s + n - 1 }), frameRate: 9, repeat: -1 });
-    this.add.image(0, 0, 'map').setOrigin(0).setScale(1 / 1.5).setDepth(-10);
-    this.cameras.main.setBounds(0, 0, MAPW, MAPH);
+    this.add.image(0, 0, 'map').setOrigin(0).setScale(MAPW / this.textures.get('map').getSourceImage().width).setDepth(-10);
+    this.cameras.main.setBounds(-MAPW * .25, -MAPH * .3, MAPW * 1.5, MAPH * 1.6);
     if (!localStorage.getItem('ctd3-nobloom')) try { this.bloom = Phaser.Actions.AddEffectBloom(this.cameras.main, { threshold: .7, blurRadius: 3, blendAmount: .6 })[0]; this.bloom.parallelFilters.active = false; } catch (e) { console.warn('bloom', e); }
+    try { const im = this.textures.get('map').getSourceImage(), cv = document.createElement('canvas'); cv.width = cv.height = 4; const cx = cv.getContext('2d'); cx.drawImage(im, 2, 2, 4, 4, 0, 0, 4, 4); const d = cx.getImageData(1, 1, 1, 1).data; this.cameras.main.setBackgroundColor(Phaser.Display.Color.GetColor(d[0], d[1], d[2])); } catch (e) {}
+    this.waterFx();
     this.selG = this.add.graphics().setDepth(1);
     this.shadowG = this.add.graphics().setDepth(2);
     this.barG = this.add.graphics().setDepth(5000);
     this.zoneG = this.add.graphics().setDepth(3).setBlendMode(this.BL);
     this.shieldG = this.add.graphics().setDepth(4000);
-    this.towers = new Map(); this.enemies = new Map(); this.heroSpr = []; this.cloneSpr = [];
+    this.towers = new Map(); this.walls = new Map(); this.traps = new Map(); this.enemies = new Map(); this.heroSpr = []; this.cloneSpr = []; this.portalSpr = [];
     this.follow = true; this.hudT = 0; this.netT = 0; this.posT = 0; this.dmgN = 0;
-    // input: drag to pan, tap to build
-    let down = null;
-    this.input.on('pointerdown', p => { down = { x: p.x, y: p.y, sx: this.cameras.main.scrollX, sy: this.cameras.main.scrollY, moved: false }; });
-    this.input.on('pointermove', p => { if (!down || !p.isDown) return; const dx = p.x - down.x, dy = p.y - down.y; if (Math.hypot(dx, dy) > 10) down.moved = true; if (down.moved) { this.follow = false; this.cameras.main.setScroll(down.sx - dx, down.sy - dy); } });
-    this.input.on('pointerup', p => { if (down && !down.moved) onMapTap(p.worldX, p.worldY); down = null; });
+    // input: drag to pan, pinch / wheel to zoom, tap to build
+    this.input.addPointer(2);
+    let down = null, pinch = null;
+    const cam = this.cameras.main;
+    this.input.on('pointerdown', p => {
+      const ps = this.input.manager.pointers.filter(q => q.isDown);
+      if (ps.length >= 2) { pinch = { d: Phaser.Math.Distance.Between(ps[0].x, ps[0].y, ps[1].x, ps[1].y), z: cam.zoom }; down = null; return; }
+      down = { x: p.x, y: p.y, sx: cam.scrollX, sy: cam.scrollY, moved: false };
+    });
+    this.input.on('pointermove', p => {
+      const ps = this.input.manager.pointers.filter(q => q.isDown);
+      if (pinch && ps.length >= 2) { const d = Phaser.Math.Distance.Between(ps[0].x, ps[0].y, ps[1].x, ps[1].y); this.setZoom(pinch.z * d / pinch.d); return; }
+      if (!down || !p.isDown) return; const dx = p.x - down.x, dy = p.y - down.y; if (Math.hypot(dx, dy) > 10) down.moved = true; if (down.moved) { this.follow = false; cam.setScroll(down.sx - dx / cam.zoom, down.sy - dy / cam.zoom); }
+    });
+    this.input.on('pointerup', p => { if (pinch) { if (!this.input.manager.pointers.some(q => q.isDown)) pinch = null; return; } if (down && !down.moved) onMapTap(p.worldX, p.worldY); down = null; });
+    this.input.on('wheel', (p, o, dx, dy) => this.setZoom(cam.zoom * (dy > 0 ? .9 : 1.1)));
     window.addEventListener('resize', () => setTimeout(() => this.layout(), 60));
+    this.cameras.main.setZoom(.8);
     this.layout();
-    miniInit();
+    miniInit(this.textures.get('map').getSourceImage());
     const hp = $('heroRow'); hp.innerHTML = HKEYS.map(k => `<img src="p_${k}.webp${V}">`).join('');
+  }
+  setZoom(z) { const c = this.cameras.main, mn = Math.max(GW / MAPW / 1.5, GH / MAPH / 1.6, .5); c.setZoom(Math.max(mn, Math.min(1.6, z))); }
+  waterFx() {
+    // gentle sparkles on the sea
+    const sea = [...HEX.values()].filter(o => o.t === 'water' || o.t === 'sea');
+    const em = this.add.particles(0, 0, 'fx_star_06', { lifespan: 1400, scale: { start: 0, end: .09, ease: 'Sine.InOut', yoyo: true }, alpha: { start: .9, end: 0 }, tint: 0xffffff, frequency: 70, blendMode: Phaser.BlendModes.ADD,
+      emitCallback: pt => { const o = sea[rnd(sea.length)]; pt.x = sx(o.x) + rnd(40) - 20; pt.y = sy(o.x, o.y, -.4) + rnd(20) - 10; } }).setDepth(-5);
+    this.seaEm = em;
   }
   layout() {
     const el = $('map'), w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
-    GW = Math.min(MAPW, Math.round(Math.max(456, Math.min(720, w * .55))));
+    GW = Math.round(Math.max(420, Math.min(760, w * .62)));
     GH = Math.round(GW * h / w);
-    this.scale.setGameSize(GW, GH); this.cameras.main.setSize(GW, GH); this.scale.refresh();
+    this.scale.setGameSize(GW, GH); this.cameras.main.setSize(GW, GH); this.scale.refresh(); this.setZoom(this.cameras.main.zoom);
   }
   resetWorld() {
-    for (const v of this.towers.values()) v.destroy(); this.towers.clear();
-    for (const v of this.enemies.values()) { v.destroy(); v.shadowOff = 1; } this.enemies.clear();
+    for (const m of [this.towers, this.walls, this.traps]) { for (const v of m.values()) (v.parts || [v]).forEach(s => s.destroy()); m.clear(); }
+    for (const v of this.enemies.values()) v.destroy(); this.enemies.clear();
     for (const v of this.heroSpr) v.c.destroy(); this.heroSpr = [];
     for (const v of this.cloneSpr) v.destroy(); this.cloneSpr = [];
-    overKey = '';
+    this.portalN = -1; overKey = '';
+  }
+  hexPoly(o, inset = 0) {
+    const pts = [], h = o.t === 'ramp' ? (o.h + .5) * LH() : o.h * LH(), R = .577 - inset;
+    for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3, x = o.x + Math.cos(a) * R, y = o.y + Math.sin(a) * R; pts.push({ x: sx(x), y: sy(x, y, h) }); }
+    return pts;
   }
   select(s, r) {
     const g = this.selG; g.clear(); if (!s) return;
-    const x = wx(s.cx + .5), y = wy(s.cy);
-    if (r) { g.fillStyle(0xffffff, .2).fillEllipse(x, y, r * CW * 2, r * CH * 2); g.lineStyle(2, 0xffffff, .9).strokeEllipse(x, y, r * CW * 2, r * CH * 2); }
-    g.lineStyle(5, 0x2b2238, 1).strokeRoundedRect(x - CW / 2 + 2, y - CH / 2 + 2, CW - 4, CH - 4, 8);
-    g.lineStyle(3, 0xff7aa8, 1).strokeRoundedRect(x - CW / 2 + 2, y - CH / 2 + 2, CW - 4, CH - 4, 8);
+    const o = HEX.get(hk(s.q, s.r)); if (!o) return;
+    const X = sx(o.x), Y = sy(o.x, o.y);
+    if (r) { g.fillStyle(0xffffff, .16).fillEllipse(X, Y, r * CW * 2, r * CH * 2); g.lineStyle(2, 0xffe6a0, .9).strokeEllipse(X, Y, r * CW * 2, r * CH * 2); }
+    const pts = this.hexPoly(o, .03);
+    g.fillStyle(0xffe08a, .28).fillPoints(pts, true);
+    g.lineStyle(5, 0x2b2238, .9).strokePoints(pts, true); g.lineStyle(3, 0xffd36b, 1).strokePoints(pts, true);
+  }
+  pathOf(o) { const pts = []; let n = 0; while (o && n < 80) { pts.push(o); const d = FLOW.get(o.k); if (!d) break; let best = null, bd = d; for (const m of o.nb) { if (!canmove(o, m)) continue; const v = FLOW.get(m.k); if (v !== undefined && v < bd) { bd = v; best = m; } } o = best; n++; } return pts; }
+  drawPaths(time) {
+    const g = this.pathG || (this.pathG = this.add.graphics().setDepth(2.5)); g.clear();
+    if (!S || S.status !== 'build') return;
+    const n = PORTN(S.wave + 1), ph = (time / 400) % 1;
+    for (let i = 0; i < n; i++) {
+      const p = PORTALS[PORD[i]]; if (!p) continue;
+      const po = this.pathOf(p), pts = po.map(o => { const h = o.t === 'ramp' ? (o.h + .5) * LH() : o.h * LH(); return [sx(o.x), sy(o.x, o.y, h)]; });
+      for (let k = 1; k < pts.length; k++) {
+        const [a, b] = pts[k - 1], [c, d] = pts[k], oc = OCC.get(po[k].k);
+        for (let t = ph * .5; t < 1; t += .5) { const x = a + (c - a) * t, y = b + (d - b) * t; g.fillStyle(0x2b2238, .6).fillCircle(x, y + 1.5, 5.2); g.fillStyle(oc && oc.k !== 'p' ? 0xff6b6b : 0xffe08a, .95).fillCircle(x, y, 4); }
+      }
+      const [x0, y0] = P(p.x, p.y), [x1, y1] = P(0, 0); // flyer line
+      g.lineStyle(2, 0xd0a0ff, .35); for (let t = ph * .08; t < 1; t += .08) { const x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t - 30 * Math.sin(Math.PI * t); g.fillStyle(0xe5ccff, .5).fillCircle(x, y, 2); }
+    }
   }
   // ---------- sync visuals ----------
   syncTowers() {
-    const seen = new Set();
+    const seen = new Set(), bg = this.barG;
     for (const tw of S.towers) {
       seen.add(tw.id);
-      let s = this.towers.get(tw.id); const look = lookOf(tw);
+      let s = this.towers.get(tw.id); const look = lookOf(tw), X = sx(tw.x), Y = sy(tw.x, tw.y);
       if (!s) {
-        s = this.add.image(wx(tw.x + .5), wy(tw.y), 'towers', tw.t * 5 + look).setOrigin(...MF.towers.origin).setScale(0).setDepth(wy(tw.y));
+        s = this.add.image(X, Y, 'towers', tw.t * 5 + look).setOrigin(...MF.towers.origin).setScale(0).setDepth(Y);
         s.look = look; this.towers.set(tw.id, s); this.tweens.add({ targets: s, scale: TSC, duration: 320, ease: 'Back.Out' });
       }
       if (s.look !== look) { s.look = look; s.setFrame(tw.t * 5 + look); s.setScale(TSC * 1.25); this.tweens.add({ targets: s, scale: TSC, duration: 380, ease: 'Back.Out' }); this.burst(s.x, s.y - 20, 'fx_star_04', 0xffe066, 16, 140); }
-      s.setTint(S.buffT > 0 ? 0xfff0b0 : 0xffffff);
+      if (tw.hp < tw.max) { if (s.lhp !== undefined && tw.hp < s.lhp - 1) s.hitT = this.time.now + 90; s.lhp = tw.hp; this.bar(X, Y - 64, 40, tw.hp / tw.max, 0x74c0fc); }
+      s.setTint(this.time.now < (s.hitT || 0) ? 0xff9999 : S.buffT > 0 ? 0xfff0b0 : 0xffffff);
     }
     for (const [id, s] of this.towers) if (!seen.has(id)) { this.tweens.add({ targets: s, scale: 0, alpha: 0, duration: 200, onComplete: () => s.destroy() }); this.towers.delete(id); }
   }
+  bar(X, Y, w, f, col) { const g = this.barG; g.fillStyle(0x2b2238, 1).fillRoundedRect(X - w / 2 - 2, Y - 2, w + 4, 8, 4); g.fillStyle(f > .5 ? col : f > .25 ? 0xfcc419 : 0xff6b6b, 1).fillRoundedRect(X - w / 2, Y, Math.max(3, w * Math.max(0, f)), 4, 2); }
+  syncWalls() {
+    const seen = new Set(), st = MF.struct, sc = 1 / st.ss, oy = st.oy, wk = new Set(S.walls.map(w => hk(w.q, w.r)));
+    for (const w of S.walls) {
+      seen.add(w.id);
+      const c = hxy(w.q, w.r), X = sx(c.x), Y = sy(c.x, c.y), mask = NB.map(([dq, dr]) => wk.has(hk(w.q + dq, w.r + dr)) ? 1 : 0).join('');
+      let v = this.walls.get(w.id);
+      if (v && (v.lv !== w.lv || v.mask !== mask)) { v.parts.forEach(s => s.destroy()); v = null; }
+      if (!v) {
+        const parts = [this.add.image(X, Y, 'struct', 18 + w.lv - 1).setOrigin(.5, oy).setScale(sc).setDepth(5)];
+        NB.forEach(([dq, dr], e) => { if (mask[e] === '1') return; const ex = c.x + .5 * (dq + dr / 2) * .9, ey = c.y + .5 * dr * S3 / 2 * .9; parts.push(this.add.image(X, Y, 'struct', (w.lv - 1) * 6 + e).setOrigin(.5, oy).setScale(sc).setDepth(sy(ex, ey) + 2)); });
+        v = { parts, lv: w.lv, mask }; this.walls.set(w.id, v);
+        for (const s of parts) { s.y -= 14; s.alpha = 0; this.tweens.add({ targets: s, y: s.y + 14, alpha: 1, duration: 260, ease: 'Bounce.Out' }); }
+      }
+      if (w.hp < w.max) { if (v.lhp !== undefined && w.hp < v.lhp - 1) { v.hitT = this.time.now + 90; if (Math.random() < .25) this.burst(X + rnd(20) - 10, Y - 14, 'fx_smoke_04', 0xc9b28f, 2, 40, 400, .16); } v.lhp = w.hp; this.bar(X, Y - 30, 34, w.hp / w.max, 0xd9a441); }
+      const t = this.time.now < (v.hitT || 0) ? 0xffaaaa : 0xffffff; for (const s of v.parts) s.setTint(t);
+    }
+    for (const [id, v] of this.walls) if (!seen.has(id)) { v.parts.forEach(s => this.tweens.add({ targets: s, alpha: 0, y: s.y + 8, duration: 220, onComplete: () => s.destroy() })); this.walls.delete(id); }
+  }
+  syncTraps() {
+    const seen = new Set(), st = MF.struct;
+    for (const p of S.traps) {
+      seen.add(p.id);
+      let s = this.traps.get(p.id);
+      if (!s) { const c = hxy(p.q, p.r); s = this.add.image(sx(c.x), sy(c.x, c.y), 'struct', 21 + p.t).setOrigin(.5, st.oy).setScale(0).setDepth(4); this.traps.set(p.id, s); this.tweens.add({ targets: s, scale: 1 / st.ss, duration: 260, ease: 'Back.Out' }); }
+      s.setTint(p.lv >= 3 ? 0xffe9a8 : p.lv === 2 ? 0xfff6dd : 0xffffff);
+    }
+    for (const [id, s] of this.traps) if (!seen.has(id)) { s.destroy(); this.traps.delete(id); }
+  }
+  syncPortals() {
+    const n = S.status === 'build' ? PORTN(S.wave + 1) : (S.np || 1); if (n === this.portalN) return; this.portalN = n;
+    for (const v of this.portalSpr) v.forEach(s => s.destroy()); this.portalSpr = [];
+    for (let i = 0; i < n; i++) {
+      const p = PORTALS[PORD[i]]; if (!p) continue; const X = sx(p.x), Y = sy(p.x, p.y);
+      const a = this.add.image(X, Y, 'fx_magic_02').setTint(0xc77dff).setBlendMode(Phaser.BlendModes.ADD).setScale(.9, .69).setDepth(3).setAlpha(.95);
+      const b = this.add.image(X, Y - 26, 'fx_twirl_01').setTint(0xa855f7).setBlendMode(Phaser.BlendModes.ADD).setScale(.62, .8).setDepth(6);
+      const c = this.add.image(X, Y - 30, 'fx_light_01').setTint(0xe0b0ff).setBlendMode(Phaser.BlendModes.ADD).setScale(.8, 1.1).setDepth(6).setAlpha(.7);
+      const d = this.add.particles(X, Y - 10, 'fx_spark_04', { x: { min: -22, max: 22 }, speedY: { min: -70, max: -30 }, lifespan: 900, scale: { start: .12, end: 0 }, alpha: { start: 1, end: 0 }, tint: [0xd0a0ff, 0xffffff], blendMode: Phaser.BlendModes.ADD, frequency: 90 }).setDepth(6);
+      this.tweens.add({ targets: a, angle: 360, duration: 6000, repeat: -1 });
+      this.tweens.add({ targets: b, angle: -360, duration: 2200, repeat: -1 });
+      this.tweens.add({ targets: c, alpha: .2, scale: .65, duration: 900, yoyo: true, repeat: -1 });
+      this.portalSpr.push([a, b, c, d]);
+    }
+  }
   syncEnemies(dt) {
-    const seen = new Set(), g = this.barG, sg = this.shadowG, now = this.time.now; g.clear(); sg.clear();
+    const seen = new Set(), g = this.barG, sg = this.shadowG, now = this.time.now; sg.clear();
     for (const e of S.enemies) {
-      if (role === 'guest') { e.d += e.vs * dt; e.vd += (e.d - e.vd) * Math.min(1, dt * 10); } else e.vd = e.d;
-      if (e.vd < 0) continue;
+      if (role === 'guest') { e.x += e.vx * dt; e.y += e.vy * dt; e.px += (e.x - e.px) * Math.min(1, dt * 10); e.py += (e.y - e.py) * Math.min(1, dt * 10); } else { e.px = e.x; e.py = e.y; }
       seen.add(e.id);
       const M = MF.monsters[e.ty], E = EN[e.ty];
       let s = this.enemies.get(e.id);
       if (!s) { s = this.add.sprite(0, 0, 'm_' + e.ty).setOrigin(M.origin[0], M.origin[1]).setScale(1 / 1.5).setAlpha(0); s.fading = 1; this.enemies.set(e.id, s); this.tweens.add({ targets: s, alpha: 1, duration: 300, onComplete: () => s.fading = 0 }); }
-      const p = posAt(e.vd, e.ln || 0), dir = p.dx ? 'right' : p.dy < 0 ? 'up' : 'down';
+      const svx = e.vx, svy = e.vy * SN; let dir = s.dir || 'down';
+      if (Math.abs(svx) + Math.abs(svy) > .05) { dir = Math.abs(svx) > Math.abs(svy) * .8 ? 'right' : svy < 0 ? 'up' : 'down'; s.flip = svx < 0; }
+      s.dir = dir;
       const key = `m_${e.ty}_walk_${dir}`; if (s.anims.currentAnim?.key !== key) s.play(key, true);
-      s.setFlipX(p.dx < 0);
+      s.setFlipX(!!s.flip);
       s.anims.timeScale = e.stunT ? 0 : e.slowT ? .5 : 1;
-      const fy = M.fly ? -12 + Math.sin(now / 250 + e.id) * 3 : 0, X = wx(p.x), Y = wy(p.y);
-      s.setPosition(X, Y + fy).setDepth(Y);
+      const gh = E.fly ? Math.max(0, hAt(e.px, e.py)) : hAt(e.px, e.py);
+      let X = sx(e.px), Y = sy(e.px, e.py, gh);
+      const fy = M.fly ? -16 + Math.sin(now / 250 + e.id) * 3 : 0;
+      let bx = 0; if (e.at) { const ph = (now / 140 + e.id) % 2; bx = ph < .5 ? ph * 8 : 0; if (ph < .1 && Math.random() < .3) this.burst(X + (s.flip ? -12 : 12), Y - 16, 'fx_spark_01', 0xffe0a0, 2, 60, 250, .12); }
+      s.setPosition(X + (s.flip ? -bx : bx), Y + fy).setDepth(Y);
       if (s.lastHp !== undefined && e.hp < s.lastHp - .5) { s.flashT = now + 70; s.dmgAcc = (s.dmgAcc || 0) + (s.lastHp - e.hp); }
       s.lastHp = e.hp;
       if (s.dmgAcc > 0 && now - (s.dmgT || 0) > 260) { s.dmgT = now; if (this.dmgN < 28 && this.cameras.main.worldView.contains(s.x, s.y)) { const big = s.dmgAcc > 150; const t = this.text(s.x + rnd(16) - 8, s.y - M.fh / 1.5 * .55, Math.round(s.dmgAcc) + '', big ? 15 : 11, big ? '#ffd43b' : '#ffffff', 4).setDepth(9400); this.dmgN++; this.tweens.add({ targets: t, y: t.y - 26, alpha: 0, duration: 650, onComplete: () => { t.destroy(); this.dmgN--; } }); } s.dmgAcc = 0; }
@@ -825,6 +1148,23 @@ class Main extends Phaser.Scene {
       if (e.stunT) for (let k = 0; k < 3; k++) { const a = now / 280 + k * 2.1; g.fillStyle(0xffe066, 1).fillCircle(X + Math.cos(a) * 12, by - 6 + Math.sin(a) * 3, 2.6); }
     }
     for (const [id, s] of this.enemies) if (!seen.has(id)) { s.destroy(); this.enemies.delete(id); }
+    this.edgeArrows();
+  }
+  edgeArrows() {
+    // arrows at screen edge pointing to off-screen enemies (grouped by portal direction)
+    const g = this.arrowG || (this.arrowG = this.add.graphics().setScrollFactor(0).setDepth(9600)); g.clear();
+    if (!S || S.status !== 'wave') return;
+    const c = this.cameras.main, wv = c.worldView, cxw = wv.centerX, cyw = wv.centerY, bins = new Map();
+    for (const e of S.enemies) {
+      const X = sx(e.px ?? e.x), Y = sy(e.px ?? e.x, e.py ?? e.y); if (wv.contains(X, Y)) continue;
+      const a = Math.atan2(Y - cyw, X - cxw), b = Math.round(a / (Math.PI / 8)); const o = bins.get(b) || { a: 0, n: 0, boss: 0 }; o.a += a; o.n++; o.boss |= EN[e.ty].boss ? 1 : 0; bins.set(b, o);
+    }
+    for (const o of bins.values()) {
+      const a = o.a / o.n, ux = Math.cos(a), uy = Math.sin(a), hw = GW / 2 - 22, hh = GH / 2 - 22, k = Math.min(hw / Math.abs(ux || 1e-6), hh / Math.abs(uy || 1e-6));
+      const X = GW / 2 + ux * k, Y = GH / 2 + uy * k, s = 11 + Math.min(8, o.n), col = o.boss ? 0xff2d55 : 0xff6b6b;
+      const pts = [{ x: X + ux * s, y: Y + uy * s }, { x: X - uy * s * .7 - ux * s * .4, y: Y + ux * s * .7 - uy * s * .4 }, { x: X + uy * s * .7 - ux * s * .4, y: Y - ux * s * .7 - uy * s * .4 }];
+      g.fillStyle(0x2b2238, .85).fillCircle(X - ux * 6, Y - uy * 6, s * .9); g.fillStyle(col, .95).fillPoints(pts, true); g.lineStyle(2, 0xffffff, .9).strokePoints(pts, true);
+    }
   }
   heroSprite(i, k) {
     let v = this.heroSpr[i];
@@ -832,7 +1172,7 @@ class Main extends Phaser.Scene {
       if (v) v.c.destroy();
       const M = MF.heroes[k], spr = this.add.sprite(0, 0, 'h_' + k).setOrigin(M.origin[0], M.origin[1]).setScale(HSC);
       const ring = this.add.image(0, 0, 'fx_circle_03').setScale(.28, .12).setTint(i === me ? 0xff7aa8 : 0x9b7bff).setAlpha(.9);
-      const tag = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '11px', fontStyle: '800', color: '#fff', stroke: '#2b2238', strokeThickness: 4 }).setOrigin(.5, 1);
+      const tag = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '11px', fontStyle: '900', color: '#fff', stroke: '#2b2238', strokeThickness: 4 }).setOrigin(.5, 1);
       const c = this.add.container(0, 0, [ring, spr, tag]);
       v = this.heroSpr[i] = { k, c, spr, ring, tag }; tag.y = -M.fh * HSC * M.origin[1] + 8;
     }
@@ -843,9 +1183,8 @@ class Main extends Phaser.Scene {
     S.heroes.forEach((h, i) => {
       const v = this.heroSprite(i, h.k);
       let x = h.x, y = h.y;
-      if (role === 'guest' && i !== me) { h.vx = (h.vx ?? x) + (x - (h.vx ?? x)) * Math.min(1, dt * 10); h.vy = (h.vy ?? y) + (y - (h.vy ?? y)) * Math.min(1, dt * 10); x = h.vx; y = h.vy; }
-      if (role === 'host' && i !== me) { h.vx = (h.vx ?? x) + (x - (h.vx ?? x)) * Math.min(1, dt * 12); h.vy = (h.vy ?? y) + (y - (h.vy ?? y)) * Math.min(1, dt * 12); x = h.vx; y = h.vy; }
-      const X = wx(x), Y = wy(y);
+      if (i !== me) { h.vx = (h.vx ?? x) + (x - (h.vx ?? x)) * Math.min(1, dt * 10); h.vy = (h.vy ?? y) + (y - (h.vy ?? y)) * Math.min(1, dt * 10); x = h.vx; y = h.vy; }
+      const X = sx(x), Y = sy(x, y);
       v.c.setPosition(X, Y).setDepth(Y + 1);
       const moving = i === me ? (JOY.on && Math.hypot(JOY.x, JOY.y) > .2) : h.a === 1;
       const atk = h.atkT > 0;
@@ -854,28 +1193,26 @@ class Main extends Phaser.Scene {
       v.spr.setFlipX(!!h.fl);
       v.ring.rotation = now / 600;
       v.tag.setText(`${HEROES[h.k].e}Lv${h.lv}`);
-      v.c.alpha = 1;
     });
-    // clones
     while (this.cloneSpr.length > S.clones.length) this.cloneSpr.pop().destroy();
     S.clones.forEach((c, i) => {
       let s = this.cloneSpr[i];
       if (!s || s.k !== c.k) { if (s) s.destroy(); const M = MF.heroes[c.k]; s = this.cloneSpr[i] = this.add.sprite(0, 0, 'h_' + c.k).setOrigin(M.origin[0], M.origin[1]).setScale(HSC).setTint(0x6a4cff).setAlpha(.65); s.k = c.k; }
-      s.setPosition(wx(c.x), wy(c.y)).setDepth(wy(c.y));
+      const [X, Y] = P(c.x, c.y); s.setPosition(X, Y).setDepth(Y);
       const anim = `h_${c.k}_${c.atkT > 0 ? 'atk' : 'idle'}_${c.f || 'down'}`; if (s.anims.currentAnim?.key !== anim) s.play(anim, true); s.setFlipX(!!c.fl);
     });
   }
   // ---------- effects helpers ----------
   get BL() { return this.time.now < (this.addUntil || 0) ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL; }
-  dim(ms = 900, a = .42) { const c = this.cameras.main; if (!this.dimR) this.dimR = this.add.rectangle(0, 0, 10, 10, 0x140a28, 1).setOrigin(0).setScrollFactor(0).setDepth(2500).setAlpha(0); this.dimR.setSize(GW, GH); this.tweens.killTweensOf(this.dimR); this.dimR.setAlpha(a); this.tweens.add({ targets: this.dimR, alpha: 0, delay: ms * .6, duration: ms * .4 }); this.addUntil = this.time.now + ms + 600; }
+  dim(ms = 900, a = .42) { if (!this.dimR) this.dimR = this.add.rectangle(0, 0, 10, 10, 0x140a28, 1).setOrigin(0).setScrollFactor(0).setDepth(2500).setAlpha(0); this.dimR.setSize(GW * 3, GH * 3).setPosition(-GW, -GH); this.tweens.killTweensOf(this.dimR); this.dimR.setAlpha(a); this.tweens.add({ targets: this.dimR, alpha: 0, delay: ms * .6, duration: ms * .4 }); this.addUntil = this.time.now + ms + 600; }
   burst(x, y, tex, tint, n = 14, speed = 120, life = 500, scale = .25) {
     const em = this.add.particles(0, 0, tex, { speed: { min: speed * .3, max: speed }, angle: { min: 0, max: 360 }, scale: { start: scale, end: 0 }, alpha: { start: 1, end: 0 }, lifespan: life, blendMode: this.BL, tint, emitting: false, rotate: { min: 0, max: 360 } }).setDepth(6000);
     em.explode(n, x, y); this.time.delayedCall(life + 100, () => em.destroy());
   }
   rune(x, y, r, tint, dur = 700, tex = 'fx_magic_02') {
     const im = this.add.image(x, y, tex).setTint(tint).setBlendMode(this.BL).setDepth(3).setAlpha(0);
-    const sx = r * CW * 2 / 128, sy = r * CH * 2 / 128; im.setScale(sx * .3, sy * .3);
-    this.tweens.add({ targets: im, scaleX: sx, scaleY: sy, alpha: 1, angle: 120, duration: dur * .4, ease: 'Back.Out' });
+    const sx2 = r * CW * 2 / 128, sy2 = r * CH * 2 / 128; im.setScale(sx2 * .3, sy2 * .3);
+    this.tweens.add({ targets: im, scaleX: sx2, scaleY: sy2, alpha: 1, angle: 120, duration: dur * .4, ease: 'Back.Out' });
     this.tweens.add({ targets: im, alpha: 0, angle: 240, delay: dur * .6, duration: dur * .4, onComplete: () => im.destroy() });
     return im;
   }
@@ -883,7 +1220,7 @@ class Main extends Phaser.Scene {
     const im = this.add.image(x, y, 'fx_circle_03').setTint(tint).setBlendMode(this.BL).setDepth(6000).setScale(.05);
     this.tweens.add({ targets: im, scaleX: r * CW * 2 / 128, scaleY: r * CH * 2 / 128, alpha: 0, duration: 450, ease: 'Cubic.Out', onComplete: () => im.destroy() });
   }
-  flash(tint, a = .4, ms = 600) { const c = this.cameras.main, r = this.add.rectangle(c.scrollX + GW / 2, c.scrollY + GH / 2, GW, GH, tint, a).setDepth(9000).setBlendMode(this.BL); this.tweens.add({ targets: r, alpha: 0, duration: ms, onComplete: () => r.destroy() }); }
+  flash(tint, a = .4, ms = 600) { const c = this.cameras.main, wv = c.worldView, r = this.add.rectangle(wv.centerX, wv.centerY, wv.width, wv.height, tint, a).setDepth(9000).setBlendMode(this.BL); this.tweens.add({ targets: r, alpha: 0, duration: ms, onComplete: () => r.destroy() }); }
   proj(x1, y1, x2, y2, tex, tint, sc, ms, onDone, spin = true, trail = false) {
     const im = this.add.image(x1, y1, tex).setTint(tint).setScale(sc).setBlendMode(this.BL).setDepth(6000);
     im.rotation = Math.atan2(y2 - y1, x2 - x1);
@@ -891,9 +1228,8 @@ class Main extends Phaser.Scene {
     if (trail) { em = this.add.particles(0, 0, tex, { follow: im, scale: { start: sc * .7, end: 0 }, alpha: { start: .8, end: 0 }, lifespan: 260, frequency: 30, blendMode: this.BL, tint }).setDepth(5999); }
     this.tweens.add({ targets: im, x: x2, y: y2, angle: spin ? im.angle + 540 : im.angle, duration: ms, ease: 'Linear', onComplete: () => { im.destroy(); if (em) { em.stop(); this.time.delayedCall(300, () => em.destroy()); } onDone && onDone(); } });
   }
-  text(x, y, s, size = 16, col = '#fff', stroke = 6) { return this.add.text(x, y, s, { fontFamily: FONT, fontSize: size + 'px', fontStyle: '800', color: col, stroke: '#2b2238', strokeThickness: stroke, padding: { x: 4, y: 4 }, align: 'center' }).setOrigin(.5); }
+  text(x, y, s, size = 16, col = '#fff', stroke = 6) { return this.add.text(x, y, s, { fontFamily: FONT, fontSize: size + 'px', fontStyle: '900', color: col, stroke: '#2b2238', strokeThickness: stroke, padding: { x: 4, y: 4 }, align: 'center' }).setOrigin(.5); }
   floatText(x, y, s, c = '#fff', size = 15) { const t = this.text(x, y, s, size, c, 5).setDepth(9500).setScale(.6); this.tweens.add({ targets: t, scale: 1, duration: 180, ease: 'Back.Out' }); this.tweens.add({ targets: t, y: y - 36, alpha: 0, delay: 400, duration: 800, onComplete: () => t.destroy() }); }
-  heroXY(p) { const v = this.heroSpr[p]; return v ? { x: v.c.x, y: v.c.y - 26 } : null; }
   efx(k, x, y, size, o = {}) {
     if (!MF.efx || !MF.efx[k]) return null;
     const v = MF.efx[k], s = this.add.sprite(x, y, 'e_' + k, 0).setDepth(o.depth ?? 6100).setScale(size / v.fw * (o.sx || 1), size / v.fw * (o.sy || 1));
@@ -902,33 +1238,35 @@ class Main extends Phaser.Scene {
     s.play({ key: 'E_' + k, timeScale: o.speed || 1 }); s.once('animationcomplete', () => s.destroy());
     return s;
   }
+  viewC() { const wv = this.cameras.main.worldView; return { x: wv.centerX, y: wv.centerY, w: wv.width, h: wv.height }; }
   spellEfx(f, sp, X, Y, HX, HY) {
     const M = SPFX[f.h] && SPFX[f.h][f.s]; if (!M) return;
     const R2 = (sp.r || 1.5) * CW * 2.6, [main, sub] = M;
     switch (sp.k) {
       case 'nuke': if (sp.self) this.efx(main, HX, HY + 10, R2); else this.time.delayedCall(560, () => this.efx(main, X, Y - 10, R2)); break;
       case 'rain': this.efx('rune', X, Y + 4, (sp.r + .5) * CW * 2.2, { depth: 4, speed: .5 }); for (let i = 0; i < f.c; i++) this.time.delayedCall(260 + i * 90, () => { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * sp.r; this.efx(main, X + Math.cos(a) * r * CW, Y + Math.sin(a) * r * CH - 10, 76); }); break;
-      case 'beam': { const X2 = wx(f.x2), Y2 = wy(f.y2) - 10, L = Math.hypot(X2 - HX, Y2 - HY), n = Math.max(3, Math.round(L / 42)); for (let i = 1; i <= n; i++) { const t = i / n; this.time.delayedCall(i * 35, () => this.efx(main, HX + (X2 - HX) * t, HY + (Y2 - HY) * t, sp.w * CW * 2.6)); } if (sub) this.time.delayedCall(n * 35, () => this.efx(sub, X2, Y2, sp.w * CW * 4)); break; }
+      case 'beam': { const [X2, Y2b] = P(f.x2, f.y2), Y2 = Y2b - 10, L = Math.hypot(X2 - HX, Y2 - HY), n = Math.max(3, Math.round(L / 42)); for (let i = 1; i <= n; i++) { const t = i / n; this.time.delayedCall(i * 35, () => this.efx(main, HX + (X2 - HX) * t, HY + (Y2 - HY) * t, sp.w * CW * 2.6)); } if (sub) this.time.delayedCall(n * 35, () => this.efx(sub, X2, Y2, sp.w * CW * 4)); break; }
       case 'pull': this.efx(main, X, Y - 10, R2 * 1.1, { speed: .45 }); this.time.delayedCall(1500, () => this.efx(main, X, Y - 10, R2 * 1.1, { speed: .45 })); if (sub) this.time.delayedCall(2800, () => this.efx(sub, X, Y - 10, R2 * 1.2)); break;
       case 'zone': for (let t = 0; t < (f.t || 5); t += .9) this.time.delayedCall(t * 1000, () => this.efx(main, X + rnd(30) - 15, Y + rnd(16) - 8 - 8, R2 * .8)); break;
-      case 'global': case 'freeze': { const c = this.cameras.main, glob = sp.k === 'global' || f.g; this.efx(main, glob ? c.scrollX + GW / 2 : X, glob ? c.scrollY + GH / 2 : Y - 10, glob ? Math.max(GW, GH) * .9 : R2, { depth: 6200 });
-        if (sub) for (const e of S.enemies) { const p = posAt(e.vd ?? e.d, e.ln || 0); if (!glob && Math.hypot(p.x - f.x, p.y - f.y) > sp.r) continue; const ex = wx(p.x), ey = wy(p.y) - 16; if (!c.worldView.contains(ex, ey)) continue; this.time.delayedCall(200 + rnd(400), () => this.efx(sub, ex, ey, 84)); } break; }
+      case 'global': case 'freeze': { const c = this.cameras.main, vc = this.viewC(), glob = sp.k === 'global' || f.g; this.efx(main, glob ? vc.x : X, glob ? vc.y : Y - 10, glob ? Math.max(vc.w, vc.h) * .9 : R2, { depth: 6200 });
+        if (sub) for (const e of S.enemies) { if (!glob && Math.hypot(e.x - f.x, e.y - f.y) > sp.r) continue; const [ex, ey0] = P(e.px ?? e.x, e.py ?? e.y), ey = ey0 - 16; if (!c.worldView.contains(ex, ey)) continue; this.time.delayedCall(200 + rnd(400), () => this.efx(sub, ex, ey, 84)); } break; }
       case 'heal': { const c = this.castle(); this.efx(main, c.x, c.y - 30, 220); break; }
       case 'shield': { const c = this.castle(); this.efx(main, c.x, c.y - 30, 240); break; }
       case 'buff': for (const v of this.heroSpr) this.efx(main, v.c.x, v.c.y - 30, 150); break;
       case 'clone': this.efx(main, HX + 30, HY + 10, 120); break;
-      case 'chain': f.pts.slice(1).forEach(([x, y], i) => this.time.delayedCall(i * 60, () => this.efx(main, wx(x), wy(y) - 20, 110))); break;
+      case 'chain': f.pts.slice(1).forEach(([x, y], i) => this.time.delayedCall(i * 60, () => { const [a, b] = P(x, y); this.efx(main, a, b - 20, 110); })); break;
     }
   }
   spellFx(f) {
-    const sp = HEROES[f.h].sp[f.s], col = sp.col, X = wx(f.x), Y = wy(f.y), HX = wx(f.hx), HY = wy(f.hy) - 26;
+    const sp = HEROES[f.h].sp[f.s], col = sp.col, [X, Y] = P(f.x, f.y), HX = sx(f.hx), HY = sy(f.hx, f.hy) - 26;
     this.efx('rune', HX, HY + 26, 120, { depth: 4 }); this.spellEfx(f, sp, X, Y, HX, HY);
     Snd.play('wave'); this.dim(sp.k === 'global' || sp.k === 'freeze' || f.s === 4 ? 1500 : 1000, f.s >= 3 ? .5 : .38);
     this.rune(HX, HY + 26, 1.3, col, 800, 'fx_magic_01');
+    const vc = this.viewC();
     switch (sp.k) {
       case 'nuke':
         this.rune(X, Y, sp.r, col, 900);
-        if (sp.self) { // spin / quake around hero
+        if (sp.self) {
           for (let i = 0; i < 3; i++) this.time.delayedCall(i * 90, () => { const s = this.add.image(HX, HY + 20, f.h === 'taro' && sp.stun ? 'fx_scorch_02' : 'fx_slash_03').setTint(col).setBlendMode(this.BL).setDepth(6000).setScale(.3); this.tweens.add({ targets: s, angle: 360, scaleX: sp.r * CW * 2 / 128, scaleY: sp.r * CH * 2 / 128, alpha: 0, duration: 420, onComplete: () => s.destroy() }); });
           this.shock(HX, HY + 26, sp.r, col); this.burst(HX, HY + 20, 'fx_spark_06', col, 26, 220);
           if (sp.stun) { this.cameras.main.shake(350, .012); Snd.play('boom'); }
@@ -947,7 +1285,7 @@ class Main extends Phaser.Scene {
         break;
       }
       case 'beam': {
-        const X2 = wx(f.x2), Y2 = wy(f.y2) - 10;
+        const [X2, Y2b] = P(f.x2, f.y2), Y2 = Y2b - 10;
         const g = this.add.graphics().setDepth(6000).setBlendMode(this.BL);
         const cols = f.h === 'mike' ? [0xff6b6b, 0xffd43b, 0x69db7c, 0x4dabf7, 0xb197fc] : [col];
         const wpx = sp.w * CW;
@@ -978,10 +1316,10 @@ class Main extends Phaser.Scene {
       case 'global': case 'freeze': {
         const global = sp.k === 'global' || f.g;
         this.flash(col, .5, 900);
-        if (global) { const c = this.cameras.main; this.rune(c.scrollX + GW / 2, c.scrollY + GH / 2, 4, col, 1400, 'fx_magic_02'); }
+        if (global) this.rune(vc.x, vc.y, 4, col, 1400, 'fx_magic_02');
         else this.rune(X, Y, sp.r, col, 1200, 'fx_magic_05');
         const tex = sp.k === 'freeze' ? 'fx_spark_04' : 'fx_flare_01';
-        for (const e of S.enemies) { const p = posAt(e.vd ?? e.d, e.ln || 0); if (!global && Math.hypot(p.x - f.x, p.y - f.y) > sp.r) continue; this.time.delayedCall(rnd(300), () => this.burst(wx(p.x), wy(p.y) - 14, tex, col, 10, 140, 600, .3)); }
+        for (const e of S.enemies) { if (!global && Math.hypot(e.x - f.x, e.y - f.y) > sp.r) continue; const [ex, ey] = P(e.px ?? e.x, e.py ?? e.y); this.time.delayedCall(rnd(300), () => this.burst(ex, ey - 14, tex, col, 10, 140, 600, .3)); }
         this.cameras.main.shake(500, .014); Snd.play(sp.k === 'freeze' ? 'freeze' : 'boom');
         if (sp.heal) this.fx({ k: 'heal' });
         break;
@@ -996,19 +1334,19 @@ class Main extends Phaser.Scene {
       }
       case 'clone': this.burst(HX, HY, 'fx_smoke_04', 0x6a4cff, 14, 100, 700, .4); Snd.play('emo'); break;
       case 'chain': {
-        const g = this.add.graphics().setDepth(6000).setBlendMode(this.BL); const P = f.pts.map(([x, y]) => [wx(x), wy(y) - 16]);
-        for (const [w, c] of [[9, col], [4, 0xffffff]]) { g.lineStyle(w, c, 1); g.beginPath(); g.moveTo(P[0][0], P[0][1]); for (let i = 1; i < P.length; i++) { const [a, b] = P[i - 1], [x, y] = P[i]; g.lineTo((a + x) / 2 + rnd(16) - 8, (b + y) / 2 + rnd(16) - 8); g.lineTo(x, y); } g.strokePath(); }
-        P.slice(1).forEach(([x, y]) => this.burst(x, y, 'fx_spark_06', col, 10, 140, 400, .25));
+        const g = this.add.graphics().setDepth(6000).setBlendMode(this.BL); const Pp = f.pts.map(([x, y]) => { const [a, b] = P(x, y); return [a, b - 16]; });
+        for (const [w, c] of [[9, col], [4, 0xffffff]]) { g.lineStyle(w, c, 1); g.beginPath(); g.moveTo(Pp[0][0], Pp[0][1]); for (let i = 1; i < Pp.length; i++) { const [a, b] = Pp[i - 1], [x, y] = Pp[i]; g.lineTo((a + x) / 2 + rnd(16) - 8, (b + y) / 2 + rnd(16) - 8); g.lineTo(x, y); } g.strokePath(); }
+        Pp.slice(1).forEach(([x, y]) => this.burst(x, y, 'fx_spark_06', col, 10, 140, 400, .25));
         this.tweens.add({ targets: g, alpha: 0, duration: 380, onComplete: () => g.destroy() }); Snd.play('zap'); this.flash(col, .15, 250);
         break;
       }
     }
   }
-  castle() { const [hx, hy] = MAP.house; return { x: wx(hx + .5), y: wy(hy) }; }
+  castle() { return { x: sx(0), y: sy(0, 0) }; }
   fx(f) {
     switch (f.k) {
       case 'hshot': {
-        const [tex, tint, sc] = HSHOT[f.h], [x1, y1, x2, y2] = f.a, X1 = wx(x1), Y1 = wy(y1) - 24, X2 = wx(x2), Y2 = wy(y2) - 14;
+        const [tex, tint, sc] = HSHOT[f.h], [x1, y1, x2, y2] = f.a, X1 = sx(x1), Y1 = sy(x1, y1) - 24, X2 = sx(x2), Y2 = sy(x2, y2) - 14;
         if (!f.c || Math.random() < .5) this.time.delayedCall(f.h === 'taro' ? 0 : 150, () => this.efx(f.h === 'taro' ? 'swordhit' : 'h_' + f.h, X2, Y2, f.h === 'taro' ? 70 : 52));
         if (f.h === 'taro') { const s = this.add.image(X2, Y2, tex).setTint(tint).setBlendMode(this.BL).setScale(sc * .5).setDepth(6000); s.rotation = Math.random() * 6; this.tweens.add({ targets: s, scale: sc, alpha: 0, angle: s.angle + 90, duration: 220, onComplete: () => s.destroy() }); Snd.play('thud'); }
         else this.proj(X1, Y1, X2, Y2, tex, tint, sc, 160, () => this.burst(X2, Y2, 'fx_spark_01', tint, 4, 70, 250, .12), f.h !== 'shino', f.h === 'shino');
@@ -1016,108 +1354,117 @@ class Main extends Phaser.Scene {
         break;
       }
       case 'shot': {
-        const cfg = TSHOT[f.t] || ['fx_spark_01', 0xffffff, .2], [x1, y1, x2, y2] = f.a, X1 = wx(x1), Y1 = wy(y1) - 50, X2 = wx(x2), Y2 = wy(y2) - 14;
+        const cfg = TSHOT[f.t] || ['fx_spark_01', 0xffffff, .2], [x1, y1, x2, y2] = f.a, X1 = sx(x1), Y1 = sy(x1, y1) - 50, X2 = sx(x2), Y2 = sy(x2, y2) - 14;
         this.recoil(f.tid);
         this.proj(X1, Y1, X2, Y2, cfg[0], cfg[1], cfg[2], Math.min(260, 90 + Math.hypot(X2 - X1, Y2 - Y1) * .6), () => { if (f.t === 0 || f.t === 3) this.efx('t_arrow', X2, Y2, 40); if (f.boom) { this.efx('t_boom', X2, Y2 - 6, f.boom * CW * 2.6); this.shock(X2, Y2, f.boom, cfg[1]); this.burst(X2, Y2, 'fx_smoke_04', 0xcccccc, 5, 60, 500, .25); Snd.play('boom'); } }, f.t !== 0, f.t === 6);
         Snd.play(f.t === 1 || f.t === 2 ? 'thud' : f.t === 4 ? 'ice' : 'pew');
         break;
       }
-      case 'ring': { this.recoil(f.tid); const X = wx(f.x), Y = wy(f.y); this.shock(X, Y, f.r, f.c); Snd.play('ice'); break; }
+      case 'ring': { this.recoil(f.tid); const [X, Y] = P(f.x, f.y); this.shock(X, Y, f.r, f.c); Snd.play('ice'); break; }
       case 'zap': {
         this.recoil(f.tid);
-        const g = this.add.graphics().setDepth(6000).setBlendMode(this.BL), P = f.pts.map(([x, y]) => [wx(x), wy(y) - 14]);
-        for (const [w, c] of [[6, 0xffe066], [2, 0xffffff]]) { g.lineStyle(w, c, 1); g.beginPath(); g.moveTo(P[0][0], P[0][1] - 30); for (let i = 1; i < P.length; i++) { const [a, b] = P[i - 1], [x, y] = P[i]; g.lineTo((a + x) / 2 + rnd(12) - 6, (b + y) / 2 + rnd(12) - 6); g.lineTo(x, y); } g.strokePath(); }
+        const g = this.add.graphics().setDepth(6000).setBlendMode(this.BL), Pp = f.pts.map(([x, y]) => { const [a, b] = P(x, y); return [a, b - 14]; });
+        for (const [w, c] of [[6, 0xffe066], [2, 0xffffff]]) { g.lineStyle(w, c, 1); g.beginPath(); g.moveTo(Pp[0][0], Pp[0][1] - 30); for (let i = 1; i < Pp.length; i++) { const [a, b] = Pp[i - 1], [x, y] = Pp[i]; g.lineTo((a + x) / 2 + rnd(12) - 6, (b + y) / 2 + rnd(12) - 6); g.lineTo(x, y); } g.strokePath(); }
         this.tweens.add({ targets: g, alpha: 0, duration: 220, onComplete: () => g.destroy() }); Snd.play('zap');
         break;
       }
       case 'spell': this.spellFx(f); break;
       case 'pop': {
-        const X = wx(f.x), Y = wy(f.y) - 14, M = MF.monsters[f.ty], big = M.fw > 150 || f.el;
+        const [X, Y0] = P(f.x, f.y), Y = Y0 - 14, M = MF.monsters[f.ty], big = M.fw > 150 || f.el;
         this.burst(X, Y, 'fx_star_04', 0xffffff, big ? 24 : 8, big ? 220 : 110, 450, big ? .35 : .2); this.burst(X, Y, 'fx_smoke_04', 0xd8cfe8, big ? 10 : 4, 60, 700, big ? .6 : .3);
         Snd.play('pop');
         if (f.g && this.cameras.main.worldView.contains(X, Y)) { const t = this.text(X, Y - 10, `+${f.g}`, 12, '#ffe066', 4).setDepth(9500); this.tweens.add({ targets: t, y: Y - 40, alpha: 0, duration: 700, onComplete: () => t.destroy() }); }
         if (big) { this.cameras.main.shake(400, .015); this.flash(0xffffff, .4, 500); Snd.play('boom'); }
         break;
       }
-      case 'txt': this.floatText(wx(f.x), wy(f.y) - 30, f.s, f.c); break;
-      case 'build': { const X = wx(f.x + .5), Y = wy(f.y); this.efx('build', X, Y, 90, { depth: 4 }); this.burst(X, Y - 20, 'fx_star_04', 0xffe066, 12, 120, 500, .2); this.rune(X, Y, .7, 0xffe066, 600, 'fx_magic_01'); Snd.play(f.up ? 'up' : 'build'); if (f.up) this.floatText(X, Y - 70, 'Level Up!', '#ffe066', 13); break; }
+      case 'txt': { const [X, Y] = P(f.x, f.y); this.floatText(X, Y - 30, f.s, f.c); break; }
+      case 'build': { const [X, Y] = P(f.x, f.y); if (!f.w) this.efx('build', X, Y, 90, { depth: 4 }); this.burst(X, Y - 20, 'fx_star_04', 0xffe066, f.w ? 6 : 12, 120, 500, .2); this.rune(X, Y, .7, 0xffe066, 600, 'fx_magic_01'); Snd.play(f.up ? 'up' : 'build'); if (f.up) this.floatText(X, Y - (f.w ? 40 : 70), 'Level Up!', '#ffe066', 13); break; }
+      case 'broke': { const [X, Y] = P(f.x, f.y); this.burst(X, Y - 20, 'fx_smoke_04', 0xb8a68a, 14, 120, 800, .45); this.burst(X, Y - 20, 'fx_spark_06', 0xffd8a8, 10, 180, 500, .2); this.cameras.main.shake(200, .008); Snd.play('boom'); this.floatText(X, Y - 40, f.w ? 'かべがこわれた！' : 'タワーがこわれた！', '#ff8787', 12); break; }
+      case 'trapboom': { const [X, Y] = P(f.x, f.y); this.efx('t_boom', X, Y - 10, 120); this.shock(X, Y, 1.25, 0xff922b); this.burst(X, Y, 'fx_smoke_04', 0x9a8f80, 8, 80, 700, .4); Snd.play('boom'); break; }
       case 'lvup': {
         const v = this.heroSpr[f.p]; if (v) this.efx('lvup', v.c.x, v.c.y - 40, 150); if (v) { this.rune(v.c.x, v.c.y, 1.4, 0xffd43b, 1200, 'fx_magic_04'); this.burst(v.c.x, v.c.y - 30, 'fx_star_04', 0xffe066, 24, 180, 700, .25); this.floatText(v.c.x, v.c.y - 70, `LEVEL ${f.lv}!`, '#ffe066', 16); }
         if (f.p === me) { Snd.play('up'); toast(f.sp ? `🎉 Lv${f.lv}！あたらしいまほう：${f.sp}` : `🎉 Lv${f.lv} にあがった！`, 2600); }
         break;
       }
-      case 'hurt': { const now = this.time.now; if (now - lastHurt > 250) { lastHurt = now; this.cameras.main.shake(160, .008); Snd.play('hurt'); } if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) {} const c = this.castle(); this.burst(c.x, c.y - 40, 'fx_spark_01', 0xff6b6b, 8, 100); break; }
+      case 'hurt': { const now = this.time.now; if (now - lastHurt > 250) { lastHurt = now; this.cameras.main.shake(160, .008); Snd.play('hurt'); } if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) {} const c = this.castle(); this.burst(c.x, c.y - 40, 'fx_spark_01', 0xff6b6b, 8, 100); $('hHeart').classList.remove('hit'); void $('hHeart').offsetWidth; $('hHeart').classList.add('hit'); break; }
       case 'bubble': { const c = this.castle(); this.burst(c.x, c.y - 30, 'fx_spark_04', 0xa5d8ff, 6, 90); break; }
       case 'heal': { const c = this.castle(); this.rune(c.x, c.y, 2, 0xff8cc6, 1000, 'fx_magic_05'); for (let i = 0; i < 12; i++) this.time.delayedCall(i * 60, () => this.floatText(c.x + rnd(80) - 40, c.y - 30, '💖', '#ff8cc6', 18)); Snd.play('love'); break; }
-      case 'boss': this.efx('boss', wx(f.x), wy(f.y) - 40, 200); this.burst(wx(f.x), wy(f.y) - 40, 'fx_flare_01', 0xff6b6b, 40, 300, 700, .4); this.cameras.main.shake(500, .02); break;
+      case 'boss': { const [X, Y] = P(f.x, f.y); this.efx('boss', X, Y - 40, 200); this.burst(X, Y - 40, 'fx_flare_01', 0xff6b6b, 40, 300, 700, .4); this.cameras.main.shake(500, .02); break; }
       case 'banner': {
         if (f.s.startsWith('Wave') && !f.s.includes('クリア')) Snd.play('wave');
-        const c = this.cameras.main, t = this.text(GW / 2, GH * .35, f.s, f.big ? 26 : 22, f.big ? '#ffe066' : '#fff', 8).setScrollFactor(0).setDepth(9800).setScale(.4).setAlpha(0);
-        this.tweens.add({ targets: t, scale: 1, alpha: 1, duration: 300, ease: 'Back.Out' }); this.tweens.add({ targets: t, alpha: 0, y: t.y - 30, delay: 1600, duration: 400, onComplete: () => t.destroy() });
+        banner(f.s, f.big);
         if (f.big) this.flash(0xff6b6b, .25, 600);
         break;
       }
       case 'love': {
-        Snd.play('love'); this.dim(1600, .45); { const c0 = this.cameras.main; this.efx('love', c0.scrollX + GW / 2, c0.scrollY + GH / 2, Math.max(GW, GH) * .8, { depth: 6200 }); } this.flash(0xff8cc6, .5, 1300);
+        Snd.play('love'); this.dim(1600, .45); const vc = this.viewC(); this.efx('love', vc.x, vc.y, Math.max(vc.w, vc.h) * .8, { depth: 6200 }); this.flash(0xff8cc6, .5, 1300);
         const c = this.cameras.main;
-        for (let i = 0; i < 30; i++) { const t = this.add.text(c.scrollX + rnd(GW), c.scrollY + GH + 20 + rnd(120), ['💖', '💕', '💞', '💗'][rnd(4)], { fontSize: 18 + rnd(16) + 'px', padding: { x: 2, y: 2 } }).setDepth(9700); this.tweens.add({ targets: t, y: c.scrollY - 40, x: t.x + rnd(60) - 30, duration: 1400 + rnd(800), onComplete: () => t.destroy() }); }
-        for (const e of S.enemies) { const p = posAt(e.vd ?? e.d, e.ln || 0); this.burst(wx(p.x), wy(p.y) - 14, 'fx_star_01', 0xff8cc6, 8, 120, 600, .25); }
-        this.rune(c.scrollX + GW / 2, c.scrollY + GH / 2, 4, 0xff8cc6, 1500, 'fx_magic_04'); c.shake(400, .012);
+        for (let i = 0; i < 30; i++) { const t = this.add.text(vc.x - vc.w / 2 + rnd(vc.w), vc.y + vc.h / 2 + 20 + rnd(120), ['💖', '💕', '💞', '💗'][rnd(4)], { fontSize: 18 + rnd(16) + 'px', padding: { x: 2, y: 2 } }).setDepth(9700); this.tweens.add({ targets: t, y: vc.y - vc.h / 2 - 40, x: t.x + rnd(60) - 30, duration: 1400 + rnd(800), onComplete: () => t.destroy() }); }
+        for (const e of S.enemies) { const [X, Y] = P(e.px ?? e.x, e.py ?? e.y); this.burst(X, Y - 14, 'fx_star_01', 0xff8cc6, 8, 120, 600, .25); }
+        this.rune(vc.x, vc.y, 4, 0xff8cc6, 1500, 'fx_magic_04'); c.shake(400, .012);
         break;
       }
-      case 'emo': { Snd.play('emo'); const c = this.cameras.main, x = f.p === me ? GW * .7 : GW * .3; const t = this.add.text(x, GH - 20, (S.heroes[f.p] ? HEROES[S.heroes[f.p].k].e : '') + f.s, { fontSize: '40px', padding: { x: 6, y: 6 } }).setOrigin(.5).setScrollFactor(0).setDepth(9900); this.tweens.add({ targets: t, y: GH * .35, duration: 1600, ease: 'Sine.Out' }); this.tweens.add({ targets: t, alpha: 0, delay: 1300, duration: 500, onComplete: () => t.destroy() }); break; }
+      case 'emo': { Snd.play('emo'); const x = f.p === me ? GW * .7 : GW * .3; const t = this.add.text(x, GH - 20, (S.heroes[f.p] ? HEROES[S.heroes[f.p].k].e : '') + f.s, { fontSize: '40px', padding: { x: 6, y: 6 } }).setOrigin(.5).setScrollFactor(0).setDepth(9900); this.tweens.add({ targets: t, y: GH * .35, duration: 1600, ease: 'Sine.Out' }); this.tweens.add({ targets: t, alpha: 0, delay: 1300, duration: 500, onComplete: () => t.destroy() }); break; }
       case 'gift': Snd.play('coin'); toast(`💸 ${f.n}🪙 おくったよ`); break;
       case 'msg': if (f.p === me || (S && S.solo)) toast(f.s, 2500); break;
       case 'restart': this.resetWorld(); break;
       case 'cutin': cutin(f); break;
-      case 'portals': PATHS.slice(0, f.n).forEach(P => { const a = P.pts[0], b = P.pts[1], x = wx(Math.max(.5, Math.min(MAP.cols - .5, a.x))), y = wy(Math.max(-1.6, a.y)); this.efx('rune', x, y, 110, { depth: 4, speed: .6 }); this.efx('boss', x, y - 20, 120); }); break;
-      case 'heal2': { const X = wx(f.x), Y = wy(f.y) - 20; if (!this.cameras.main.worldView.contains(X, Y)) break; this.burst(X, Y, 'fx_spark_04', 0x69db7c, 6, 60, 600, .18); const t = this.text(X, Y - 14, '+', 16, '#69db7c', 4).setDepth(9500); this.tweens.add({ targets: t, y: Y - 40, alpha: 0, duration: 700, onComplete: () => t.destroy() }); break; }
+      case 'portals': { this.portalN = -1; if (S) S.np = f.n; this.syncPortals(); for (let i = 0; i < f.n; i++) { const p = PORTALS[PORD[i]]; if (!p) continue; const [x, y] = P(p.x, p.y); this.efx('rune', x, y, 110, { depth: 4, speed: .6 }); this.efx('boss', x, y - 20, 120); }
+        if (f.nw) { const p = PORTALS[PORD[f.n - 1]]; if (p) { this.follow = false; const [x, y] = P(p.x, p.y); this.cameras.main.pan(x, y, 600, 'Sine.easeInOut'); this.time.delayedCall(1700, () => this.follow = true); } } break; }
+      case 'heal2': { const [X, Y0] = P(f.x, f.y), Y = Y0 - 20; if (!this.cameras.main.worldView.contains(X, Y)) break; this.burst(X, Y, 'fx_spark_04', 0x69db7c, 6, 60, 600, .18); const t = this.text(X, Y - 14, '+', 16, '#69db7c', 4).setDepth(9500); this.tweens.add({ targets: t, y: Y - 40, alpha: 0, duration: 700, onComplete: () => t.destroy() }); break; }
       case 'shbreak': { const s2 = this.enemies.get(f.id); if (s2) { this.burst(s2.x, s2.y - 20, 'fx_spark_04', 0x74c0fc, 14, 160, 450, .22); Snd.play('ice'); } break; }
     }
   }
   recoil(id) { const s = id && this.towers.get(id); if (!s || s.rec) return; s.rec = 1; this.tweens.add({ targets: s, scaleY: TSC * .9, duration: 60, yoyo: true, onComplete: () => s.rec = 0 }); }
   update(time, delta) {
-    if (!S || !PATH) return;
+    if (!S || !MAP) return;
     const dt = Math.min(delta / 1000, .1);
-    // own hero movement (local, responsive)
     const h = S.heroes[me];
     if (h) {
       if (!local) local = { x: h.x, y: h.y, f: h.f, fl: h.fl };
       const mv = JOY.on && Math.hypot(JOY.x, JOY.y) > .2;
       if (mv) {
-        const sp = 3.4;
-        local.x = Math.max(.3, Math.min(MAP.cols - .3, local.x + JOY.x * sp * dt));
-        local.y = Math.max(-1.5, Math.min(MAP.rows + .5, local.y + JOY.y * sp * dt * (CW / CH) * .85));
+        const sp = 3.2, nx = local.x + JOY.x * sp * dt, ny = local.y + JOY.y * sp * dt / SN * .85;
+        const ok = (x, y) => { const o = hexAt(x, y); return o && HWALK[o.t]; };
+        if (ok(nx, ny)) { local.x = nx; local.y = ny; } else if (ok(nx, local.y)) local.x = nx; else if (ok(local.x, ny)) local.y = ny;
         if (Math.abs(JOY.x) > Math.abs(JOY.y) * .8) { local.f = 'right'; local.fl = JOY.x < 0 ? 1 : 0; } else { local.f = JOY.y > 0 ? 'down' : 'up'; local.fl = 0; }
       } else if (h.atkT > 0 && h.f) { local.f = h.f; local.fl = h.fl; }
       h.x = local.x; h.y = local.y; h.f = local.f; h.fl = local.fl; h.a = mv ? 1 : 0;
       if (role === 'guest') { this.posT -= dt; if (this.posT <= 0) { this.posT = .066; send({ t: 'pos', x: r2(local.x), y: r2(local.y), f: local.f, fl: local.fl, m: h.a }); } }
-      if (this.follow) { const c = this.cameras.main, tx = wx(local.x) - GW / 2, ty = wy(local.y) - GH * .55; c.setScroll(c.scrollX + (tx - c.scrollX) * Math.min(1, dt * 6), c.scrollY + (ty - c.scrollY) * Math.min(1, dt * 6)); }
+      if (this.follow) { const c = this.cameras.main, wv = c.worldView, tx = sx(local.x), ty = sy(local.x, local.y) + 20; c.centerOn(wv.centerX + (tx - wv.centerX) * Math.min(1, dt * 6), wv.centerY + (ty - wv.centerY) * Math.min(1, dt * 6)); }
     }
     if (isAuth() && S.status === 'wave') { let left = dt * S.speed; while (left > 0) { const s = Math.min(.05, left); step(s); left -= s; if (S.status !== 'wave') break; } }
     if (role === 'host') { this.netT -= dt; if (this.netT <= 0) { this.netT = .1; send(snapshot()); } }
     else if (role === 'solo') fxq.length = 0;
-    this.syncTowers(); this.syncEnemies(dt); this.syncHeroes(dt);
-    // zones glow + shield
+    this.barG.clear();
+    this.drawPaths(time); this.syncPortals(); this.syncTowers(); this.syncWalls(); this.syncTraps(); this.syncEnemies(dt); this.syncHeroes(dt);
     const zg = this.zoneG; zg.clear();
-    for (const z of S.zones) { zg.fillStyle(z.c || 0xff8cc6, .16 + Math.sin(time / 120) * .05).fillEllipse(wx(z.x), wy(z.y), z.r * CW * 2, z.r * CH * 2); }
+    for (const z of S.zones) { const [X, Y] = P(z.x, z.y); zg.fillStyle(z.c || 0xff8cc6, .16 + Math.sin(time / 120) * .05).fillEllipse(X, Y, z.r * CW * 2, z.r * CH * 2); }
     const sh = this.shieldG; sh.clear();
-    if (S.shieldT > 0) { const c = this.castle(), r = 60 + Math.sin(time / 200) * 3; sh.fillStyle(0xa5d8ff, .25).fillEllipse(c.x, c.y - 30, r * 2, r * 1.7); sh.lineStyle(4, 0xffffff, .8).strokeEllipse(c.x, c.y - 30, r * 2, r * 1.7); }
+    if (S.shieldT > 0) { const c = this.castle(), r = 70 + Math.sin(time / 200) * 3; sh.fillStyle(0xa5d8ff, .25).fillEllipse(c.x, c.y - 30, r * 2, r * 1.7); sh.lineStyle(4, 0xffffff, .8).strokeEllipse(c.x, c.y - 30, r * 2, r * 1.7); }
     if (this.bloom) { const on = time < (this.addUntil || 0); if (this.bloom.parallelFilters.active !== on) this.bloom.parallelFilters.active = on; }
     this.hudT -= dt; if (this.hudT <= 0) { this.hudT = .15; renderHud(); miniDraw(); }
   }
 }
+let banT = 0;
+function banner(s, big) {
+  const b = $('banner'); const [a, ...rest] = s.split('\n');
+  b.innerHTML = `<b>${esc(a)}</b>${rest.map(r => `<small>${esc(r)}</small>`).join('')}`;
+  b.className = big ? 'on big' : 'on'; clearTimeout(banT); banT = setTimeout(() => b.className = '', 2200);
+}
 
 // ---------------- boot ----------------
 fetch('manifest.json' + V).then(r => r.json()).then(m => {
-  MF = m; MAP = m.map; CW = MAP.CW; CH = MAP.CH; OFFY = MAP.offY; MAPW = MAP.w; MAPH = MAP.h;
-  buildPath();
-  new Phaser.Game({ type: Phaser.AUTO, parent: 'map', width: 480, height: 640, backgroundColor: '#7ecef4', scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH }, render: { antialias: true }, scene: Main, banner: false });
+  MF = m; MAP = m.map; MAPW = MAP.w; MAPH = MAP.h; PPU = MAP.ppu; SN = Math.sin(MAP.el * Math.PI / 180); CS = Math.cos(MAP.el * Math.PI / 180); CW = 2 * PPU; CH = 2 * PPU * SN;
+  buildMap(); computeFlow();
+  new Phaser.Game({ type: Phaser.AUTO, parent: 'map', width: 480, height: 640, backgroundColor: '#2e7eba', scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH }, render: { antialias: true }, scene: Main, banner: false });
 });
 $('bCreate').onclick = host;
 $('bJoin').onclick = () => { const c = $('iCode').value.trim().toUpperCase(); if (c.length === 5) join(c); else toast('コードを5もじ いれてね'); };
 $('bSolo').onclick = solo;
 $('bBack').onclick = () => { if (peer) peer.destroy(); peer = null; conn = null; showLobby('lHome'); };
+$('bCredits').onclick = () => showLobby('credits');
+$('bCredBack').onclick = () => showLobby('lHome');
 $('bShare').onclick = () => {
   const code = $('codeBig').textContent; if (!code) return;
   const url = location.href.split(/[?#]/)[0] + '?r=' + code, text = '⚔️ いっしょに おしろをまもろう！💞';
