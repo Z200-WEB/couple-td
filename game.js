@@ -82,7 +82,7 @@ const EN = {
 const BOSS = ['king', 'yeti', 'glub', 'bdemon', 'dragon'], MINI = ['frog', 'monk', 'demon', 'birb', 'gole'];
 const EMOS = ['😘', '❤️', '🥰', '😂', '😮', '😡', '👍', '🙏'];
 const MAXW = 50;
-let HPK = 1.15, BOSSK = .45, SPK = 1, SPD = .62, EDPS = 1.6, WCOST = 1, FLYK = .72;
+let HPK = 1.15, BOSSK = .45, SPK = 1, SPD = .62, EDPS = 1.6, WCOST = 1, FLYK = .66;
 const DIFF = { e: { n: 'やさしい', hp: .65, cnt: .85, lk: .6 }, n: { n: 'ふつう', hp: 1.0, cnt: 1.1, lk: 1 }, h: { n: 'むずかしい', hp: 2.2, cnt: 1.5, lk: 1.3 } };
 let diffKey = localStorage.getItem('ctd5-diff') || 'n';
 const D = () => DIFF[(S && S.diff) || diffKey] || DIFF.n;
@@ -199,7 +199,7 @@ const isAuth = () => role !== 'guest';
 const nPlayers = () => role === 'solo' ? 1 : 2;
 
 function heroStart(i) {
-  const ring = [...HEX.values()].filter(o => hdist(o.q, o.r) === 2 && HWALK[o.t]).sort((a, b) => a.x - b.x);
+  const ring = [...HEX.values()].filter(o => hdist(o.q, o.r) === 3 && HWALK[o.t]).sort((a, b) => a.x - b.x);
   const o = i ? ring[ring.length - 1] : ring[0];
   return o ? { x: o.x, y: o.y } : { x: i ? 1.5 : -1.5, y: 1 };
 }
@@ -412,7 +412,7 @@ function moveEnemy(e, dt) {
   e.at = 0;
   if (E.fly) {
     const dx = CASTLE.x - e.x, dy = CASTLE.y - e.y, L = Math.hypot(dx, dy) || 1;
-    e.rem = L; if (L < .8) return 'leak';
+    e.rem = L; if (L < 1.5) return 'leak';
     e.vx = dx / L * sp; e.vy = dy / L * sp; e.x += e.vx * dt; e.y += e.vy * dt; return;
   }
   const cur = hexAt(e.x, e.y);
@@ -914,6 +914,7 @@ function miniInit(img) {
   cv.width = w * 2; cv.height = h * 2; cv.style.height = h + 'px'; mini.c = cv; mini.sc = sc * 2;
   const b = document.createElement('canvas'); b.width = cv.width; b.height = cv.height; const g = b.getContext('2d');
   g.drawImage(img, 0, 0, b.width, b.height);
+  if (MAP.town && scene) { const [tx, ty, tw, th] = MAP.town, k = b.width / MAPW; g.drawImage(scene.textures.get('town').getSourceImage(), tx * k, ty * k, tw * k, th * k); }
   mini.base = b;
   const jump = e => { const r = cv.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * MAPW, y = (e.clientY - r.top) / r.height * MAPH; if (scene) { scene.follow = false; scene.cameras.main.centerOn(x, y); } };
   cv.addEventListener('pointerdown', e => { e.stopPropagation(); jump(e); cv.setPointerCapture(e.pointerId); });
@@ -950,7 +951,7 @@ class Main extends Phaser.Scene {
   constructor() { super('main'); }
   preload() {
     this.load.on('progress', v => $('loadBar').style.width = (v * 100) + '%');
-    this.load.image('map', 'map.webp' + V);
+    this.load.image('map', 'map.webp' + V); this.load.image('town', 'town.webp' + V);
     this.load.spritesheet('towers', 'towers.webp' + V, { frameWidth: MF.towers.fw, frameHeight: MF.towers.fh });
     this.load.spritesheet('struct', 'struct.webp' + V, { frameWidth: MF.struct.fw, frameHeight: MF.struct.fh });
     for (const [k, v] of Object.entries(MF.heroes)) this.load.spritesheet('h_' + k, `h_${k}.webp${V}`, { frameWidth: v.fw, frameHeight: v.fh });
@@ -967,6 +968,7 @@ class Main extends Phaser.Scene {
     for (const [k, v] of Object.entries(MF.monsters)) for (const [a, [s, n]] of Object.entries(v.anims))
       this.anims.create({ key: `m_${k}_${a}`, frames: this.anims.generateFrameNumbers('m_' + k, { start: s, end: s + n - 1 }), frameRate: 9, repeat: -1 });
     this.add.image(0, 0, 'map').setOrigin(0).setScale(MAPW / this.textures.get('map').getSourceImage().width).setDepth(-10);
+    if (MAP.town) { const [tx, ty, tw] = MAP.town; this.townImg = this.add.image(tx, ty, 'town').setOrigin(0).setDepth(sy(0, .4)); this.townImg.setScale(tw / this.townImg.width); }
     this.cameras.main.setBounds(-MAPW * .25, -MAPH * .3, MAPW * 1.5, MAPH * 1.6);
     if (!localStorage.getItem('ctd3-nobloom')) try { this.bloom = Phaser.Actions.AddEffectBloom(this.cameras.main, { threshold: .7, blurRadius: 3, blendAmount: .6 })[0]; this.bloom.parallelFilters.active = false; } catch (e) { console.warn('bloom', e); }
     try { const im = this.textures.get('map').getSourceImage(), cv = document.createElement('canvas'); cv.width = cv.height = 4; const cx = cv.getContext('2d'); cx.drawImage(im, 2, 2, 4, 4, 0, 0, 4, 4); const d = cx.getImageData(1, 1, 1, 1).data; this.cameras.main.setBackgroundColor(Phaser.Display.Color.GetColor(d[0], d[1], d[2])); } catch (e) {}
@@ -1342,7 +1344,7 @@ class Main extends Phaser.Scene {
       }
     }
   }
-  castle() { return { x: sx(0), y: sy(0, 0) }; }
+  castle() { return { x: sx(0), y: sy(0, 0) - 30 }; }
   fx(f) {
     switch (f.k) {
       case 'hshot': {
@@ -1441,7 +1443,7 @@ class Main extends Phaser.Scene {
     const zg = this.zoneG; zg.clear();
     for (const z of S.zones) { const [X, Y] = P(z.x, z.y); zg.fillStyle(z.c || 0xff8cc6, .16 + Math.sin(time / 120) * .05).fillEllipse(X, Y, z.r * CW * 2, z.r * CH * 2); }
     const sh = this.shieldG; sh.clear();
-    if (S.shieldT > 0) { const c = this.castle(), r = 70 + Math.sin(time / 200) * 3; sh.fillStyle(0xa5d8ff, .25).fillEllipse(c.x, c.y - 30, r * 2, r * 1.7); sh.lineStyle(4, 0xffffff, .8).strokeEllipse(c.x, c.y - 30, r * 2, r * 1.7); }
+    if (S.shieldT > 0) { const c = this.castle(), r = 140 + Math.sin(time / 200) * 4; sh.fillStyle(0xa5d8ff, .22).fillEllipse(c.x, c.y - 50, r * 2, r * 1.6); sh.lineStyle(5, 0xffffff, .8).strokeEllipse(c.x, c.y - 50, r * 2, r * 1.6); }
     if (this.bloom) { const on = time < (this.addUntil || 0); if (this.bloom.parallelFilters.active !== on) this.bloom.parallelFilters.active = on; }
     this.hudT -= dt; if (this.hudT <= 0) { this.hudT = .15; renderHud(); miniDraw(); }
   }
