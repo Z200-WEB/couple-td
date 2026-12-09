@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id);
 const rnd = n => Math.floor(Math.random() * n);
 const PRE = 'ctd2-v1-';
-const V = '?v=3';
+const V = "?v=4";
 let MF = null, MAP = null, CW = 48, CH = 36.77, OFFY = 0, MAPW = 432, MAPH = 1786;
 
 // ---------------- data ----------------
@@ -76,7 +76,7 @@ const EN = {
 const BOSS = ['king', 'yeti', 'glub', 'bdemon', 'dragon'], MINI = ['frog', 'monk', 'demon', 'birb', 'gole'];
 const EMOS = ['😘', '❤️', '🥰', '😂', '😮', '😡', '👍', '🙏'];
 const MAXW = 50;
-let HPK = 2.0, BOSSK = .62, SPK = 1;
+let HPK = 1.0, BOSSK = .45, SPK = 1;
 const DIFF = { e: { n: 'やさしい', hp: .75, cnt: .85, lk: .7 }, n: { n: 'ふつう', hp: 1.0, cnt: 1.1, lk: 1 }, h: { n: 'むずかしい', hp: 1.85, cnt: 1.4, lk: 1.3 } };
 let diffKey = localStorage.getItem('ctd3-diff') || 'n';
 const D = () => DIFF[(S && S.diff) || diffKey] || DIFF.n;
@@ -85,19 +85,21 @@ const upCost = tw => Math.round(TW[tw.t].cost * .75 * tw.lv);
 const xpNeed = lv => Math.round(30 * Math.pow(lv, 1.55));
 
 // ---------------- map / geometry (logic units = cells) ----------------
-let PATH = null, blocked = new Set(), pathCells = new Set();
+let PATH = null, PATHS = [], blocked = new Set(), pathCells = new Set();
 function buildPath() {
   const pts = MAP.path.map(([c, r]) => ({ x: c + .5, y: r }));
   const seg = []; let len = 0;
   for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], l = Math.hypot(b.x - a.x, b.y - a.y); seg.push({ a, b, l, s: len }); len += l; }
   PATH = { pts, seg, len };
+  PATHS = (MAP.paths || [MAP.path]).map(wp => { const p = wp.map(([c, r]) => ({ x: c + .5, y: r })), sg = []; let L = 0; for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], l = Math.hypot(b.x - a.x, b.y - a.y); sg.push({ a, b, l, s: L }); L += l; } return { pts: p, seg: sg, len: L }; });
   pathCells = new Set(MAP.cells.map(([c, r]) => c + ',' + r));
   blocked = new Set(MAP.blocked.map(([c, r]) => c + ',' + r));
   const [hx, hy] = MAP.house; for (let dx = -1; dx <= 1; dx++) for (let dy = 0; dy <= 2; dy++) blocked.add((hx + dx) + ',' + (hy + dy));
 }
-function posAt(d) {
-  for (const s of PATH.seg) if (d <= s.s + s.l) { const t = Math.max(0, (d - s.s) / s.l); return { x: s.a.x + (s.b.x - s.a.x) * t, y: s.a.y + (s.b.y - s.a.y) * t, dx: Math.sign(s.b.x - s.a.x), dy: Math.sign(s.b.y - s.a.y) }; }
-  const l = PATH.seg[PATH.seg.length - 1]; return { x: l.b.x, y: l.b.y, dx: 0, dy: 1 };
+function posAt(d, ln = 0) {
+  const PT = PATHS[ln] || PATH;
+  for (const s of PT.seg) if (d <= s.s + s.l) { const t = Math.max(0, (d - s.s) / s.l); return { x: s.a.x + (s.b.x - s.a.x) * t, y: s.a.y + (s.b.y - s.a.y) * t, dx: Math.sign(s.b.x - s.a.x), dy: Math.sign(s.b.y - s.a.y) }; }
+  const l = PT.seg[PT.seg.length - 1]; return { x: l.b.x, y: l.b.y, dx: 0, dy: 1 };
 }
 const wx = x => x * CW, wy = y => OFFY + y * CH;
 const buildable = (c, r) => c >= 0 && c < MAP.cols && r >= 0 && r < MAP.rows && !pathCells.has(c + ',' + r) && !blocked.has(c + ',' + r);
@@ -135,13 +137,14 @@ const nPlayers = () => role === 'solo' ? 1 : 2;
 function newHero(k, x, y) { return { k, x, y, lv: 1, xp: 0, cds: [0, 0, 0, 0, 0], cd: 0, f: 'down', fl: 0, a: 0, atkT: 0, mvT: 0 }; }
 function freshState(heroKeys) {
   const [hx, hy] = MAP.house;
-  return { wave: 0, status: 'build', hearts: 20, gold: heroKeys.map(() => role === 'solo' ? 300 : 200), towers: [], enemies: [], spawn: [], spawnT: 0,
+  return { wave: 0, status: 'build', hearts: 20, gold: heroKeys.map(() => role === 'solo' ? 420 : 300), towers: [], enemies: [], spawn: [], spawnT: 0,
     heroes: heroKeys.map((k, i) => newHero(k, hx + .5 + (i ? 1.2 : -1.2), hy - 2)), shieldT: 0, buffT: 0, ready: [0, 0], speed: 1,
     love: { usedW: -99, p: [-99, -99] }, time: 0, solo: role === 'solo', zones: [], clones: [], pend: [], wt: 1, diff: diffKey, slowT: 0 };
 }
 function fx(o) { fxq.push(o); if (scene) scene.fx(o); }
 function msg(p, s) { fx({ k: 'msg', p, s }); }
-function addGold(g) { if (S.solo) S.gold[0] += Math.round(g * 1.4); else { S.gold[0] += g; S.gold[1] += g; } }
+const ECO = 1.35;
+function addGold(g) { g *= ECO; if (S.solo) S.gold[0] += Math.round(g * 1.4); else { S.gold[0] += Math.round(g); S.gold[1] += Math.round(g); } }
 
 function relink() {
   for (const t of S.towers) { t.s = stats(t); t.rm = 1; t.iceCombo = 0; t.burnCombo = 0; t.moonCombo = 0; }
@@ -157,14 +160,15 @@ function relink() {
 function makeWave(w) {
   const pool = Object.entries(EN).filter(([k, E]) => E.w && w >= E.w[0] && w <= E.w[1]).map(([k]) => k);
   const n = Math.round((8 + w * 1.15) * D().cnt), gap = Math.max(.26, 1 - w * .015), list = [];
-  for (let i = 0; i < n; i++) { const ty = pool[rnd(pool.length)]; list.push([gap * (EN[ty].hp > 100 ? 1.5 : 1), ty]); }
-  if (w % 10 === 0) list.push([3, BOSS[w / 10 - 1]]);
-  else if (w % 5 === 0) list.push([2, MINI[(w - 5) / 10]]);
+  const lanes = Math.min(PATHS.length, w < 4 ? 1 : w < 9 ? 2 : 3);
+  for (let i = 0; i < n; i++) { const ty = pool[rnd(pool.length)]; list.push([gap * (EN[ty].hp > 100 ? 1.5 : 1) / (lanes > 1 ? 1.25 : 1), ty, Math.floor(i / 4) % lanes]); }
+  if (w % 10 === 0) list.push([3, BOSS[w / 10 - 1], 0]);
+  else if (w % 5 === 0) list.push([2, MINI[(w - 5) / 10], (w / 5) % lanes]);
   return list;
 }
-function spawnEnemy(ty, d = 0, w = S.wave, noAffix = false) {
+function spawnEnemy(ty, d = 0, w = S.wave, noAffix = false, ln = 0) {
   const E = EN[ty], hp = Math.round(E.fixed ? E.hp * BOSSK * (1 + (w - 10) * .01) : E.hp * hpMul(w));
-  const e = { id: ++uid, ty, d, hp, max: hp, ph: 0, stunT: 0, slowT: 0, slowF: 0, burnT: 0, burnD: 0, vs: 0, spMul: 1, last: -1, af: 0, sh: 0, hT: 0, sT: 6 };
+  const e = { ln, id: ++uid, ty, d, hp, max: hp, ph: 0, stunT: 0, slowT: 0, slowF: 0, burnT: 0, burnD: 0, vs: 0, spMul: 1, last: -1, af: 0, sh: 0, hT: 0, sT: 6 };
   if (!E.boss && !noAffix) {
     const r = Math.random(), hard = D().hp > 1.5 ? 1.5 : 1;
     if (w >= 10 && r < .07 * hard) { e.af |= 32; e.hp = e.max = Math.round(hp * 3.5); }
@@ -179,7 +183,8 @@ function spawnEnemy(ty, d = 0, w = S.wave, noAffix = false) {
 function startWave() {
   S.wave++; S.status = 'wave'; S.ready = [0, 0]; S.spawn = makeWave(S.wave); S.spawnT = 1; S.wt = S.spawn.length;
   const w = S.wave, b = w % 10 === 0 ? BOSS[w / 10 - 1] : w % 5 === 0 ? MINI[(w - 5) / 10] : null;
-  fx({ k: 'banner', s: `Wave ${w}` + (b ? `\n${EN[b].boss === 2 ? '👑 ボス' : '⚠️ つよいてき'}があらわれる！` : ''), big: !!b });
+  fx({ k: 'banner', s: `Wave ${w}` + (w === 4 ? '\n⚠️ みぎからも てきがくる！' : w === 9 ? '\n⚠️ ひだりからも てきがくる！' : '') + (b ? `\n${EN[b].boss === 2 ? '👑 ボス' : '⚠️ つよいてき'}があらわれる！` : ''), big: !!b || w === 4 || w === 9 });
+  fx({ k: 'portals', n: Math.min(PATHS.length, w < 4 ? 1 : w < 9 ? 2 : 3) });
 }
 function endWave() {
   const bonus = 20 + S.wave * 3; addGold(bonus);
@@ -221,7 +226,7 @@ function affect(e, s) {
   const burn = s.burn || s.burnCombo || 0;
   if (burn) { e.burnT = 3; e.burnD = Math.max(e.burnD, burn); }
 }
-function epos(e) { if (!e._pt || e._pd !== e.d) { e._p = posAt(e.d); e._pd = e.d; } return e._p; }
+function epos(e) { if (e._pd !== e.d) { e._p = posAt(e.d, e.ln || 0); e._pd = e.d; } return e._p; }
 function enemiesNear(p, r, air = 1) { const out = []; for (const e of S.enemies) { if (e.hp <= 0 || e.d < 0) continue; if (!air && EN[e.ty].fly) continue; if (dist(epos(e), p) <= r) out.push(e); } return out; }
 function bestTarget(h, R) {
   let best = null, bc = -1;
@@ -323,20 +328,20 @@ function step(dt) {
   S.time += dt;
   S.shieldT = Math.max(0, S.shieldT - dt); S.buffT = Math.max(0, S.buffT - dt);
   for (const h of S.heroes) for (let i = 0; i < 5; i++) h.cds[i] = Math.max(0, h.cds[i] - dt);
-  if (S.spawn.length) { S.spawnT -= dt; while (S.spawn.length && S.spawnT <= 0) { const [g, ty] = S.spawn.shift(); spawnEnemy(ty); S.spawnT += g; } }
+  if (S.spawn.length) { S.spawnT -= dt; while (S.spawn.length && S.spawnT <= 0) { const [g, ty, ln] = S.spawn.shift(); spawnEnemy(ty, 0, S.wave, false, ln || 0); S.spawnT += g; } }
   // enemies move
   for (const e of S.enemies) {
     const E = EN[e.ty];
     e.stunT = Math.max(0, e.stunT - dt); e.slowT = Math.max(0, e.slowT - dt); if (!e.slowT) e.slowF = 0;
     if (e.burnT > 0) { e.burnT -= dt; e.hp -= e.burnD * dt; }
     const m = e.stunT > 0 ? 0 : (1 - e.slowF);
-    e.vs = E.sp * m * e.spMul * 1.45; e.d += e.vs * dt; e._pd = -1;
+    e.vs = E.sp * m * e.spMul * 1.25; e.d += e.vs * dt; e._pd = -1;
     if (e.af & 16 && e.hp > 0) { e.hT -= dt; if (e.hT <= 0) { e.hT = 1.2; const p = epos(e); for (const o of S.enemies) if (o !== e && o.hp > 0 && dist(epos(o), p) < 2) o.hp = Math.min(o.max, o.hp + o.max * .06); fx({ k: 'heal2', x: p.x, y: p.y }); } }
-    if (E.boss === 2 && e.hp > 0 && e.d > 1) { e.sT -= dt; if (e.sT <= 0 && e.d < PATH.len * .55 && (e.nS = (e.nS || 0) + 1) <= 3) { e.sT = 10; const pool = ['blob', 'pblob', 'tribal', 'ninja', 'ghost', 'bee']; for (let k = 0; k < 3; k++) spawnEnemy(pool[Math.min(pool.length - 1, Math.floor(S.wave / 9) + rnd(2))], Math.max(0, e.d - .6 - k * .5), S.wave, true); const p = epos(e); fx({ k: 'boss', x: p.x, y: p.y }); }
+    if (E.boss === 2 && e.hp > 0 && e.d > 1) { e.sT -= dt; if (e.sT <= 0 && e.d < PATHS[e.ln || 0].len * .55 && (e.nS = (e.nS || 0) + 1) <= 3) { e.sT = 10; const pool = ['blob', 'pblob', 'tribal', 'ninja', 'ghost', 'bee']; for (let k = 0; k < 3; k++) spawnEnemy(pool[Math.min(pool.length - 1, Math.floor(S.wave / 9) + rnd(2))], Math.max(0, e.d - .6 - k * .5), S.wave, true, e.ln || 0); const p = epos(e); fx({ k: 'boss', x: p.x, y: p.y }); }
       if (!e.shOnce && e.hp < e.max * .5) { e.shOnce = 1; e.sh = e.max * .1; const p = epos(e); fx({ k: 'banner', s: '🛡️ ボスがバリアをはった！' }); } }
     if (E.phases) {
       const f = e.hp / e.max, ph = f < .33 ? 2 : f < .66 ? 1 : 0;
-      if (ph > e.ph) { e.ph = ph; e.spMul = ph === 1 ? 1.3 : 1.6; for (let k = 0; k < 6; k++) spawnEnemy(ph === 1 ? 'bee2' : 'ghost2', Math.max(0, e.d - .5 - k * .4)); const p = epos(e); fx({ k: 'boss', x: p.x, y: p.y }); fx({ k: 'banner', s: ph === 1 ? '🐉 ドラゴンがおこった！' : '🐉 さいごのちから！', big: 1 }); }
+      if (ph > e.ph) { e.ph = ph; e.spMul = ph === 1 ? 1.3 : 1.6; for (let k = 0; k < 6; k++) spawnEnemy(ph === 1 ? 'bee2' : 'ghost2', Math.max(0, e.d - .5 - k * .4), S.wave, true, e.ln || 0); const p = epos(e); fx({ k: 'boss', x: p.x, y: p.y }); fx({ k: 'banner', s: ph === 1 ? '🐉 ドラゴンがおこった！' : '🐉 さいごのちから！', big: 1 }); }
     }
   }
   // zones & pending hits
@@ -374,10 +379,10 @@ function step(dt) {
     if (e.hp <= 0) {
       const p = epos(e), g = E.g * (e.af & 32 ? 3 : 1); addGold(g); gainXp(g * .7, e.last);
       fx({ k: 'pop', x: p.x, y: p.y, ty: e.ty, g, el: e.af & 32 });
-      if (E.split) for (let k = 0; k < 8; k++) keep.push(detached(E.split, Math.max(0, e.d - k * .35)));
+      if (E.split) for (let k = 0; k < 8; k++) keep.push(detached(E.split, Math.max(0, e.d - k * .35), e.ln || 0));
       continue;
     }
-    if (e.d >= PATH.len) {
+    if (e.d >= PATHS[e.ln || 0].len) {
       (S.lkLog = S.lkLog || {})[e.ty] = (S.lkLog[e.ty] || 0) + 1; if (S.shieldT > 0) fx({ k: 'bubble' }); else { S.hearts -= Math.max(1, Math.round(((E.lk || 1) + (e.af & 32 ? 2 : 0)) * D().lk)); fx({ k: 'hurt' }); }
       continue;
     }
@@ -387,7 +392,7 @@ function step(dt) {
   if (S.hearts <= 0) { S.hearts = 0; S.status = 'lose'; S.spawn = []; fx({ k: 'banner', s: '💔 おしろが こわれちゃった', big: 1 }); return; }
   if (!S.spawn.length && !S.enemies.length) endWave();
 }
-function detached(ty, d) { const E = EN[ty], hp = Math.round(E.hp * hpMul(S.wave)); return { id: ++uid, ty, d, hp, max: hp, ph: 0, stunT: 0, slowT: 0, slowF: 0, burnT: 0, burnD: 0, vs: 0, spMul: 1, last: -1, af: 0, sh: 0, hT: 0, sT: 99 }; }
+function detached(ty, d, ln = 0) { const E = EN[ty], hp = Math.round(E.hp * hpMul(S.wave)); return { ln, id: ++uid, ty, d, hp, max: hp, ph: 0, stunT: 0, slowT: 0, slowF: 0, burnT: 0, burnD: 0, vs: 0, spMul: 1, last: -1, af: 0, sh: 0, hT: 0, sT: 99 }; }
 
 function handle(p, a) {
   if (!S || !a) return;
@@ -426,13 +431,13 @@ function snapshot() {
     he: S.heroes.map(h => [h.k, r2(h.x), r2(h.y), h.lv, Math.floor(h.xp), h.f, h.fl, h.a, r2(h.atkT), h.cds.map(c => Math.ceil(c))]),
     cl: S.clones.map(c => [c.k, r2(c.x), r2(c.y), c.f, c.fl, r2(c.atkT)]),
     tw: S.towers.map(t => [t.id, t.t, t.x, t.y, t.lv, t.br, t.own, t.spent]),
-    en: S.enemies.map(e => [e.id, e.ty, r2(e.d), Math.ceil(e.hp), e.max, e.ph, (e.stunT > 0 ? 1 : 0) | (e.slowT > 0 ? 2 : 0) | (e.burnT > 0 ? 4 : 0) | (e.sh > 0 ? 8 : 0) | (e.af & 112), r2(e.vs * S.speed * (S.slowT > 0 ? .3 : 1))]),
+    en: S.enemies.map(e => [e.ln || 0, e.id, e.ty, r2(e.d), Math.ceil(e.hp), e.max, e.ph, (e.stunT > 0 ? 1 : 0) | (e.slowT > 0 ? 2 : 0) | (e.burnT > 0 ? 4 : 0) | (e.sh > 0 ? 8 : 0) | (e.af & 112), r2(e.vs * S.speed * (S.slowT > 0 ? .3 : 1))]),
     zn: S.zones.map(z => [r2(z.x), r2(z.y), z.r, z.c]), fx: fxq.splice(0) };
 }
 let guestEn = new Map(), lastSnap = 0;
 function onSnapshot(m) {
   lastSnap = performance.now();
-  const en = m.en.map(([id, ty, d, hp, max, ph, f, vs]) => { const o = guestEn.get(id); return { id, ty, d, vd: o ? o.vd : d, hp, max, ph, stunT: f & 1, slowT: f & 2, burnT: f & 4, sh: f & 8, af: f & 112, vs }; });
+  const en = m.en.map(([ln, id, ty, d, hp, max, ph, f, vs]) => { const o = guestEn.get(id); return { ln, id, ty, d, vd: o ? o.vd : d, hp, max, ph, stunT: f & 1, slowT: f & 2, burnT: f & 4, sh: f & 8, af: f & 112, vs }; });
   guestEn = new Map(en.map(e => [e.id, e]));
   const prevHeroes = S && S.heroes;
   S = { diff: m.df, wave: m.w, status: m.st, hearts: m.h, gold: m.g, shieldT: m.sh, buffT: m.bf, ready: m.rd, speed: m.sp, love: { usedW: m.lu, pend: m.lp }, wt: m.wt, wl: m.wl, solo: false,
@@ -693,14 +698,23 @@ function miniDraw() {
   if (!mini.c || !S) return; const g = mini.c.getContext('2d'), k = mini.sc;
   g.drawImage(mini.base, 0, 0);
   g.fillStyle = '#5c3d99'; for (const t of S.towers) g.fillRect((t.x + .2) * CW * k, (wy(t.y) - CH * .3) * k, CW * .6 * k, CH * .6 * k);
-  for (const e of S.enemies) { const p = posAt(e.vd ?? e.d); g.fillStyle = EN[e.ty].boss ? '#ff2d55' : '#e03131'; const r = EN[e.ty].boss ? 5 : 2.6; g.beginPath(); g.arc(wx(p.x) * k, wy(p.y) * k, r, 0, 7); g.fill(); }
+  for (const e of S.enemies) { const p = posAt(e.vd ?? e.d, e.ln || 0); g.fillStyle = EN[e.ty].boss ? '#ff2d55' : '#e03131'; const r = EN[e.ty].boss ? 5 : 2.6; g.beginPath(); g.arc(wx(p.x) * k, wy(p.y) * k, r, 0, 7); g.fill(); }
   S.heroes.forEach((h, i) => { g.fillStyle = i === me ? '#ff7aa8' : '#ffffff'; g.strokeStyle = '#2b2238'; g.lineWidth = 2; g.beginPath(); g.arc(wx(h.x) * k, wy(h.y) * k, 5, 0, 7); g.fill(); g.stroke(); });
   const c = scene.cameras.main; g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(c.scrollX * k, c.scrollY * k, GW * k, GH * k);
 }
 
 // ---------------- Phaser scene ----------------
 let scene = null, GH = 640, GW = 480;
+const HSC = .76 / 1.5, TSC = 1.28 / 1.5;
 const FONT = '"M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif';
+const SPFX = {
+  mike: [['meteor'], ['starhit'], ['rainbow', 'meteor'], ['hole', 'meteor'], ['nova', 'starhit']],
+  shiro: [['icicle'], ['freeze'], ['bliz'], ['pillar'], ['zero', 'icicle']],
+  momo: [['heal'], ['shield'], ['cheer'], ['petal'], ['angel', 'heal']],
+  kuro: [['shuri'], ['poof'], ['thunder'], ['flame', 'fireboom'], ['bind', 'bind']],
+  taro: [['spin'], ['warcry'], ['quake'], ['swordhit'], ['dslash', 'meteor']],
+  shino: [['fireboom'], ['firepil'], ['bat'], ['inferno'], ['phoenix', 'fireboom']],
+};
 const HSHOT = { mike: ['fx_star_04', 0xffe066, .32], shiro: ['fx_spark_04', 0x9fe8ff, .3], momo: ['fx_star_01', 0xff8cc6, .3], kuro: ['fx_spark_01', 0xffffff, .26], taro: ['fx_slash_02', 0xffffff, .55], shino: ['fx_flame_02', 0xff922b, .34] };
 const TSHOT = [['fx_spark_01', 0xffd8a8, .18], ['fx_circle_05', 0x343a40, .18], ['fx_circle_05', 0x5c3d2e, .26], ['fx_spark_06', 0xffe066, .12], ['fx_spark_04', 0x9fe8ff, .22], null, ['fx_flame_02', 0xff6b3d, .26], null, null, ['fx_star_06', 0xb197fc, .22]];
 
@@ -713,12 +727,14 @@ class Main extends Phaser.Scene {
     for (const [k, v] of Object.entries(MF.heroes)) this.load.spritesheet('h_' + k, `h_${k}.webp${V}`, { frameWidth: v.fw, frameHeight: v.fh });
     for (const [k, v] of Object.entries(MF.monsters)) this.load.spritesheet('m_' + k, `m_${k}.webp${V}`, { frameWidth: v.fw, frameHeight: v.fh });
     for (const f of MF.fx) this.load.image('fx_' + f, `fx_${f}.webp${V}`);
+    for (const [k, v] of Object.entries(MF.efx || {})) this.load.spritesheet('e_' + k, `e_${k}.webp${V}`, { frameWidth: v.fw, frameHeight: v.fw });
   }
   create() {
     scene = this;
     $('loading').classList.add('hide'); $('lobby').classList.remove('hide');
     for (const [k, v] of Object.entries(MF.heroes)) for (const [a, [s, n]] of Object.entries(v.anims))
       this.anims.create({ key: `h_${k}_${a}`, frames: this.anims.generateFrameNumbers('h_' + k, { start: s, end: s + n - 1 }), frameRate: a.startsWith('walk') ? 12 : a.startsWith('atk') ? 16 : 6, repeat: a.startsWith('atk') ? 0 : -1 });
+    for (const [k, v] of Object.entries(MF.efx || {})) this.anims.create({ key: 'E_' + k, frames: this.anims.generateFrameNumbers('e_' + k, { start: 0, end: v.n - 1 }), frameRate: Math.max(10, Math.min(24, v.n / Math.max(.45, v.dur))), repeat: 0 });
     for (const [k, v] of Object.entries(MF.monsters)) for (const [a, [s, n]] of Object.entries(v.anims))
       this.anims.create({ key: `m_${k}_${a}`, frames: this.anims.generateFrameNumbers('m_' + k, { start: s, end: s + n - 1 }), frameRate: 9, repeat: -1 });
     this.add.image(0, 0, 'map').setOrigin(0).setScale(1 / 1.5).setDepth(-10);
@@ -769,9 +785,9 @@ class Main extends Phaser.Scene {
       let s = this.towers.get(tw.id); const look = lookOf(tw);
       if (!s) {
         s = this.add.image(wx(tw.x + .5), wy(tw.y), 'towers', tw.t * 5 + look).setOrigin(...MF.towers.origin).setScale(0).setDepth(wy(tw.y));
-        s.look = look; this.towers.set(tw.id, s); this.tweens.add({ targets: s, scale: 1 / 1.5, duration: 320, ease: 'Back.Out' });
+        s.look = look; this.towers.set(tw.id, s); this.tweens.add({ targets: s, scale: TSC, duration: 320, ease: 'Back.Out' });
       }
-      if (s.look !== look) { s.look = look; s.setFrame(tw.t * 5 + look); s.setScale(1 / 1.5 * 1.25); this.tweens.add({ targets: s, scale: 1 / 1.5, duration: 380, ease: 'Back.Out' }); this.burst(s.x, s.y - 20, 'fx_star_04', 0xffe066, 16, 140); }
+      if (s.look !== look) { s.look = look; s.setFrame(tw.t * 5 + look); s.setScale(TSC * 1.25); this.tweens.add({ targets: s, scale: TSC, duration: 380, ease: 'Back.Out' }); this.burst(s.x, s.y - 20, 'fx_star_04', 0xffe066, 16, 140); }
       s.setTint(S.buffT > 0 ? 0xfff0b0 : 0xffffff);
     }
     for (const [id, s] of this.towers) if (!seen.has(id)) { this.tweens.add({ targets: s, scale: 0, alpha: 0, duration: 200, onComplete: () => s.destroy() }); this.towers.delete(id); }
@@ -785,7 +801,7 @@ class Main extends Phaser.Scene {
       const M = MF.monsters[e.ty], E = EN[e.ty];
       let s = this.enemies.get(e.id);
       if (!s) { s = this.add.sprite(0, 0, 'm_' + e.ty).setOrigin(M.origin[0], M.origin[1]).setScale(1 / 1.5).setAlpha(0); s.fading = 1; this.enemies.set(e.id, s); this.tweens.add({ targets: s, alpha: 1, duration: 300, onComplete: () => s.fading = 0 }); }
-      const p = posAt(e.vd), dir = p.dx ? 'right' : p.dy < 0 ? 'up' : 'down';
+      const p = posAt(e.vd, e.ln || 0), dir = p.dx ? 'right' : p.dy < 0 ? 'up' : 'down';
       const key = `m_${e.ty}_walk_${dir}`; if (s.anims.currentAnim?.key !== key) s.play(key, true);
       s.setFlipX(p.dx < 0);
       s.anims.timeScale = e.stunT ? 0 : e.slowT ? .5 : 1;
@@ -814,11 +830,11 @@ class Main extends Phaser.Scene {
     let v = this.heroSpr[i];
     if (!v || v.k !== k) {
       if (v) v.c.destroy();
-      const M = MF.heroes[k], spr = this.add.sprite(0, 0, 'h_' + k).setOrigin(M.origin[0], M.origin[1]).setScale(1 / 1.5);
+      const M = MF.heroes[k], spr = this.add.sprite(0, 0, 'h_' + k).setOrigin(M.origin[0], M.origin[1]).setScale(HSC);
       const ring = this.add.image(0, 0, 'fx_circle_03').setScale(.28, .12).setTint(i === me ? 0xff7aa8 : 0x9b7bff).setAlpha(.9);
       const tag = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '11px', fontStyle: '800', color: '#fff', stroke: '#2b2238', strokeThickness: 4 }).setOrigin(.5, 1);
       const c = this.add.container(0, 0, [ring, spr, tag]);
-      v = this.heroSpr[i] = { k, c, spr, ring, tag }; tag.y = -M.fh / 1.5 * M.origin[1] + 4;
+      v = this.heroSpr[i] = { k, c, spr, ring, tag }; tag.y = -M.fh * HSC * M.origin[1] + 8;
     }
     return v;
   }
@@ -844,7 +860,7 @@ class Main extends Phaser.Scene {
     while (this.cloneSpr.length > S.clones.length) this.cloneSpr.pop().destroy();
     S.clones.forEach((c, i) => {
       let s = this.cloneSpr[i];
-      if (!s || s.k !== c.k) { if (s) s.destroy(); const M = MF.heroes[c.k]; s = this.cloneSpr[i] = this.add.sprite(0, 0, 'h_' + c.k).setOrigin(M.origin[0], M.origin[1]).setScale(1 / 1.5).setTint(0x6a4cff).setAlpha(.65); s.k = c.k; }
+      if (!s || s.k !== c.k) { if (s) s.destroy(); const M = MF.heroes[c.k]; s = this.cloneSpr[i] = this.add.sprite(0, 0, 'h_' + c.k).setOrigin(M.origin[0], M.origin[1]).setScale(HSC).setTint(0x6a4cff).setAlpha(.65); s.k = c.k; }
       s.setPosition(wx(c.x), wy(c.y)).setDepth(wy(c.y));
       const anim = `h_${c.k}_${c.atkT > 0 ? 'atk' : 'idle'}_${c.f || 'down'}`; if (s.anims.currentAnim?.key !== anim) s.play(anim, true); s.setFlipX(!!c.fl);
     });
@@ -878,8 +894,35 @@ class Main extends Phaser.Scene {
   text(x, y, s, size = 16, col = '#fff', stroke = 6) { return this.add.text(x, y, s, { fontFamily: FONT, fontSize: size + 'px', fontStyle: '800', color: col, stroke: '#2b2238', strokeThickness: stroke, padding: { x: 4, y: 4 }, align: 'center' }).setOrigin(.5); }
   floatText(x, y, s, c = '#fff', size = 15) { const t = this.text(x, y, s, size, c, 5).setDepth(9500).setScale(.6); this.tweens.add({ targets: t, scale: 1, duration: 180, ease: 'Back.Out' }); this.tweens.add({ targets: t, y: y - 36, alpha: 0, delay: 400, duration: 800, onComplete: () => t.destroy() }); }
   heroXY(p) { const v = this.heroSpr[p]; return v ? { x: v.c.x, y: v.c.y - 26 } : null; }
+  efx(k, x, y, size, o = {}) {
+    if (!MF.efx || !MF.efx[k]) return null;
+    const v = MF.efx[k], s = this.add.sprite(x, y, 'e_' + k, 0).setDepth(o.depth ?? 6100).setScale(size / v.fw * (o.sx || 1), size / v.fw * (o.sy || 1));
+    if (o.add) s.setBlendMode(Phaser.BlendModes.ADD);
+    if (o.rot) s.rotation = o.rot; if (o.tint) s.setTint(o.tint); if (o.flip) s.setFlipX(true);
+    s.play({ key: 'E_' + k, timeScale: o.speed || 1 }); s.once('animationcomplete', () => s.destroy());
+    return s;
+  }
+  spellEfx(f, sp, X, Y, HX, HY) {
+    const M = SPFX[f.h] && SPFX[f.h][f.s]; if (!M) return;
+    const R2 = (sp.r || 1.5) * CW * 2.6, [main, sub] = M;
+    switch (sp.k) {
+      case 'nuke': if (sp.self) this.efx(main, HX, HY + 10, R2); else this.time.delayedCall(560, () => this.efx(main, X, Y - 10, R2)); break;
+      case 'rain': this.efx('rune', X, Y + 4, (sp.r + .5) * CW * 2.2, { depth: 4, speed: .5 }); for (let i = 0; i < f.c; i++) this.time.delayedCall(260 + i * 90, () => { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * sp.r; this.efx(main, X + Math.cos(a) * r * CW, Y + Math.sin(a) * r * CH - 10, 76); }); break;
+      case 'beam': { const X2 = wx(f.x2), Y2 = wy(f.y2) - 10, L = Math.hypot(X2 - HX, Y2 - HY), n = Math.max(3, Math.round(L / 42)); for (let i = 1; i <= n; i++) { const t = i / n; this.time.delayedCall(i * 35, () => this.efx(main, HX + (X2 - HX) * t, HY + (Y2 - HY) * t, sp.w * CW * 2.6)); } if (sub) this.time.delayedCall(n * 35, () => this.efx(sub, X2, Y2, sp.w * CW * 4)); break; }
+      case 'pull': this.efx(main, X, Y - 10, R2 * 1.1, { speed: .45 }); this.time.delayedCall(1500, () => this.efx(main, X, Y - 10, R2 * 1.1, { speed: .45 })); if (sub) this.time.delayedCall(2800, () => this.efx(sub, X, Y - 10, R2 * 1.2)); break;
+      case 'zone': for (let t = 0; t < (f.t || 5); t += .9) this.time.delayedCall(t * 1000, () => this.efx(main, X + rnd(30) - 15, Y + rnd(16) - 8 - 8, R2 * .8)); break;
+      case 'global': case 'freeze': { const c = this.cameras.main, glob = sp.k === 'global' || f.g; this.efx(main, glob ? c.scrollX + GW / 2 : X, glob ? c.scrollY + GH / 2 : Y - 10, glob ? Math.max(GW, GH) * .9 : R2, { depth: 6200 });
+        if (sub) for (const e of S.enemies) { const p = posAt(e.vd ?? e.d, e.ln || 0); if (!glob && Math.hypot(p.x - f.x, p.y - f.y) > sp.r) continue; const ex = wx(p.x), ey = wy(p.y) - 16; if (!c.worldView.contains(ex, ey)) continue; this.time.delayedCall(200 + rnd(400), () => this.efx(sub, ex, ey, 84)); } break; }
+      case 'heal': { const c = this.castle(); this.efx(main, c.x, c.y - 30, 220); break; }
+      case 'shield': { const c = this.castle(); this.efx(main, c.x, c.y - 30, 240); break; }
+      case 'buff': for (const v of this.heroSpr) this.efx(main, v.c.x, v.c.y - 30, 150); break;
+      case 'clone': this.efx(main, HX + 30, HY + 10, 120); break;
+      case 'chain': f.pts.slice(1).forEach(([x, y], i) => this.time.delayedCall(i * 60, () => this.efx(main, wx(x), wy(y) - 20, 110))); break;
+    }
+  }
   spellFx(f) {
     const sp = HEROES[f.h].sp[f.s], col = sp.col, X = wx(f.x), Y = wy(f.y), HX = wx(f.hx), HY = wy(f.hy) - 26;
+    this.efx('rune', HX, HY + 26, 120, { depth: 4 }); this.spellEfx(f, sp, X, Y, HX, HY);
     Snd.play('wave'); this.dim(sp.k === 'global' || sp.k === 'freeze' || f.s === 4 ? 1500 : 1000, f.s >= 3 ? .5 : .38);
     this.rune(HX, HY + 26, 1.3, col, 800, 'fx_magic_01');
     switch (sp.k) {
@@ -938,7 +981,7 @@ class Main extends Phaser.Scene {
         if (global) { const c = this.cameras.main; this.rune(c.scrollX + GW / 2, c.scrollY + GH / 2, 4, col, 1400, 'fx_magic_02'); }
         else this.rune(X, Y, sp.r, col, 1200, 'fx_magic_05');
         const tex = sp.k === 'freeze' ? 'fx_spark_04' : 'fx_flare_01';
-        for (const e of S.enemies) { const p = posAt(e.vd ?? e.d); if (!global && Math.hypot(p.x - f.x, p.y - f.y) > sp.r) continue; this.time.delayedCall(rnd(300), () => this.burst(wx(p.x), wy(p.y) - 14, tex, col, 10, 140, 600, .3)); }
+        for (const e of S.enemies) { const p = posAt(e.vd ?? e.d, e.ln || 0); if (!global && Math.hypot(p.x - f.x, p.y - f.y) > sp.r) continue; this.time.delayedCall(rnd(300), () => this.burst(wx(p.x), wy(p.y) - 14, tex, col, 10, 140, 600, .3)); }
         this.cameras.main.shake(500, .014); Snd.play(sp.k === 'freeze' ? 'freeze' : 'boom');
         if (sp.heal) this.fx({ k: 'heal' });
         break;
@@ -966,6 +1009,7 @@ class Main extends Phaser.Scene {
     switch (f.k) {
       case 'hshot': {
         const [tex, tint, sc] = HSHOT[f.h], [x1, y1, x2, y2] = f.a, X1 = wx(x1), Y1 = wy(y1) - 24, X2 = wx(x2), Y2 = wy(y2) - 14;
+        if (!f.c || Math.random() < .5) this.time.delayedCall(f.h === 'taro' ? 0 : 150, () => this.efx(f.h === 'taro' ? 'swordhit' : 'h_' + f.h, X2, Y2, f.h === 'taro' ? 70 : 52));
         if (f.h === 'taro') { const s = this.add.image(X2, Y2, tex).setTint(tint).setBlendMode(this.BL).setScale(sc * .5).setDepth(6000); s.rotation = Math.random() * 6; this.tweens.add({ targets: s, scale: sc, alpha: 0, angle: s.angle + 90, duration: 220, onComplete: () => s.destroy() }); Snd.play('thud'); }
         else this.proj(X1, Y1, X2, Y2, tex, tint, sc, 160, () => this.burst(X2, Y2, 'fx_spark_01', tint, 4, 70, 250, .12), f.h !== 'shino', f.h === 'shino');
         if (!f.c) Snd.play(f.h === 'shiro' ? 'ice' : 'pew');
@@ -974,7 +1018,7 @@ class Main extends Phaser.Scene {
       case 'shot': {
         const cfg = TSHOT[f.t] || ['fx_spark_01', 0xffffff, .2], [x1, y1, x2, y2] = f.a, X1 = wx(x1), Y1 = wy(y1) - 50, X2 = wx(x2), Y2 = wy(y2) - 14;
         this.recoil(f.tid);
-        this.proj(X1, Y1, X2, Y2, cfg[0], cfg[1], cfg[2], Math.min(260, 90 + Math.hypot(X2 - X1, Y2 - Y1) * .6), () => { if (f.boom) { this.shock(X2, Y2, f.boom, cfg[1]); this.burst(X2, Y2, 'fx_smoke_04', 0xcccccc, 5, 60, 500, .25); Snd.play('boom'); } }, f.t !== 0, f.t === 6);
+        this.proj(X1, Y1, X2, Y2, cfg[0], cfg[1], cfg[2], Math.min(260, 90 + Math.hypot(X2 - X1, Y2 - Y1) * .6), () => { if (f.t === 0 || f.t === 3) this.efx('t_arrow', X2, Y2, 40); if (f.boom) { this.efx('t_boom', X2, Y2 - 6, f.boom * CW * 2.6); this.shock(X2, Y2, f.boom, cfg[1]); this.burst(X2, Y2, 'fx_smoke_04', 0xcccccc, 5, 60, 500, .25); Snd.play('boom'); } }, f.t !== 0, f.t === 6);
         Snd.play(f.t === 1 || f.t === 2 ? 'thud' : f.t === 4 ? 'ice' : 'pew');
         break;
       }
@@ -996,16 +1040,16 @@ class Main extends Phaser.Scene {
         break;
       }
       case 'txt': this.floatText(wx(f.x), wy(f.y) - 30, f.s, f.c); break;
-      case 'build': { const X = wx(f.x + .5), Y = wy(f.y); this.burst(X, Y - 20, 'fx_star_04', 0xffe066, 12, 120, 500, .2); this.rune(X, Y, .7, 0xffe066, 600, 'fx_magic_01'); Snd.play(f.up ? 'up' : 'build'); if (f.up) this.floatText(X, Y - 70, 'Level Up!', '#ffe066', 13); break; }
+      case 'build': { const X = wx(f.x + .5), Y = wy(f.y); this.efx('build', X, Y, 90, { depth: 4 }); this.burst(X, Y - 20, 'fx_star_04', 0xffe066, 12, 120, 500, .2); this.rune(X, Y, .7, 0xffe066, 600, 'fx_magic_01'); Snd.play(f.up ? 'up' : 'build'); if (f.up) this.floatText(X, Y - 70, 'Level Up!', '#ffe066', 13); break; }
       case 'lvup': {
-        const v = this.heroSpr[f.p]; if (v) { this.rune(v.c.x, v.c.y, 1.4, 0xffd43b, 1200, 'fx_magic_04'); this.burst(v.c.x, v.c.y - 30, 'fx_star_04', 0xffe066, 24, 180, 700, .25); this.floatText(v.c.x, v.c.y - 70, `LEVEL ${f.lv}!`, '#ffe066', 16); }
+        const v = this.heroSpr[f.p]; if (v) this.efx('lvup', v.c.x, v.c.y - 40, 150); if (v) { this.rune(v.c.x, v.c.y, 1.4, 0xffd43b, 1200, 'fx_magic_04'); this.burst(v.c.x, v.c.y - 30, 'fx_star_04', 0xffe066, 24, 180, 700, .25); this.floatText(v.c.x, v.c.y - 70, `LEVEL ${f.lv}!`, '#ffe066', 16); }
         if (f.p === me) { Snd.play('up'); toast(f.sp ? `🎉 Lv${f.lv}！あたらしいまほう：${f.sp}` : `🎉 Lv${f.lv} にあがった！`, 2600); }
         break;
       }
       case 'hurt': { const now = this.time.now; if (now - lastHurt > 250) { lastHurt = now; this.cameras.main.shake(160, .008); Snd.play('hurt'); } if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) {} const c = this.castle(); this.burst(c.x, c.y - 40, 'fx_spark_01', 0xff6b6b, 8, 100); break; }
       case 'bubble': { const c = this.castle(); this.burst(c.x, c.y - 30, 'fx_spark_04', 0xa5d8ff, 6, 90); break; }
       case 'heal': { const c = this.castle(); this.rune(c.x, c.y, 2, 0xff8cc6, 1000, 'fx_magic_05'); for (let i = 0; i < 12; i++) this.time.delayedCall(i * 60, () => this.floatText(c.x + rnd(80) - 40, c.y - 30, '💖', '#ff8cc6', 18)); Snd.play('love'); break; }
-      case 'boss': this.burst(wx(f.x), wy(f.y) - 40, 'fx_flare_01', 0xff6b6b, 40, 300, 700, .4); this.cameras.main.shake(500, .02); break;
+      case 'boss': this.efx('boss', wx(f.x), wy(f.y) - 40, 200); this.burst(wx(f.x), wy(f.y) - 40, 'fx_flare_01', 0xff6b6b, 40, 300, 700, .4); this.cameras.main.shake(500, .02); break;
       case 'banner': {
         if (f.s.startsWith('Wave') && !f.s.includes('クリア')) Snd.play('wave');
         const c = this.cameras.main, t = this.text(GW / 2, GH * .35, f.s, f.big ? 26 : 22, f.big ? '#ffe066' : '#fff', 8).setScrollFactor(0).setDepth(9800).setScale(.4).setAlpha(0);
@@ -1014,10 +1058,10 @@ class Main extends Phaser.Scene {
         break;
       }
       case 'love': {
-        Snd.play('love'); this.dim(1600, .45); this.flash(0xff8cc6, .5, 1300);
+        Snd.play('love'); this.dim(1600, .45); { const c0 = this.cameras.main; this.efx('love', c0.scrollX + GW / 2, c0.scrollY + GH / 2, Math.max(GW, GH) * .8, { depth: 6200 }); } this.flash(0xff8cc6, .5, 1300);
         const c = this.cameras.main;
         for (let i = 0; i < 30; i++) { const t = this.add.text(c.scrollX + rnd(GW), c.scrollY + GH + 20 + rnd(120), ['💖', '💕', '💞', '💗'][rnd(4)], { fontSize: 18 + rnd(16) + 'px', padding: { x: 2, y: 2 } }).setDepth(9700); this.tweens.add({ targets: t, y: c.scrollY - 40, x: t.x + rnd(60) - 30, duration: 1400 + rnd(800), onComplete: () => t.destroy() }); }
-        for (const e of S.enemies) { const p = posAt(e.vd ?? e.d); this.burst(wx(p.x), wy(p.y) - 14, 'fx_star_01', 0xff8cc6, 8, 120, 600, .25); }
+        for (const e of S.enemies) { const p = posAt(e.vd ?? e.d, e.ln || 0); this.burst(wx(p.x), wy(p.y) - 14, 'fx_star_01', 0xff8cc6, 8, 120, 600, .25); }
         this.rune(c.scrollX + GW / 2, c.scrollY + GH / 2, 4, 0xff8cc6, 1500, 'fx_magic_04'); c.shake(400, .012);
         break;
       }
@@ -1026,11 +1070,12 @@ class Main extends Phaser.Scene {
       case 'msg': if (f.p === me || (S && S.solo)) toast(f.s, 2500); break;
       case 'restart': this.resetWorld(); break;
       case 'cutin': cutin(f); break;
+      case 'portals': PATHS.slice(0, f.n).forEach(P => { const a = P.pts[0], b = P.pts[1], x = wx(Math.max(.5, Math.min(MAP.cols - .5, a.x))), y = wy(Math.max(-1.6, a.y)); this.efx('rune', x, y, 110, { depth: 4, speed: .6 }); this.efx('boss', x, y - 20, 120); }); break;
       case 'heal2': { const X = wx(f.x), Y = wy(f.y) - 20; if (!this.cameras.main.worldView.contains(X, Y)) break; this.burst(X, Y, 'fx_spark_04', 0x69db7c, 6, 60, 600, .18); const t = this.text(X, Y - 14, '+', 16, '#69db7c', 4).setDepth(9500); this.tweens.add({ targets: t, y: Y - 40, alpha: 0, duration: 700, onComplete: () => t.destroy() }); break; }
       case 'shbreak': { const s2 = this.enemies.get(f.id); if (s2) { this.burst(s2.x, s2.y - 20, 'fx_spark_04', 0x74c0fc, 14, 160, 450, .22); Snd.play('ice'); } break; }
     }
   }
-  recoil(id) { const s = id && this.towers.get(id); if (!s || s.rec) return; s.rec = 1; this.tweens.add({ targets: s, scaleY: 1 / 1.5 * .9, duration: 60, yoyo: true, onComplete: () => s.rec = 0 }); }
+  recoil(id) { const s = id && this.towers.get(id); if (!s || s.rec) return; s.rec = 1; this.tweens.add({ targets: s, scaleY: TSC * .9, duration: 60, yoyo: true, onComplete: () => s.rec = 0 }); }
   update(time, delta) {
     if (!S || !PATH) return;
     const dt = Math.min(delta / 1000, .1);
