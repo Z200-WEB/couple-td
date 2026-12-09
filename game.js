@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id);
 const rnd = n => Math.floor(Math.random() * n);
 const PRE = 'ctd5-v1-';
-const V = "?v=8";
+const V = "?v=9";
 let MF = null, MAP = null, MAPW = 1274, MAPH = 927, PPU = 26, SN = .766, CS = .643, CW = 52, CH = 40;
 
 // ---------------- data ----------------
@@ -132,7 +132,7 @@ const sx = x => (2 * x - MAP.cx) * PPU + MAPW / 2;
 const sy = (x, y, h) => ((2 * y - MAP.cz) * SN - ((h ?? hAt(x, y)) - (MAP.cy || 0)) * CS) * PPU + MAPH / 2;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const PASS = { land: 1, ramp: 1, portal: 1, goal: 1 };
-const HWALK = { land: 1, ramp: 1, portal: 1, goal: 1, forest: 1 };
+const HWALK = { land: 1, ramp: 1, portal: 1 };
 function canmove(a, b) {
   if (!PASS[a.t] || !PASS[b.t]) return false;
   const dh = b.h - a.h;
@@ -470,7 +470,7 @@ const CASTLE = { x: 0, y: 0 };
 function moveEnemy(e, dt) {
   const E = EN[e.ty];
   const m = e.stunT > 0 ? 0 : (1 - e.slowF);
-  const sp = E.sp * m * e.spMul * SPD * (E.fly ? FLYK : 1);
+  const sp = E.sp * m * e.spMul * SPD * (E.fly ? FLYK : 1) * Math.sqrt((MAP.N || 16) / 16);
   e.at = 0;
   if (E.fly) {
     const dx = CASTLE.x - e.x, dy = CASTLE.y - e.y, L = Math.hypot(dx, dy) || 1;
@@ -1026,7 +1026,7 @@ function miniDraw() {
 
 // ---------------- Phaser scene ----------------
 let scene = null, GH = 640, GW = 480;
-const HSC = .8 / 1.5, TSC = 1.3 / 1.5, MSC = 1.1 / 1.5;
+const HSC = 1.0 / 1.5, TSC = 1.3 / 1.5, MSC = 1.3 / 1.5;
 const FONT = '"Zen Maru Gothic","M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif';
 const SPFX = {
   mike: [['meteor'], ['starhit'], ['rainbow', 'meteor'], ['hole', 'meteor'], ['nova', 'starhit']],
@@ -1086,7 +1086,7 @@ class Main extends Phaser.Scene {
     this.input.on('pointerup', p => { if (pinch) { if (!this.input.manager.pointers.some(q => q.isDown)) pinch = null; return; } if (down && !down.moved) onMapTap(p.worldX, p.worldY); down = null; });
     this.input.on('wheel', (p, o, dx, dy) => this.setZoom(cam.zoom * (dy > 0 ? .9 : 1.1)));
     window.addEventListener('resize', () => setTimeout(() => this.layout(), 60));
-    this.cameras.main.setZoom(.52);
+    this.cameras.main.setZoom(.7);
     this.layout();
     miniInit();
     const hp = $('heroRow'); hp.innerHTML = HKEYS.map(k => `<img src="p_${k}.webp${V}">`).join('');
@@ -1097,7 +1097,7 @@ class Main extends Phaser.Scene {
   setZoom(z) { const c = this.cameras.main, mn = Math.max(GW / MAPW / 1.5, GH / MAPH / 1.6, .3); c.setZoom(Math.max(mn, Math.min(1.3, z))); }
   layout() {
     const el = $('map'), w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
-    GW = Math.round(Math.max(420, Math.min(760, w * .62)));
+    GW = Math.round(Math.max(420, Math.min(1100, w * 1.08)));
     GH = Math.round(GW * h / w);
     this.scale.setGameSize(GW, GH); this.cameras.main.setSize(GW, GH); this.scale.refresh(); this.setZoom(this.cameras.main.zoom); if (window.W3D) W3D.resize(el);
   }
@@ -1307,7 +1307,7 @@ class Main extends Phaser.Scene {
     const im = this.add.image(x, y, 'fx_circle_03').setTint(tint).setBlendMode(this.BL).setDepth(6000).setScale(.05);
     this.tweens.add({ targets: im, scaleX: r * CW * 2 / 128, scaleY: r * CH * 2 / 128, alpha: 0, duration: 450, ease: 'Cubic.Out', onComplete: () => im.destroy() });
   }
-  flash(tint, a = .4, ms = 600) { const c = this.cameras.main, wv = c.worldView, r = this.add.rectangle(wv.centerX, wv.centerY, wv.width, wv.height, tint, a).setDepth(9000).setBlendMode(this.BL); this.tweens.add({ targets: r, alpha: 0, duration: ms, onComplete: () => r.destroy() }); }
+  flash(tint, a = .4, ms = 600) { return; const c = this.cameras.main, wv = c.worldView, r = this.add.rectangle(wv.centerX, wv.centerY, wv.width, wv.height, tint, a).setDepth(9000).setBlendMode(this.BL); this.tweens.add({ targets: r, alpha: 0, duration: ms, onComplete: () => r.destroy() }); }
   proj(x1, y1, x2, y2, tex, tint, sc, ms, onDone, spin = true, trail = false) {
     const im = this.add.image(x1, y1, tex).setTint(tint).setScale(sc).setBlendMode(this.BL).setDepth(6000);
     im.rotation = Math.atan2(y2 - y1, x2 - x1);
@@ -1327,48 +1327,46 @@ class Main extends Phaser.Scene {
   }
   viewC() { const wv = this.cameras.main.worldView; return { x: wv.centerX, y: wv.centerY, w: wv.width, h: wv.height }; }
   spellEfx(f, sp, X, Y, HX, HY) {
+    const tc = Phaser.Display.Color.Interpolate.ColorWithColor(Phaser.Display.Color.ValueToColor(sp.col), Phaser.Display.Color.ValueToColor(0xffffff), 100, 30), tcv = Phaser.Display.Color.GetColor(tc.r, tc.g, tc.b), E = (k, x, y, s, o = {}) => { const sp2 = this.efx(k, x, y, s, { tint: tcv, ...o }); if (sp2) sp2.setAlpha(.88); return sp2; };
     const M = SPFX[f.h] && SPFX[f.h][f.s]; if (!M) return;
     const R2 = (sp.r || 1.5) * CW * 2.6, [main, sub] = M;
     switch (sp.k) {
-      case 'nuke': if (sp.self) this.efx(main, HX, HY + 10, R2); else this.time.delayedCall(560, () => this.efx(main, X, Y - 10, R2)); break;
-      case 'rain': this.efx('rune', X, Y + 4, (sp.r + .5) * CW * 2.2, { depth: 4, speed: .5 }); for (let i = 0; i < f.c; i++) this.time.delayedCall(260 + i * 90, () => { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * sp.r; this.efx(main, X + Math.cos(a) * r * CW, Y + Math.sin(a) * r * CH - 10, 76); }); break;
-      case 'beam': { const [X2, Y2b] = P(f.x2, f.y2), Y2 = Y2b - 10, L = Math.hypot(X2 - HX, Y2 - HY), n = Math.max(3, Math.round(L / 42)); for (let i = 1; i <= n; i++) { const t = i / n; this.time.delayedCall(i * 35, () => this.efx(main, HX + (X2 - HX) * t, HY + (Y2 - HY) * t, sp.w * CW * 2.6)); } if (sub) this.time.delayedCall(n * 35, () => this.efx(sub, X2, Y2, sp.w * CW * 4)); break; }
-      case 'pull': this.efx(main, X, Y - 10, R2 * 1.1, { speed: .45 }); this.time.delayedCall(1500, () => this.efx(main, X, Y - 10, R2 * 1.1, { speed: .45 })); if (sub) this.time.delayedCall(2800, () => this.efx(sub, X, Y - 10, R2 * 1.2)); break;
-      case 'zone': for (let t = 0; t < (f.t || 5); t += .9) this.time.delayedCall(t * 1000, () => this.efx(main, X + rnd(30) - 15, Y + rnd(16) - 8 - 8, R2 * .8)); break;
-      case 'global': case 'freeze': { const c = this.cameras.main, vc = this.viewC(), glob = sp.k === 'global' || f.g; this.efx(main, glob ? vc.x : X, glob ? vc.y : Y - 10, glob ? Math.max(vc.w, vc.h) * .9 : R2, { depth: 6200 });
-        if (sub) for (const e of S.enemies) { if (!glob && Math.hypot(e.x - f.x, e.y - f.y) > sp.r) continue; const [ex, ey0] = P(e.px ?? e.x, e.py ?? e.y), ey = ey0 - 16; if (!c.worldView.contains(ex, ey)) continue; this.time.delayedCall(200 + rnd(400), () => this.efx(sub, ex, ey, 84)); } break; }
-      case 'heal': { const c = this.castle(); this.efx(main, c.x, c.y - 30, 220); break; }
-      case 'shield': { const c = this.castle(); this.efx(main, c.x, c.y - 30, 240); break; }
-      case 'buff': for (const v of this.heroSpr) this.efx(main, v.c.x, v.c.y - 30, 150); break;
-      case 'clone': this.efx(main, HX + 30, HY + 10, 120); break;
-      case 'chain': f.pts.slice(1).forEach(([x, y], i) => this.time.delayedCall(i * 60, () => { const [a, b] = P(x, y); this.efx(main, a, b - 20, 110); })); break;
+      case 'nuke': if (sp.self) E(main, HX, HY + 10, R2); else this.time.delayedCall(560, () => E(main, X, Y - 10, R2)); break;
+      case 'rain': for (let i = 0; i < f.c; i++) this.time.delayedCall(260 + i * 90, () => { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * sp.r; E(main, X + Math.cos(a) * r * CW, Y + Math.sin(a) * r * CH - 10, 76); }); break;
+      case 'beam': { const [X2, Y2b] = P(f.x2, f.y2), Y2 = Y2b - 10, L = Math.hypot(X2 - HX, Y2 - HY), n = Math.max(3, Math.round(L / 42)); for (let i = 1; i <= n; i++) { const t = i / n; this.time.delayedCall(i * 35, () => E(main, HX + (X2 - HX) * t, HY + (Y2 - HY) * t, sp.w * CW * 2.6)); } if (sub) this.time.delayedCall(n * 35, () => E(sub, X2, Y2, sp.w * CW * 4)); break; }
+      case 'pull': E(main, X, Y - 10, R2 * 1.1, { speed: .45 }); this.time.delayedCall(1500, () => E(main, X, Y - 10, R2 * 1.1, { speed: .45 })); if (sub) this.time.delayedCall(2800, () => E(sub, X, Y - 10, R2 * 1.2)); break;
+      case 'zone': for (let t = 0; t < (f.t || 5); t += .9) this.time.delayedCall(t * 1000, () => E(main, X + rnd(30) - 15, Y + rnd(16) - 8 - 8, R2 * .8)); break;
+      case 'global': case 'freeze': { const c = this.cameras.main, vc = this.viewC(), glob = sp.k === 'global' || f.g; if (!glob) E(main, glob ? sx(f.hx) : X, glob ? sy(f.hx, f.hy) - 40 : Y - 10, glob ? Math.min(vc.w, vc.h) * .55 : R2, { depth: 6200 });
+        if (sub) for (const e of S.enemies) { if (!glob && Math.hypot(e.x - f.x, e.y - f.y) > sp.r) continue; const [ex, ey0] = P(e.px ?? e.x, e.py ?? e.y), ey = ey0 - 16; if (!c.worldView.contains(ex, ey)) continue; this.time.delayedCall(200 + rnd(400), () => E(sub, ex, ey, 84)); } break; }
+      case 'heal': { const c = this.castle(); E(main, c.x, c.y - 30, 220); break; }
+      case 'shield': { const c = this.castle(); E(main, c.x, c.y - 30, 240); break; }
+      case 'buff': for (const v of this.heroSpr) E(main, v.c.x, v.c.y - 30, 150); break;
+      case 'clone': E(main, HX + 30, HY + 10, 120); break;
+      case 'chain': f.pts.slice(1).forEach(([x, y], i) => this.time.delayedCall(i * 60, () => { const [a, b] = P(x, y); E(main, a, b - 20, 110); })); break;
     }
   }
   spellFx(f) {
     const sp = HEROES[f.h].sp[f.s], col = sp.col, [X, Y] = P(f.x, f.y), HX = sx(f.hx), HY = sy(f.hx, f.hy) - 26;
-    this.efx('rune', HX, HY + 26, 120, { depth: 4 }); this.spellEfx(f, sp, X, Y, HX, HY);
-    Snd.play('wave'); this.dim(sp.k === 'global' || sp.k === 'freeze' || f.s === 4 ? 1500 : 1000, f.s >= 3 ? .5 : .38);
-    this.rune(HX, HY + 26, 1.3, col, 800, 'fx_magic_01');
-    const vc = this.viewC();
+    this.spellEfx(f, sp, X, Y, HX, HY); this.vfx3(f, sp);
+    Snd.play('wave'); if (f.s === 4) this.dim(1100, .16);
+        const vc = this.viewC();
     switch (sp.k) {
       case 'nuke':
-        this.rune(X, Y, sp.r, col, 900);
-        if (sp.self) {
+                if (sp.self) {
           for (let i = 0; i < 3; i++) this.time.delayedCall(i * 90, () => { const s = this.add.image(HX, HY + 20, f.h === 'taro' && sp.stun ? 'fx_scorch_02' : 'fx_slash_03').setTint(col).setBlendMode(this.BL).setDepth(6000).setScale(.3); this.tweens.add({ targets: s, angle: 360, scaleX: sp.r * CW * 2 / 128, scaleY: sp.r * CH * 2 / 128, alpha: 0, duration: 420, onComplete: () => s.destroy() }); });
           this.shock(HX, HY + 26, sp.r, col); this.burst(HX, HY + 20, 'fx_spark_06', col, 26, 220);
           if (sp.stun) { this.cameras.main.shake(350, .012); Snd.play('boom'); }
         } else {
           const tex = f.h === 'mike' ? 'fx_flare_01' : f.h === 'shino' ? 'fx_fire_01' : 'fx_light_03';
-          this.time.delayedCall(220, () => this.proj(X - 60, Y - 260, X, Y, tex, col, .7, 380, () => {
+          this.time.delayedCall(550, () => ((cb) => cb())(() => {
             Snd.play('boom'); this.shock(X, Y, sp.r * 1.2, col); this.burst(X, Y, 'fx_flare_01', col, 30, 260, 650, .4); this.burst(X, Y, 'fx_smoke_04', 0x9a8fb0, 10, 80, 900, .5);
-            this.burst(X, Y, 'fx_star_04', 0xffffff, 16, 300, 500, .2); this.cameras.main.shake(260, .012); this.flash(col, .25, 400);
-          }, f.h !== 'mike', true));
+            this.burst(X, Y, 'fx_star_04', 0xffffff, 16, 300, 500, .2); this.cameras.main.shake(260, .012);
+          }));
         }
         break;
       case 'rain': {
         const tex = { mike: 'fx_star_04', shiro: 'fx_spark_04', momo: 'fx_star_01', taro: 'fx_slash_02', shino: 'fx_twirl_02' }[f.h] || 'fx_star_04';
-        this.rune(X, Y, sp.r, col, 1400 + f.c * 90, 'fx_magic_04');
-        for (let i = 0; i < f.c; i++) this.time.delayedCall(250 + i * 90, () => { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * sp.r, tx = X + Math.cos(a) * r * CW, ty = Y + Math.sin(a) * r * CH; this.proj(tx + 30, ty - 200, tx, ty, tex, col, .3, 260, () => { this.burst(tx, ty, 'fx_spark_01', col, 8, 120, 350, .18); Snd.play('pop'); }, true, true); });
+
         break;
       }
       case 'beam': {
@@ -1394,8 +1392,7 @@ class Main extends Phaser.Scene {
         break;
       }
       case 'zone': {
-        this.rune(X, Y, sp.r, col, f.t * 1000, f.h === 'shiro' ? 'fx_magic_05' : 'fx_magic_03');
-        const em = this.add.particles(0, 0, f.h === 'shiro' ? 'fx_spark_04' : 'fx_flame_02', { x: { min: X - sp.r * CW * .8, max: X + sp.r * CW * .8 }, y: { min: Y - sp.r * CH * .8, max: Y + sp.r * CH * .8 },
+                const em = this.add.particles(0, 0, f.h === 'shiro' ? 'fx_spark_04' : 'fx_flame_02', { x: { min: X - sp.r * CW * .8, max: X + sp.r * CW * .8 }, y: { min: Y - sp.r * CH * .8, max: Y + sp.r * CH * .8 },
           speedY: f.h === 'shiro' ? { min: 40, max: 90 } : { min: -120, max: -60 }, lifespan: 700, scale: { start: f.h === 'shiro' ? .15 : .35, end: 0 }, alpha: { start: .9, end: 0 }, blendMode: this.BL, tint: col, frequency: 22 }).setDepth(6000);
         this.time.delayedCall(f.t * 1000, () => { em.stop(); this.time.delayedCall(800, () => em.destroy()); });
         break;
@@ -1403,8 +1400,6 @@ class Main extends Phaser.Scene {
       case 'global': case 'freeze': {
         const global = sp.k === 'global' || f.g;
         this.flash(col, .5, 900);
-        if (global) this.rune(vc.x, vc.y, 4, col, 1400, 'fx_magic_02');
-        else this.rune(X, Y, sp.r, col, 1200, 'fx_magic_05');
         const tex = sp.k === 'freeze' ? 'fx_spark_04' : 'fx_flare_01';
         for (const e of S.enemies) { if (!global && Math.hypot(e.x - f.x, e.y - f.y) > sp.r) continue; const [ex, ey] = P(e.px ?? e.x, e.py ?? e.y); this.time.delayedCall(rnd(300), () => this.burst(ex, ey - 14, tex, col, 10, 140, 600, .3)); }
         this.cameras.main.shake(500, .014); Snd.play(sp.k === 'freeze' ? 'freeze' : 'boom');
@@ -1412,12 +1407,11 @@ class Main extends Phaser.Scene {
         break;
       }
       case 'heal': this.fx({ k: 'heal' }); break;
-      case 'shield': { const c = this.castle(); this.rune(c.x, c.y, 2, col, 900, 'fx_magic_05'); this.burst(c.x, c.y - 30, 'fx_spark_04', col, 24, 160); Snd.play('freeze'); break; }
+      case 'shield': { const c = this.castle(); this.burst(c.x, c.y - 30, 'fx_spark_04', col, 24, 160); Snd.play('freeze'); break; }
       case 'buff': {
         this.flash(col, .2, 500); Snd.play('up');
         for (const s of this.towers.values()) this.burst(s.x, s.y - 40, 'fx_star_04', col, 6, 80, 600, .2);
-        for (const v of this.heroSpr) this.rune(v.c.x, v.c.y, 1.2, col, 1000, 'fx_magic_01');
-        break;
+        for (const v of this.heroSpr)         break;
       }
       case 'clone': this.burst(HX, HY, 'fx_smoke_04', 0x6a4cff, 14, 100, 700, .4); Snd.play('emo'); break;
       case 'chain': {
@@ -1427,6 +1421,29 @@ class Main extends Phaser.Scene {
         this.tweens.add({ targets: g, alpha: 0, duration: 380, onComplete: () => g.destroy() }); Snd.play('zap'); this.flash(col, .15, 250);
         break;
       }
+    }
+  }
+  vfx3(f, sp) {
+    if (!window.W3D || !W3D.vfx) return; const v = (k, o) => W3D.vfx(k, { col: sp.col, ...o }), h = f.h;
+    const wv = this.cameras.main.worldView, view = { x: (wv.centerX - MAPW / 2) / PPU / 2 + MAP.cx / 2, y: ((wv.centerY - MAPH / 2) / PPU / SN + MAP.cz) / 2, w: wv.width / PPU / 2, h: wv.height / PPU / SN / 2 };
+    v('circle', { x: f.hx, y: f.hy, r: 1.1, dur: 1 });
+    switch (sp.k) {
+      case 'nuke':
+        if (sp.self) v('shock', { x: f.hx, y: f.hy, r: sp.r, crack: !!sp.stun });
+        else if (h === 'shiro') v('shards', { x: f.x, y: f.y, r: sp.r, n: 12 });
+        else v('meteor', { x: f.x, y: f.y, r: sp.r });
+        break;
+      case 'rain': v('rain', { x: f.x, y: f.y, r: sp.r, n: Math.min(f.c, 16), size: h === 'shiro' ? .35 : .5 }); break;
+      case 'beam': v('beam', { x: f.hx, y: f.hy, x2: f.x2, y2: f.y2, w: sp.w, rainbow: h === 'mike' }); break;
+      case 'pull': v('vortex', { x: f.x, y: f.y, r: sp.r, dur: 3 }); break;
+      case 'zone': v('zone', { x: f.x, y: f.y, r: sp.r, dur: f.t || 5, fire: h !== 'shiro', pillar: h === 'shino' && sp.r < 2 }); break;
+      case 'global': v('global', { x: f.hx, y: f.hy, view, col2: { mike: 0xffb000, momo: 0xff6fb5 }[h] || sp.col }); break;
+      case 'freeze': if (f.g) { v('global', { x: f.hx, y: f.hy, view, col2: h === 'kuro' ? 0x8b5cf6 : 0x4dabf7 }); } else v('shards', { x: f.x, y: f.y, r: sp.r, n: 14 });
+        for (const e of S.enemies.slice(0, 24)) if (f.g || Math.hypot(e.x - f.x, e.y - f.y) <= sp.r) v('burst', { x: e.px ?? e.x, y: e.py ?? e.y, n: 8, spd: 2, up: 2, life: .6, size: .3 }); break;
+      case 'heal': case 'shield': v('aura', { x: 0, y: 0 }); break;
+      case 'buff': S.heroes.forEach(hh => v('aura', { x: hh.x, y: hh.y })); break;
+      case 'clone': v('smoke', { x: f.hx + .4, y: f.hy, col: 0x6a4cff }); break;
+      case 'chain': v('chain', { pts: f.pts.slice(1) }); break;
     }
   }
   castle() { return { x: sx(0), y: sy(0, 0) - 80 }; }
@@ -1449,7 +1466,7 @@ class Main extends Phaser.Scene {
       }
       case 'ring': { this.recoil(f.tid); const [X, Y] = P(f.x, f.y); this.shock(X, Y, f.r, f.c); Snd.play('ice'); break; }
       case 'zap': {
-        this.recoil(f.tid);
+        this.recoil(f.tid); if (window.W3D && W3D.vfx && Math.random() < .5) { const q = f.pts[1]; if (q) W3D.vfx('burst', { x: q[0], y: q[1], col: 0xffe066, n: 6, spd: 2.5, up: 2, life: .4, size: .25 }); }
         const g = this.add.graphics().setDepth(6000).setBlendMode(this.BL), Pp = f.pts.map(([x, y]) => { const [a, b] = P(x, y); return [a, b - 14]; });
         for (const [w, c] of [[6, 0xffe066], [2, 0xffffff]]) { g.lineStyle(w, c, 1); g.beginPath(); g.moveTo(Pp[0][0], Pp[0][1] - 30); for (let i = 1; i < Pp.length; i++) { const [a, b] = Pp[i - 1], [x, y] = Pp[i]; g.lineTo((a + x) / 2 + rnd(12) - 6, (b + y) / 2 + rnd(12) - 6); g.lineTo(x, y); } g.strokePath(); }
         this.tweens.add({ targets: g, alpha: 0, duration: 220, onComplete: () => g.destroy() }); Snd.play('zap');
@@ -1467,8 +1484,8 @@ class Main extends Phaser.Scene {
       case 'txt': { const [X, Y] = P(f.x, f.y); this.floatText(X, Y - 30, f.s, f.c); break; }
       case 'build': { const [X, Y] = P(f.x, f.y); if (!f.w) this.efx('build', X, Y, 90, { depth: 4 }); this.burst(X, Y - 20, 'fx_star_04', 0xffe066, f.w ? 6 : 12, 120, 500, .2); this.rune(X, Y, .7, 0xffe066, 600, 'fx_magic_01'); Snd.play(f.up ? 'up' : 'build'); if (f.up) this.floatText(X, Y - (f.w ? 40 : 70), 'Level Up!', '#ffe066', 13); break; }
       case 'broke': { const [X, Y] = P(f.x, f.y); this.burst(X, Y - 20, 'fx_smoke_04', 0xb8a68a, 14, 120, 800, .45); this.burst(X, Y - 20, 'fx_spark_06', 0xffd8a8, 10, 180, 500, .2); this.cameras.main.shake(200, .008); Snd.play('boom'); this.floatText(X, Y - 40, f.w ? 'かべがこわれた！' : 'タワーがこわれた！', '#ff8787', 12); break; }
-      case 'trapboom': { const [X, Y] = P(f.x, f.y); if (window.W3D) W3D.flash(f.x, f.y, 0xff8a30, 7, 500); this.efx('t_boom', X, Y - 10, 120); this.shock(X, Y, 1.25, 0xff922b); this.burst(X, Y, 'fx_smoke_04', 0x9a8f80, 8, 80, 700, .4); Snd.play('boom'); break; }
-      case 'lvup': {
+      case 'trapboom': { const [X, Y] = P(f.x, f.y); if (window.W3D && W3D.vfx) W3D.vfx('shock', { x: f.x, y: f.y, col: 0xff8a30, r: 1.2 }); if (window.W3D) W3D.flash(f.x, f.y, 0xff8a30, 7, 500); this.efx('t_boom', X, Y - 10, 120); this.shock(X, Y, 1.25, 0xff922b); this.burst(X, Y, 'fx_smoke_04', 0x9a8f80, 8, 80, 700, .4); Snd.play('boom'); break; }
+      case 'lvup': { if (window.W3D && W3D.vfx && S.heroes[f.p]) W3D.vfx('aura', { x: S.heroes[f.p].x, y: S.heroes[f.p].y, col: 0xffd43b });
         const v = this.heroSpr[f.p]; if (v) this.efx('lvup', v.c.x, v.c.y - 40, 150); if (v) { this.rune(v.c.x, v.c.y, 1.4, 0xffd43b, 1200, 'fx_magic_04'); this.burst(v.c.x, v.c.y - 30, 'fx_star_04', 0xffe066, 24, 180, 700, .25); this.floatText(v.c.x, v.c.y - 70, `LEVEL ${f.lv}!`, '#ffe066', 16); }
         if (f.p === me) { Snd.play('up'); toast(f.sp ? `🎉 Lv${f.lv}！あたらしいまほう：${f.sp}` : `🎉 Lv${f.lv} にあがった！`, 2600); }
         break;
@@ -1476,7 +1493,7 @@ class Main extends Phaser.Scene {
       case 'hurt': { const now = this.time.now; if (now - lastHurt > 250) { lastHurt = now; this.cameras.main.shake(160, .008); Snd.play('hurt'); } if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) {} const c = this.castle(); this.burst(c.x, c.y - 40, 'fx_spark_01', 0xff6b6b, 8, 100); $('hHeart').classList.remove('hit'); void $('hHeart').offsetWidth; $('hHeart').classList.add('hit'); break; }
       case 'bubble': { const c = this.castle(); this.burst(c.x, c.y - 30, 'fx_spark_04', 0xa5d8ff, 6, 90); break; }
       case 'heal': { const c = this.castle(); this.rune(c.x, c.y, 2, 0xff8cc6, 1000, 'fx_magic_05'); for (let i = 0; i < 12; i++) this.time.delayedCall(i * 60, () => this.floatText(c.x + rnd(80) - 40, c.y - 30, '💖', '#ff8cc6', 18)); Snd.play('love'); break; }
-      case 'boss': { const [X, Y] = P(f.x, f.y); this.efx('boss', X, Y - 40, 200); this.burst(X, Y - 40, 'fx_flare_01', 0xff6b6b, 40, 300, 700, .4); this.cameras.main.shake(500, .02); break; }
+      case 'boss': { const [X, Y] = P(f.x, f.y); if (window.W3D && W3D.vfx) { W3D.vfx('pillar', { x: f.x, y: f.y, col: 0xff3355, r: 1, hgt: 8 }); W3D.vfx('circle', { x: f.x, y: f.y, col: 0xff3355, r: 1.6 }); } this.efx('boss', X, Y - 40, 200); this.burst(X, Y - 40, 'fx_flare_01', 0xff6b6b, 40, 300, 700, .4); this.cameras.main.shake(500, .02); break; }
       case 'banner': {
         if (f.s.startsWith('Wave') && !f.s.includes('クリア')) Snd.play('wave');
         banner(f.s, f.big);
@@ -1484,8 +1501,9 @@ class Main extends Phaser.Scene {
         break;
       }
       case 'love': {
+        if (window.W3D && W3D.vfx && S.heroes[me]) { W3D.vfx('global', { x: S.heroes[me].x, y: S.heroes[me].y, col: 0xff8cc6, view: null }); }
         if (window.W3D && S.heroes[me]) W3D.flash(S.heroes[me].x, S.heroes[me].y, 0xff8cc6, 16, 1600, 6);
-        Snd.play('love'); this.dim(1600, .45); const vc = this.viewC(); this.efx('love', vc.x, vc.y, Math.max(vc.w, vc.h) * .8, { depth: 6200 }); this.flash(0xff8cc6, .5, 1300);
+        Snd.play('love'); this.dim(1600, .45); const vc = this.viewC(); this.efx('love', vc.x, vc.y, Math.min(vc.w, vc.h) * .6, { depth: 6200 }); this.flash(0xff8cc6, .5, 1300);
         const c = this.cameras.main;
         for (let i = 0; i < 30; i++) { const t = this.add.text(vc.x - vc.w / 2 + rnd(vc.w), vc.y + vc.h / 2 + 20 + rnd(120), ['💖', '💕', '💞', '💗'][rnd(4)], { fontSize: 18 + rnd(16) + 'px', padding: { x: 2, y: 2 } }).setDepth(9700); this.tweens.add({ targets: t, y: vc.y - vc.h / 2 - 40, x: t.x + rnd(60) - 30, duration: 1400 + rnd(800), onComplete: () => t.destroy() }); }
         for (const e of S.enemies) { const [X, Y] = P(e.px ?? e.x, e.py ?? e.y); this.burst(X, Y - 14, 'fx_star_01', 0xff8cc6, 8, 120, 600, .25); }
@@ -1560,7 +1578,7 @@ let w3dStage = -1;
 async function loadStage(id) {
   if (!MAP || MAP.stage !== id) setMap(id);
   if (scene) scene.onStage();
-  if (w3dStage !== id) { $('loading').classList.remove('hide'); $('loadTxt').textContent = `${STAGES[id].e} ${STAGES[id].n} をつくっているよ…`; try { await w3dReady; await W3D.build(MAP, THEMES[MAP.theme]); w3dStage = id; } catch (e) { console.error('w3d', e); } $('loading').classList.add('hide'); }
+  if (w3dStage !== id) { $('loading').classList.remove('hide'); $('loadTxt').textContent = `${STAGES[id].e} ${STAGES[id].n} をつくっているよ…`; try { await w3dReady; await W3D.build(MAP, THEMES[MAP.theme]); W3D.setGround((x, y) => Math.max(0, hAt(x, y))); w3dStage = id; } catch (e) { console.error('w3d', e); } $('loading').classList.add('hide'); }
 }
 const w3dReady = new Promise(res => { if (window.W3D) res(); else window.addEventListener('w3d-ready', () => res(), { once: true }); });
 fetch('manifest.json' + V).then(r => r.json()).then(m => {
@@ -1572,6 +1590,12 @@ $('bJoin').onclick = () => { const c = $('iCode').value.trim().toUpperCase(); if
 $('bSolo').onclick = solo;
 $('bBack').onclick = () => { if (peer) peer.destroy(); peer = null; conn = null; showLobby('lHome'); };
 $('bCredits').onclick = () => showLobby('credits');
+$('bRotate').onclick = async () => {
+  try { const el = document.documentElement; if (!document.fullscreenElement) await (el.requestFullscreen || el.webkitRequestFullscreen).call(el); } catch (e) {}
+  try { await screen.orientation.lock('landscape'); toast('よこむきに なったよ 📱'); } catch (e) { toast(/iPhone|iPad/.test(navigator.userAgent) ? '📱 iPhoneは スマホを よこにしてね（がめんロックをオフ）' : '📱 スマホを よこにしてね'); }
+  setTimeout(() => scene && scene.layout(), 300);
+};
+window.addEventListener('orientationchange', () => setTimeout(() => scene && scene.layout(), 350));
 $('bCredBack').onclick = () => showLobby('lHome');
 $('bShare').onclick = () => {
   const code = $('codeBig').textContent; if (!code) return;

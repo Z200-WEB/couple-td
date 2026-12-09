@@ -6,13 +6,15 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { vfxInit, vfx, vfxUpdate, vfxGround } from './vfx3d.js?v=9';
 
-const V = '?v=8';
+const V = '?v=9';
 const loader = new GLTFLoader();
 const cache = new Map();
 const S3 = Math.sqrt(3);
 const EL = 50 * Math.PI / 180, SN = Math.sin(EL), CS = Math.cos(EL);
 let renderer, scene, camera, composer, bloom, tilt, grade, sun, hemi, lights = [], water = null, holder = null, MAP = null, T = null;
+let lost = false, lastMap = null, lastTheme = null, mountEl = null;
 let atlas = null, matStd = null, matTree = null, quality = 2, slowFrames = 0, lastT = 0, uTime = { value: 0 };
 const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
 
@@ -22,7 +24,7 @@ function loadModel(name) {
 }
 // ---------- materials ----------
 const CLOUD = `
-float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float h21(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
 float fbm(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 4; i++) { v += a * vn(p); p *= 2.03; a *= .5; } return v; }`;
 function patch(mat, sway) {
@@ -93,7 +95,7 @@ function makeWater(map, theme) {
           vec3 shallow = uKind == 1 ? vec3(.78, .92, .98) : vec3(.25, .78, .86);
           col = mix(deep, shallow, smoothstep(.05, .55, sh));
           col *= .9 + wave * .25;
-          float spark = pow(max(0., vn(p * 2.4 + vec2(t * .9, t * .6)) * vn(p * 3.1 - t * .7) - .55) * 2.2, 3.) * (uKind == 1 ? .4 : 1.6);
+          float spark = min(.6, pow(max(0., vn(p * 2.4 + vec2(t * .9, t * .6)) * vn(p * 3.1 - t * .7) - .55) * 2.2, 3.) * (uKind == 1 ? .4 : 1.4));
           col += spark;
           float foam = smoothstep(.32, .44, sh + (w2 - .5) * .12) * (1. - smoothstep(.5, .62, sh));
           float bands = .5 + .5 * sin(sh * 40. - t * 2.2);
@@ -110,7 +112,7 @@ function makeWater(map, theme) {
 }
 // ---------- build ----------
 async function build(map, theme) {
-  MAP = map; T = theme;
+  MAP = map; T = theme; lastMap = map; lastTheme = theme;
   if (holder) { scene.remove(holder); holder.traverse(o => { if (o.isMesh) { o.geometry.dispose?.(); } }); }
   holder = new THREE.Group(); scene.add(holder);
   scene.background = new THREE.Color(theme.sky); scene.fog = null;
@@ -132,10 +134,10 @@ async function build(map, theme) {
   for (const [m, x, y, z, rot, s] of map.decor) add(m, x, y, z, rot, s);
   for (const [m, x, y, z, rot, s] of map.town) add(m, x, y, z, rot, s);
   const names = [...inst.keys()];
-  const models = await Promise.all(names.map(loadModel));
+  const models = await Promise.all(names.map(n => loadModel(n).catch(() => null)));
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), Sc = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   names.forEach((name, i) => {
-    const list = inst.get(name), root = models[i]; root.updateMatrixWorld(true);
+    const list = inst.get(name), root = models[i]; if (!root) return; root.updateMatrixWorld(true);
     const tree = /tree|cloud/.test(name), cloud = /cloud/.test(name), tile = /^hex_/.test(name);
     root.traverse(o => {
       if (!o.isMesh) return;
@@ -154,12 +156,15 @@ async function build(map, theme) {
 }
 // ---------- setup ----------
 function init(el) {
+  mountEl = el;
   renderer = new THREE.WebGLRenderer({ antialias: !isMobile, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isMobile ? 1.5 : 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isMobile ? 1.25 : 2));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   const cv = renderer.domElement; cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:0';
   el.prepend(cv);
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; console.warn('3D context lost'); }, false);
+  cv.addEventListener('webglcontextrestored', () => { lost = false; holder = null; if (lastMap) build(lastMap, lastTheme).catch(() => {}); }, false);
   scene = new THREE.Scene();
   camera = new THREE.OrthographicCamera(-10, 10, 10, -10, .1, 400);
   hemi = new THREE.HemisphereLight(0xffffff, 0x445533, .9); scene.add(hemi);
@@ -167,6 +172,7 @@ function init(el) {
   sun.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .02;
   scene.add(sun); scene.add(sun.target);
   for (let i = 0; i < 4; i++) { const l = new THREE.PointLight(0xffffff, 0, 9, 1.6); l.userData.until = 0; scene.add(l); lights.push(l); }
+  vfxInit(scene, camera, renderer);
   composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
   bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .32, .45, .86); composer.addPass(bloom);
@@ -174,7 +180,7 @@ function init(el) {
   tilt = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uAmt: { value: 1 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
     fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uAmt; varying vec2 vUv;
-      void main(){ float d = smoothstep(.28, .5, abs(vUv.y - .52)) * uAmt; vec2 px = d * 2.2 / uRes; vec4 c = texture2D(tDiffuse, vUv) * .2;
+      void main(){ float d = smoothstep(.33, .5, abs(vUv.y - .5)) * uAmt; vec2 px = d * 1.5 / uRes; vec4 c = texture2D(tDiffuse, vUv) * .2;
         c += (texture2D(tDiffuse, vUv + vec2(px.x, px.y)) + texture2D(tDiffuse, vUv - vec2(px.x, px.y)) + texture2D(tDiffuse, vUv + vec2(-px.x, px.y)) + texture2D(tDiffuse, vUv + vec2(px.x, -px.y))) * .14;
         c += (texture2D(tDiffuse, vUv + vec2(px.x * 2., 0.)) + texture2D(tDiffuse, vUv - vec2(px.x * 2., 0.)) + texture2D(tDiffuse, vUv + vec2(0., px.y * 2.)) + texture2D(tDiffuse, vUv - vec2(0., px.y * 2.))) * .06;
         gl_FragColor = c; }` });
@@ -195,7 +201,7 @@ function resize(el) {
 // view = { cx, cy, w, h } in Phaser logical pixels
 function render(view, dt) {
   if (!renderer || !MAP) return;
-  uTime.value += dt;
+  uTime.value = (uTime.value + dt) % 600; if (lost) return;
   const PPU = MAP.ppu, tx = (view.cx - MAP.w / 2) / PPU + MAP.cx, tz = MAP.cz + (view.cy - MAP.h / 2) / PPU / SN;
   const hw = view.w / PPU / 2, hh = view.h / PPU / 2;
   camera.left = -hw; camera.right = hw; camera.top = hh; camera.bottom = -hh; camera.updateProjectionMatrix();
@@ -207,6 +213,7 @@ function render(view, dt) {
   const now = performance.now();
   for (const l of lights) { if (l.intensity > 0) { const k = Math.max(0, (l.userData.until - now) / l.userData.dur); l.intensity = l.userData.max * k * k; if (k <= 0) l.intensity = 0; } }
   tilt.uniforms.uAmt.value = Math.min(1, Math.max(0, (hw - 3) / 5));
+  vfxUpdate(Math.min(dt, .05), view);
   composer.render();
   // adaptive quality
   if (lastT) { const f = now - lastT; if (f > 34) slowFrames++; else slowFrames = Math.max(0, slowFrames - 1); if (slowFrames > 90 && quality > 0) { quality--; slowFrames = 0; applyQuality(); } }
@@ -220,8 +227,8 @@ function applyQuality() {
 function flash(x, y, col, power = 6, dur = 600, h = 1.6) {
   if (!renderer) return; const now = performance.now();
   const l = lights.reduce((a, b) => (a.userData.until < b.userData.until ? a : b));
-  l.color.set(col); l.position.set(2 * x, h + 1.2, 2 * y); l.userData.max = power; l.userData.dur = dur; l.userData.until = now + dur; l.intensity = power; l.distance = 7 + power;
+  l.color.set(col); l.position.set(2 * x, h + 1.2, 2 * y); power = Math.min(power, 9); l.userData.max = power; l.userData.dur = dur; l.userData.until = now + dur; l.intensity = power; l.distance = 7 + power;
 }
-const W3D = { init, build, render, resize, flash, get quality() { return quality; } };
+const W3D = { _sc: () => scene, stats: () => ({ children: scene.children.length, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, calls: renderer.info.render.calls }), init, build, render, resize, flash, vfx, setGround: f => vfxGround(f), get lost() { return lost; }, get quality() { return quality; } };
 window.W3D = W3D;
 window.dispatchEvent(new Event('w3d-ready'));

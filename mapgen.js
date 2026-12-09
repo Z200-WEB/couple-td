@@ -1,10 +1,10 @@
 'use strict';
 // ===== deterministic hex-island generator (shared by host & guest) =====
 const STAGES = [
-  { id: 0, n: 'みどりのしま', e: '🌿', seed: 11, N: 13, waves: 20, theme: 'grass', hp: .85, desc: 'はじめてのぼうけん。のどかな くさはらのしま' },
-  { id: 1, n: 'こおりのしま', e: '❄️', seed: 27, N: 15, waves: 30, theme: 'snow', hp: 1.0, desc: 'ゆきとこおりのしま。そらのてきが おおい' },
-  { id: 2, n: 'さばくのしま', e: '🏜️', seed: 43, N: 16, waves: 40, theme: 'desert', hp: 1.1, desc: 'ひろいさばく。みちが ながくて まよいやすい' },
-  { id: 3, n: 'かざんのしま', e: '🌋', seed: 58, N: 16, waves: 50, theme: 'volcano', hp: 1.2, desc: 'マグマにかこまれた さいごのしま。ドラゴンがまつ' },
+  { id: 0, n: 'みどりのしま', e: '🌿', seed: 11, N: 22, waves: 20, theme: 'grass', hp: .85, desc: 'はじめてのぼうけん。のどかな くさはらのしま' },
+  { id: 1, n: 'こおりのしま', e: '❄️', seed: 27, N: 25, waves: 30, theme: 'snow', hp: 1.15, desc: 'ゆきとこおりのしま。そらのてきが おおい' },
+  { id: 2, n: 'さばくのしま', e: '🏜️', seed: 43, N: 27, waves: 40, theme: 'desert', hp: 1.3, desc: 'ひろいさばく。みちが ながくて まよいやすい' },
+  { id: 3, n: 'かざんのしま', e: '🌋', seed: 58, N: 28, waves: 50, theme: 'volcano', hp: 1.5, desc: 'マグマにかこまれた さいごのしま。ドラゴンがまつ' },
 ];
 const THEMES = {
   grass: { grass: [[150, 214, 96], [70, 140, 62]], side: 0xffffff, water: 'sea', sky: 0x8fd3ff, fog: 0xbfe6ff, sun: 0xfff1d6, sunI: 2.6, amb: 0.9, hemiG: 0x5a7a3a, trees: ['trees_A_large', 'trees_B_large', 'trees_A_medium', 'trees_B_medium'], mtn: ['mountain_A_grass_trees', 'mountain_B_grass_trees', 'mountain_C_grass', 'hills_A_trees'], small: ['rock_single_A', 'rock_single_B', 'tree_single_A', 'tree_single_B', 'hill_single_A'], forests: 1, mtns: 1 },
@@ -52,7 +52,7 @@ function genMap(stage) {
     }
   };
   const cands = land().filter(o => hd(o.q, o.r) >= 4 && hd(o.q, o.r) <= N - 1);
-  const area = (N / 16) ** 2;
+  const area = (N / 16) ** 2 * .9;
   for (let i = 0; i < Math.round(30 * area * T.forests); i++) blob(pick(cands), ri(2, 7), 'forest');
   for (let i = 0; i < Math.round(11 * area * T.mtns); i++) { const hi = cands.filter(o => o.h === 2 && o.t === 'land'); blob(pick(hi.length ? hi : cands), ri(1, 3), 'mtn'); }
   for (const o of land()) if (hd(o.q, o.r) <= 2) o.t = 'goal';
@@ -81,9 +81,9 @@ function genMap(stage) {
   const put = (arr, m, x, y, z, rot = 0, s = 1) => arr.push([m, +x.toFixed(3), +y.toFixed(3), +z.toFixed(3), rot, s]);
   for (const o of all) {
     const [x, z] = wxz(o.q, o.r), top = o.h;
-    if (o.t === 'forest') put(decor, pick(T.trees), x, top, z, ri(0, 5) * 60, 1);
-    else if (o.t === 'mtn') put(decor, pick(T.mtn), x, top, z, ri(0, 5) * 60, 1);
-    else if (o.t === 'land' && R() < .1) put(decor, pick(T.small), x + R() * 1.1 - .55, top, z + R() * 1.1 - .55, ri(0, 5) * 60, .8);
+    if (o.t === 'forest') { put(decor, pick(T.trees), x, top, z, ri(0, 5) * 60, 1.55 + R() * .35); if (R() < .6) put(decor, pick(T.trees), x + R() * 1.2 - .6, top, z + R() * 1.2 - .6, ri(0, 5) * 60, 1.1 + R() * .4); }
+    else if (o.t === 'mtn') put(decor, pick(T.mtn), x, top, z, ri(0, 5) * 60, 1.3 + R() * .3);
+    else if (o.t === 'land' && R() < .08) put(decor, pick(T.small), x + R() * 1.1 - .55, top, z + R() * 1.1 - .55, ri(0, 5) * 60, 1.1);
     else if (o.t === 'water' && R() < .06 && T.water === 'sea' && nbrs(o).some(n => n.t !== 'water' && n.t !== 'sea')) put(decor, pick(['waterlily_A', 'waterlily_B', 'waterplant_A']), x + R() * .8 - .4, -.45, z + R() * .8 - .4, ri(0, 359), .8);
   }
   const ring = all.filter(o => hd(o.q, o.r) === 2).sort((A, B) => A.q - B.q || A.r - B.r);
