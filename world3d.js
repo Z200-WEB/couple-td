@@ -9,16 +9,16 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { vfxInit, vfx, vfxUpdate, vfxGround } from './vfx3d.js?v=18';
-import * as U from './units3d.js?v=21';
+import * as U from './units3d.js?v=22';
 
-const V = '?v=19';
+const V = '?v=22';
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map();
 const S3 = Math.sqrt(3);
 const EL = 50 * Math.PI / 180, SN = Math.sin(EL), CS = Math.cos(EL);
 let gtao = null, renderer, scene, camera, composer, bloom, tilt, grade, sun, hemi, lights = [], water = null, holder = null, MAP = null, T = null;
 let lost = false, lastMap = null, lastTheme = null, mountEl = null;
-let atlas = null, matStd = null, matTree = null, quality = 2, slowFrames = 0, lastT = 0, uTime = { value: 0 };
+let atlas = null, matStd = null, matTree = null, quality = 3, slowFrames = 0, lastT = 0, qWin = [], qHold = 0, fpsEl = null, uTime = { value: 0 };
 const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
 
 const natureP = {};
@@ -190,13 +190,13 @@ function makeFalls(map, grp) {
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
     fragmentShader: `uniform float uTime; uniform float uA; varying vec2 vUv; ${CLOUD}
       void main(){ float t = uTime; float n = vn(vec2(vUv.x * 9., vUv.y * 2.5 + t * 2.6)) * .6 + vn(vec2(vUv.x * 21., vUv.y * 5. + t * 3.4)) * .4;
-        vec3 c = mix(vec3(.45,.78,.95), vec3(1.), smoothstep(.45, .8, n)); c = mix(c, vec3(1.), smoothstep(.2, 0., vUv.y) * .8);
+        vec3 c = mix(vec3(.45,.78,.95), vec3(1.), smoothstep(.45, .8, n)); c = mix(c, vec3(1.), (1. - smoothstep(0., .2, vUv.y)) * .8);
         float a = smoothstep(0., .18, vUv.x) * smoothstep(1., .82, vUv.x) * (.75 + n * .25) * smoothstep(1., .93, vUv.y);
         gl_FragColor = vec4(c, a); }` });
   const foam = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
     fragmentShader: `uniform float uTime; uniform float uA; varying vec2 vUv; ${CLOUD}
-      void main(){ vec2 p = vUv - .5; float r = length(p) * 2.; float n = vn(p * 9. + vec2(0., -uTime * 1.5)) ; float a = smoothstep(1., .3, r) * smoothstep(.25, .6, n + (1. - r) * .4); gl_FragColor = vec4(vec3(1.), a * .9); }` });
+      void main(){ vec2 p = vUv - .5; float r = length(p) * 2.; float n = vn(p * 9. + vec2(0., -uTime * 1.5)) ; float a = (1. - smoothstep(.3, 1., r)) * smoothstep(.25, .6, n + (1. - r) * .4); gl_FragColor = vec4(vec3(1.), a * .9); }` });
   for (const [x, h, z, ang] of map.falls || []) {
     const H = h - WATER_Y + .15, pl = new THREE.Mesh(new THREE.PlaneGeometry(1.7, H, 1, 1), mat);
     pl.position.set(x + Math.sin(ang) * .35, WATER_Y + H / 2 - .05, z + Math.cos(ang) * .35); pl.rotation.y = ang; pl.rotateX(-.12); pl.renderOrder = 6; grp.add(pl);
@@ -347,8 +347,13 @@ function init(el) {
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
     fragmentShader: `uniform sampler2D tDiffuse; uniform vec3 uTint; varying vec2 vUv;
       void main(){ vec4 c = texture2D(tDiffuse, vUv); vec3 g = c.rgb * uTint; float l = dot(g, vec3(.299,.587,.114)); g = mix(vec3(l), g, 1.12); g = (g - .5) * 1.05 + .5;
-        float v = smoothstep(.95, .35, length((vUv - .5) * vec2(1.1, 1.))); g *= mix(.78, 1., v); gl_FragColor = vec4(g, 1.); }` });
+        float v = 1. - smoothstep(.35, .95, length((vUv - .5) * vec2(1.1, 1.))); g *= mix(.78, 1., v); gl_FragColor = vec4(g, 1.); }` });
   composer.addPass(grade);
+  // start at the level this device settled on last time (or ?q=0..3 to force)
+  let q0 = 3; try { const v = localStorage.getItem('ctd-q'); if (v !== null) q0 = +v; } catch (e) {}
+  const qm = location.search.match(/[?&]q=(\d)/); if (qm) q0 = +qm[1];
+  if (q0 < 3) { quality = q0; applyQuality(); }
+  if (/[?&]fps/.test(location.search)) { fpsEl = document.createElement('div'); fpsEl.style.cssText = 'position:fixed;left:50%;top:4px;transform:translateX(-50%);z-index:99;font:700 11px monospace;color:#9f9;background:#000a;padding:2px 8px;border-radius:8px;pointer-events:none'; document.body.appendChild(fpsEl); }
   resize(el);
 }
 function resize(el) {
@@ -374,10 +379,20 @@ function render(view, dt) {
   vfxUpdate(Math.min(dt, .05), view); updateBirds(uTime.value);
   composer.render();
   // adaptive quality
-  if (lastT) { const f = now - lastT; if (f > 34) slowFrames++; else slowFrames = Math.max(0, slowFrames - 1); if (slowFrames > 90 && quality > 0) { quality--; slowFrames = 0; applyQuality(); } }
+  if (lastT) {
+    const f = now - lastT;
+    if (f < 250 && now > qHold) { // ignore tab switches / loading hitches
+      qWin.push(f); if (qWin.length >= 120) { // ~2s window
+        const avg = qWin.reduce((x, y) => x + y) / qWin.length; qWin.length = 0;
+        if (avg > 28 && quality > 0) { quality--; applyQuality(); qHold = now + 2500; try { localStorage.setItem('ctd-q', quality); } catch (e) {} }
+        if (fpsEl) fpsEl.textContent = `${Math.round(1000 / avg)} fps · Q${quality} · ${renderer.info.render.calls} calls · ${(renderer.info.render.triangles / 1000).toFixed(0)}k tris`;
+      }
+    }
+  }
   lastT = now;
 }
 function applyQuality() {
+  if (quality <= 2 && gtao) gtao.enabled = false;
   if (quality <= 1) { bloom.enabled = false; tilt.enabled = false; if (gtao) gtao.enabled = false; }
   if (quality <= 0) { renderer.setPixelRatio(1); renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); const el = renderer.domElement.parentElement; resize(el); }
 }

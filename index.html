@@ -260,6 +260,11 @@ button:active:not(:disabled){transform:translateY(2px) scale(.9);transition-dura
 @keyframes cmb{0%{opacity:1}75%{opacity:1;transform:translateX(-50%) translateY(0)}100%{opacity:0;transform:translateX(-50%) translateY(-24px)}}
 @keyframes cmbN{0%{transform:scale(2.2) rotate(-8deg);opacity:.2}60%{transform:scale(.88) rotate(2deg)}100%{transform:scale(1)}}
 @media (orientation:landscape) and (max-height:430px){#combo{top:14%}#combo .n{font-size:40px}}
+#finger{position:fixed;z-index:30;pointer-events:none;font-size:46px;line-height:1;opacity:0;transform:translate(-30%,10%);filter:drop-shadow(0 4px 4px #0009);transition:left .35s cubic-bezier(.34,1.6,.5,1),top .35s cubic-bezier(.34,1.6,.5,1),opacity .2s}
+#finger.on{opacity:1;animation:tapf 1.1s ease-in-out infinite}
+#finger.on:after{content:"";position:absolute;left:30%;top:-10%;width:34px;height:34px;margin:-17px;border-radius:50%;border:3px solid #fff;animation:tapr 1.1s ease-out infinite}
+@keyframes tapf{0%,100%{transform:translate(-30%,22%) scale(1)}45%{transform:translate(-30%,6%) scale(.9)}}
+@keyframes tapr{0%,40%{opacity:0;transform:scale(.3)}50%{opacity:.9}100%{opacity:0;transform:scale(1.6)}}
 </style>
 </head>
 <body>
@@ -346,16 +351,17 @@ button:active:not(:disabled){transform:translateY(2px) scale(.9);transition-dura
 <div id="cards" class="hide"><div class="ch">🃏 カードを 1まい えらんでね</div><div id="cardRow"></div><div id="cardWait" class="hide"></div></div>
 <div id="toast"></div>
 <div id="combo"></div>
+<div id="finger">👆</div>
 <div id="cutin"><div class="band"></div><div class="lines"></div><img alt=""><div class="nm"></div></div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three.quarks":"https://cdn.jsdelivr.net/npm/three.quarks@0.15.7/dist/three.quarks.esm.min.js","quarks.core":"https://cdn.jsdelivr.net/npm/quarks.core@0.15.7/dist/quarks.core.esm.js"}}</script>
-<script type="module" src="world3d.js?v=21"></script>
+<script type="module" src="world3d.js?v=22"></script>
 <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js"></script>
 <script src="mapgen.js?v=19"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script src="icons.js?v=12"></script>
 <script src="sound.js?v=13"></script>
-<script src="game.js?v=20"></script>
+<script src="game.js?v=21"></script>
 <script>
 document.getElementById('bSpeed').innerHTML = gi('fast');
 document.getElementById('bGift').innerHTML = gi('gift');

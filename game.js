@@ -1028,7 +1028,7 @@ function miniDraw() {
 }
 
 // ---------------- Phaser scene ----------------
-let scene = null, GH = 640, GW = 480;
+let scene = null, GH = 640, GW = 480, RS = 1; // RS: canvas pixels per CSS pixel-ish → crisp text on retina
 const HSC = 1.0 / 1.5, TSC = 1.3 / 1.5, MSC = 1.3 / 1.5;
 const FONT = '"Zen Maru Gothic","M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif';
 const SPFX = {
@@ -1078,31 +1078,32 @@ class Main extends Phaser.Scene {
     const cam = this.cameras.main;
     this.input.on('pointerdown', p => {
       const ps = this.input.manager.pointers.filter(q => q.isDown);
-      if (ps.length >= 2) { pinch = { d: Phaser.Math.Distance.Between(ps[0].x, ps[0].y, ps[1].x, ps[1].y), z: cam.zoom }; down = null; return; }
+      if (ps.length >= 2) { pinch = { d: Phaser.Math.Distance.Between(ps[0].x, ps[0].y, ps[1].x, ps[1].y), z: this.lz }; down = null; return; }
       down = { x: p.x, y: p.y, sx: cam.scrollX, sy: cam.scrollY, moved: false };
     });
     this.input.on('pointermove', p => {
       const ps = this.input.manager.pointers.filter(q => q.isDown);
       if (pinch && ps.length >= 2) { const d = Phaser.Math.Distance.Between(ps[0].x, ps[0].y, ps[1].x, ps[1].y); this.setZoom(pinch.z * d / pinch.d); return; }
-      if (!down || !p.isDown) return; const dx = p.x - down.x, dy = p.y - down.y; if (Math.hypot(dx, dy) > 10) down.moved = true; if (down.moved) { this.follow = false; cam.setScroll(down.sx - dx / cam.zoom, down.sy - dy / cam.zoom); }
+      if (!down || !p.isDown) return; const dx = p.x - down.x, dy = p.y - down.y; if (Math.hypot(dx, dy) > 10 * RS) down.moved = true; if (down.moved) { this.follow = false; cam.setScroll(down.sx - dx / cam.zoom, down.sy - dy / cam.zoom); }
     });
     this.input.on('pointerup', p => { if (pinch) { if (!this.input.manager.pointers.some(q => q.isDown)) pinch = null; return; } if (down && !down.moved) onMapTap(p.worldX, p.worldY); down = null; });
-    this.input.on('wheel', (p, o, dx, dy) => this.setZoom(cam.zoom * (dy > 0 ? .9 : 1.1)));
+    this.input.on('wheel', (p, o, dx, dy) => this.setZoom(this.lz * (dy > 0 ? .9 : 1.1)));
     window.addEventListener('resize', () => setTimeout(() => this.layout(), 60));
-    this.cameras.main.setZoom(.8);
+    this.lz = .8; this.cameras.main.setZoom(.8 * RS);
     this.layout();
     miniInit();
     const hp = $('heroRow'); hp.innerHTML = HKEYS.map(k => `<img src="p_${k}.webp${V}">`).join('');
   }
   onStage() {
-    this.cameras.main.setBounds(-MAPW * .25, -MAPH * .3, MAPW * 1.5, MAPH * 1.6); this.setZoom(this.cameras.main.zoom); miniBase(); this.portalN = -1;
+    this.cameras.main.setBounds(-MAPW * .25, -MAPH * .3, MAPW * 1.5, MAPH * 1.6); this.setZoom(this.lz); miniBase(); this.portalN = -1;
   }
-  setZoom(z) { const c = this.cameras.main, mn = Math.max(GW / MAPW / 1.5, GH / MAPH / 1.6, .3); c.setZoom(Math.max(mn, Math.min(2.2, z))); }
+  setZoom(z) { const c = this.cameras.main, mn = Math.max(GW / MAPW / 1.5 / RS, GH / MAPH / 1.6 / RS, .3); this.lz = Math.max(mn, Math.min(2.2, z)); c.setZoom(this.lz * RS); }
   layout() {
     const el = $('map'), w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
-    GW = Math.round(Math.max(420, Math.min(1100, w * 1.08)));
+    const base = Math.max(420, Math.min(1100, w * 1.08)), dpr = Math.min(window.devicePixelRatio || 1, /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 1.75 : 2);
+    RS = Math.max(1, Math.min(2.2, w * dpr / base, 2000 / base)); GW = Math.round(base * RS);
     GH = Math.round(GW * h / w);
-    this.scale.setGameSize(GW, GH); this.cameras.main.setSize(GW, GH); this.scale.refresh(); this.setZoom(this.cameras.main.zoom); if (window.W3D) W3D.resize(el);
+    this.scale.setGameSize(GW, GH); this.cameras.main.setSize(GW, GH); this.scale.refresh(); this.setZoom(this.lz || .8); if (window.W3D) W3D.resize(el);
   }
   resetWorld() {
     if (U3()) { U3().monsterClear(); U3().towersClear(); }
@@ -1263,7 +1264,7 @@ class Main extends Phaser.Scene {
       const a = Math.atan2(Y - cyw, X - cxw), b = Math.round(a / (Math.PI / 8)); const o = bins.get(b) || { a: 0, n: 0, boss: 0 }; o.a += a; o.n++; o.boss |= EN[e.ty].boss ? 1 : 0; bins.set(b, o);
     }
     for (const o of bins.values()) {
-      const z = c.zoom, a = o.a / o.n, ux = Math.cos(a), uy = Math.sin(a), hw = wv.width / 2 - 24 / z, hh = wv.height / 2 - 24 / z, k = Math.min(hw / Math.abs(ux || 1e-6), hh / Math.abs(uy || 1e-6));
+      const z = c.zoom, a = o.a / o.n, ux = Math.cos(a), uy = Math.sin(a), hw = wv.width / 2 - 24 * RS / z, hh = wv.height / 2 - 24 * RS / z, k = Math.min(hw / Math.abs(ux || 1e-6), hh / Math.abs(uy || 1e-6));
       const X = cxw + ux * k, Y = cyw + uy * k, s = (11 + Math.min(8, o.n)) / z, col = o.boss ? 0xff2d55 : 0xff6b6b;
       const pts = [{ x: X + ux * s, y: Y + uy * s }, { x: X - uy * s * .7 - ux * s * .4, y: Y + ux * s * .7 - uy * s * .4 }, { x: X + uy * s * .7 - ux * s * .4, y: Y - ux * s * .7 - uy * s * .4 }];
       g.fillStyle(0x2b2238, .85).fillCircle(X - ux * 6 / z, Y - uy * 6 / z, s * .9); g.fillStyle(col, .95).fillPoints(pts, true); g.lineStyle(2, 0xffffff, .9).strokePoints(pts, true);
@@ -1275,7 +1276,7 @@ class Main extends Phaser.Scene {
       if (v) v.c.destroy();
       const M = MF.heroes[k], spr = this.add.sprite(0, 0, 'h_' + k).setOrigin(M.origin[0], M.origin[1]).setScale(HSC);
       const ring = this.add.image(0, 0, 'fx_circle_03').setScale(.28, .12).setTint(i === me ? 0xff7aa8 : 0x9b7bff).setAlpha(.9);
-      const tag = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '11px', fontStyle: '900', color: '#fff', stroke: '#2b2238', strokeThickness: 4 }).setOrigin(.5, 1);
+      const tag = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '12px', fontStyle: '900', color: '#fff', stroke: '#2b2238', strokeThickness: 4, resolution: 3 }).setOrigin(.5, 1);
       const c = this.add.container(0, 0, [ring, spr, tag]);
       v = this.heroSpr[i] = { k, c, spr, ring, tag }; tag.y = -M.fh * HSC * M.origin[1] + 8;
     }
@@ -1336,7 +1337,7 @@ class Main extends Phaser.Scene {
     if (trail) { em = this.add.particles(0, 0, tex, { follow: im, scale: { start: sc * .7, end: 0 }, alpha: { start: .8, end: 0 }, lifespan: 260, frequency: 30, blendMode: this.BL, tint }).setDepth(5999); }
     this.tweens.add({ targets: im, x: x2, y: y2, angle: spin ? im.angle + 540 : im.angle, duration: ms, ease: 'Linear', onComplete: () => { im.destroy(); if (em) { em.stop(); this.time.delayedCall(300, () => em.destroy()); } onDone && onDone(); } });
   }
-  text(x, y, s, size = 16, col = '#fff', stroke = 6) { return this.add.text(x, y, s, { fontFamily: FONT, fontSize: size + 'px', fontStyle: '900', color: col, stroke: '#2b2238', strokeThickness: stroke, padding: { x: 4, y: 4 }, align: 'center' }).setOrigin(.5); }
+  text(x, y, s, size = 16, col = '#fff', stroke = 6) { return this.add.text(x, y, s, { fontFamily: FONT, fontSize: size + 'px', fontStyle: '900', color: col, stroke: '#2b2238', strokeThickness: stroke, padding: { x: 4, y: 4 }, align: 'center', resolution: Math.min(3, Math.max(1.5, RS * 1.3)) }).setOrigin(.5); }
   floatText(x, y, s, c = '#fff', size = 15) { const t = this.text(x, y, s, size, c, 5).setDepth(9500).setScale(.6); this.tweens.add({ targets: t, scale: 1, duration: 180, ease: 'Back.Out' }); this.tweens.add({ targets: t, y: y - 36, alpha: 0, delay: 400, duration: 800, onComplete: () => t.destroy() }); }
   efx(k, x, y, size, o = {}) {
     if (!MF.efx || !MF.efx[k]) return null;
@@ -1534,7 +1535,7 @@ class Main extends Phaser.Scene {
         this.rune(vc.x, vc.y, 4, 0xff8cc6, 1500, 'fx_magic_04'); c.shake(400, .012);
         break;
       }
-      case 'emo': { Snd.play('emo'); const wv = this.cameras.main.worldView, z = this.cameras.main.zoom; const x = wv.x + wv.width * (f.p === me ? .7 : .3); const t = this.add.text(x, wv.bottom - 20, (S.heroes[f.p] ? HEROES[S.heroes[f.p].k].e : '') + f.s, { fontSize: '40px', padding: { x: 6, y: 6 } }).setOrigin(.5).setScale(1 / z).setDepth(9900); this.tweens.add({ targets: t, y: wv.y + wv.height * .35, duration: 1600, ease: 'Sine.Out' }); this.tweens.add({ targets: t, alpha: 0, delay: 1300, duration: 500, onComplete: () => t.destroy() }); break; }
+      case 'emo': { Snd.play('emo'); const wv = this.cameras.main.worldView, z = this.cameras.main.zoom; const x = wv.x + wv.width * (f.p === me ? .7 : .3); const t = this.add.text(x, wv.bottom - 20, (S.heroes[f.p] ? HEROES[S.heroes[f.p].k].e : '') + f.s, { fontSize: '40px', padding: { x: 6, y: 6 }, resolution: 2 }).setOrigin(.5).setScale(RS / z).setDepth(9900); this.tweens.add({ targets: t, y: wv.y + wv.height * .35, duration: 1600, ease: 'Sine.Out' }); this.tweens.add({ targets: t, alpha: 0, delay: 1300, duration: 500, onComplete: () => t.destroy() }); break; }
       case 'gift': Snd.play('coin'); toast(`💸 ${f.n}🪙 おくったよ`); break;
       case 'msg': if (f.p === me || (S && S.solo)) toast(f.s, 2500); break;
       case 'restart': this.resetWorld(); break;
@@ -1580,24 +1581,33 @@ class Main extends Phaser.Scene {
 }
 // ---------------- tutorial (first island, first time) ----------------
 const TUT = [
-  { t: '🕹️ ひだりしたの スティックで キャラを うごかしてみよう', done: () => TUTX.moved > 2.5 },
-  { t: '🏹 じめんを タップして タワーを たててみよう！\nきいろい てんてんが てきの とおりみちだよ', done: () => S.towers.length > 0, hl: 1 },
+  { t: '🕹️ ひだりしたの スティックで キャラを うごかしてみよう', done: () => TUTX.moved > 2.5, at: () => $('joy') },
+  { t: '🏹 じめんを タップして タワーを たててみよう！\nオレンジの やじるしが てきの とおりみちだよ', done: () => S.towers.length > 0, hl: 1 },
   { t: '🧱 「かべ」で みちをふさぐと てきが まわりみちするよ\nかべは こわされることも あるから タワーで まもろう', done: () => S.walls.length > 0, skip: 1 },
-  { t: '⚔️ じゅんびができたら「スタート」！', done: () => S.status === 'wave' },
-  { t: '✨ Lv2 になると まほうが つかえるよ！\nしたの まほうボタンを おしてみて', done: () => S.heroes[me] && S.heroes[me].cds.some(c => c > 0), when: () => S.heroes[me] && S.heroes[me].lv >= 2 },
+  { t: '⚔️ じゅんびができたら「スタート」！', done: () => S.status === 'wave', at: () => $('bReady') },
+  { t: '✨ Lv2 になると まほうが つかえるよ！\nしたの まほうボタンを おしてみて', done: () => S.heroes[me] && S.heroes[me].cds.some(c => c > 0), at: () => document.querySelector('#spells .sp:not(.lock)'), when: () => S.heroes[me] && S.heroes[me].lv >= 2 },
   { t: '🃏 Waveが おわるたびに カードを 1まい えらべるよ\nくみあわせて さいきょうの ぼうえいを つくろう！', done: () => TUTX.ack, when: () => S.wave >= 1 && S.status === 'build', skip: 1 },
 ];
 const TUTX = { i: +(localStorage.getItem('ctd6-tut') ?? 0), moved: 0, lx: null, ly: null, ack: 0 };
 function tutTick() {
   const box = $('tut');
-  if (!S || TUTX.i >= TUT.length || (S.stage || 0) !== 0 || $('app').classList.contains('hide') || !$('cards').classList.contains('hide')) { box.classList.add('hide'); if (scene && scene.tutG) scene.tutG.clear(); return; }
+  if (!S || TUTX.i >= TUT.length || (S.stage || 0) !== 0 || $('app').classList.contains('hide') || !$('cards').classList.contains('hide')) { box.classList.add('hide'); fingerAt(null); if (scene && scene.tutG) scene.tutG.clear(); return; }
   const h = S.heroes[me]; if (h) { if (TUTX.lx !== null) TUTX.moved += Math.hypot(h.x - TUTX.lx, h.y - TUTX.ly); TUTX.lx = h.x; TUTX.ly = h.y; }
   const st = TUT[TUTX.i];
   if (st.done()) { TUTX.i++; TUTX.ack = 0; try { localStorage.setItem('ctd6-tut', TUTX.i); } catch (e) {} Snd.play('up'); return; }
-  if (st.when && !st.when()) { box.classList.add('hide'); return; }
+  if (st.when && !st.when()) { box.classList.add('hide'); fingerAt(null); return; }
   const key = 'k' + TUTX.i; if (box.dataset.k !== key) { box.dataset.k = key; box.innerHTML = `<div>${esc(st.t).replace(/\\n/g, '<br>').replace(/\n/g, '<br>')}</div><button data-tskip>${st.skip ? 'わかった' : 'スキップ'}</button>`; box.querySelector('[data-tskip]').onclick = () => { TUTX.ack = 1; if (!TUT[TUTX.i].skip) { TUTX.i = TUT.length; try { localStorage.setItem('ctd6-tut', TUTX.i); } catch (e) {} } box.classList.add('hide'); }; box.classList.remove('hide'); }
   if (scene) { const g = scene.tutG || (scene.tutG = scene.add.graphics().setDepth(4)); g.clear();
-    if (st.hl) { const ph = scene.pathOf(PORTALS[PORD[0]]), cand = ph.length > 4 ? ph[Math.floor(ph.length * .55)] : null; const o = cand && [cand, ...cand.nb].find(n => canBuild('t', n) && !ph.includes(n)); if (o) { const p = scene.hexPoly(o, .02), a = .45 + Math.sin(performance.now() / 180) * .35; g.fillStyle(0xffe08a, a * .5).fillPoints(p, true); g.lineStyle(4, 0xffd36b, a + .3).strokePoints(p, true); } } }
+    if (st.hl) { const ph = scene.pathOf(PORTALS[PORD[0]]), hh = S.heroes[me] || { x: 0, y: 0 }; let o = scene.tutHex && canBuild('t', scene.tutHex) ? scene.tutHex : null; if (!o) for (const c of [...ph].sort((p, q) => Math.hypot(p.x - hh.x, p.y - hh.y) - Math.hypot(q.x - hh.x, q.y - hh.y))) { o = c.nb.find(n => canBuild('t', n) && !ph.includes(n)); if (o) break; } if (o && Math.hypot(o.x - hh.x, o.y - hh.y) > 3) { o = null; let bd = 1e9; for (const n of HEX.values()) { const d = Math.hypot(n.x - hh.x, n.y - hh.y); if (d > 1.4 && d < bd && canBuild('t', n)) { bd = d; o = n; } } } scene.tutHex = o || null; if (o) { const p = scene.hexPoly(o, .02), a = .45 + Math.sin(performance.now() / 180) * .35; g.fillStyle(0xffe08a, a * .5).fillPoints(p, true); g.lineStyle(4, 0xffd36b, a + .3).strokePoints(p, true); } } }
+  fingerAt(st.at ? st.at() : st.hl ? 'hex' : null);
+}
+// big friendly 👆 that taps on whatever the current tutorial step wants
+function fingerAt(t) {
+  const f = $('finger'); if (!t) { f.className = ''; return; }
+  let x, y;
+  if (t === 'hex') { const o = scene && scene.tutHex; if (!o) { f.className = ''; return; } const c = scene.cameras.main, wv = c.worldView, rc = scene.game.canvas.getBoundingClientRect(); x = rc.left + (sx(o.x) - wv.x) / wv.width * rc.width; y = rc.top + (sy(o.x, o.y) - wv.y) / wv.height * rc.height; }
+  else { if (t.classList.contains('hide')) { f.className = ''; return; } const r = t.getBoundingClientRect(); if (!r.width) { f.className = ''; return; } x = r.left + r.width / 2; y = r.top + r.height / 2; }
+  f.style.left = x + 'px'; f.style.top = y + 'px'; f.className = 'on';
 }
 let coinN = 0;
 function coinFly(sc, X, Y) {

@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-const V = '?v=17';
+const V = '?v=22';
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 let scene, ground = () => 0, atlasMat = null;
 // target world height per monster (≈ old sprite px / 38)
@@ -247,7 +247,9 @@ function heroMat(src, rc, ghost) {
   matCache.set(key, m); return m;
 }
 const OUT = new THREE.MeshBasicMaterial({ color: 0x2b2238, side: THREE.BackSide });
-const XRAY = [0xff7ab8, 0x9b7bff].map(c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .55, depthFunc: THREE.GreaterDepth, depthWrite: false }));
+// x-ray silhouette: drawn as an *opaque-pass* object right before the hero itself (renderOrder 39 < 40),
+// so the depth buffer holds only the scenery — the hero never x-rays through its own arms/hair.
+const XRAY = [0xff7ab8, 0x9b7bff].map(c => new THREE.MeshBasicMaterial({ color: c, transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, opacity: .55, depthFunc: THREE.GreaterDepth, depthWrite: false }));
 OUT.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n transformed += normalize(objectNormal) * 0.9;'); };
 const toon = c => new THREE.MeshToonMaterial({ color: c, gradientMap: TOON, emissive: new THREE.Color(c).multiplyScalar(.18) });
 function earMesh(kind, col, inner) {
@@ -288,7 +290,7 @@ function makeHero(k, ghost) {
   });
   const xr = [];
   if (!ghost) { const outl = []; ch.traverse(m => { if (m.isSkinnedMesh) outl.push(m); }); for (const m of outl) { const o = new THREE.SkinnedMesh(m.geometry, OUT); o.bind(m.skeleton, m.bindMatrix); o.frustumCulled = false; if (m.morphTargetInfluences) o.morphTargetInfluences = m.morphTargetInfluences; m.parent.add(o);
-    const x = new THREE.SkinnedMesh(m.geometry, XRAY[0]); x.bind(m.skeleton, m.bindMatrix); x.frustumCulled = false; x.renderOrder = 30; x.castShadow = false; if (m.morphTargetInfluences) x.morphTargetInfluences = m.morphTargetInfluences; m.parent.add(x); xr.push(x); } }
+    const x = new THREE.SkinnedMesh(m.geometry, XRAY[0]); x.bind(m.skeleton, m.bindMatrix); x.frustumCulled = false; x.renderOrder = 39; x.castShadow = false; if (m.morphTargetInfluences) x.morphTargetInfluences = m.morphTargetInfluences; m.parent.add(x); xr.push(x); } }
   for (const n of ['J_L_HeadRibbon_00', 'J_R_HeadRibbon_00']) { const b = findBone(ch, n); if (b) b.userData.hide = 1; }
   const hide = []; ch.traverse(b => { if (b.userData.hide) hide.push(b); });
   const mixer = new THREE.AnimationMixer(ch), act = {};
@@ -315,6 +317,7 @@ function makeHero(k, ghost) {
   const pose = C.atk.map(p => ({ ...p, bone: findBone(ch, p.b) })), spell = SPELL.map(p => ({ ...p, bone: findBone(ch, p.b) }));
   let smile = null; for (const f of faces) for (const [n, i] of Object.entries(f.morphTargetDictionary)) { const l = n.toLowerCase(); if (l.includes('eye_sml') || l.includes('mth_sml')) (smile = smile || []).push([f, i]); }
   scene.add(grp);
+  grp.traverse(o => { if ((o.isMesh || o.isSkinnedMesh) && !xr.includes(o)) o.renderOrder = 40; });
   return { grp, rig, ch, mixer, act, cur: 'idle', yaw: 0, pose, spell, hide, tail, weap, smile, atkT: 0, spellT: 0, lx: null, ly: null, k, xr };
 }
 function heroAnim(I, n) { if (I.cur === n || !I.act[n]) return; const a = I.act[I.cur], b = I.act[n]; b.reset().play(); if (a) b.crossFadeFrom(a, .18, false); I.cur = n; }
