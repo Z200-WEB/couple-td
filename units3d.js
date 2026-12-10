@@ -3,11 +3,11 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-const V = '?v=12';
+const V = '?v=17';
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 let scene, ground = () => 0, atlasMat = null;
 // target world height per monster (≈ old sprite px / 38)
-export const MON_H = { blob: .9, pblob: .9, spiky: .95, mush: .95, mush2: 1.15, cact: 1.25, orc: 1.37, orc2: 1.42, tribal: 1.32, alien: 1.32, ninja: 1.32, fish: 1.26, ghost: 1.1, bee: 1.05, hywirl: 1.1, squid: 1.1, ghost2: 1.2, bee2: 1.26, frog: 1.84, monk: 1.9, demon: 1.95, birb: 1.84, gole: 1.84, king: 2.75, yeti: 2.85, glub: 2.75, bdemon: 2.95, dragon: 3.2 };
+export const MON_H = { blob: 0.54, pblob: 0.54, spiky: 0.57, mush: 0.57, mush2: 0.69, cact: 0.75, orc: 0.82, orc2: 0.85, tribal: 0.79, alien: 0.79, ninja: 0.79, fish: 0.76, ghost: 0.66, bee: 0.63, hywirl: 0.66, squid: 0.66, ghost2: 0.72, bee2: 0.76, frog: 1.1, monk: 1.14, demon: 1.17, birb: 1.1, gole: 1.1, king: 1.65, yeti: 1.71, glub: 1.65, bdemon: 1.77, dragon: 1.92 };
 export const TOWER3D = [
   { m: 'building_tower_A_green', b: 'building_tower_base_green', gem: 0x9be15d },
   { m: 'building_tower_B_red', b: 'building_tower_base_red', gem: 0x8a8f98 },
@@ -58,7 +58,7 @@ export function syncMonsters(list, dt) {
     if (!MON.has(e.ty)) continue; seen.add(e.id);
     let I = live.get(e.id); if (!I) { I = makeInst(e.ty); live.set(e.id, I); I.grp.scale.setScalar(.01); I.born = 0; }
     I.born = Math.min(1, I.born + dt * 4); const sc = (e.elite ? 1.35 : 1) * I.born; I.grp.scale.setScalar(sc);
-    const g = ground(e.x, e.y), wy = e.fly ? Math.max(0, g) + 1.3 + Math.sin(performance.now() / 300 + e.id) * .12 : g;
+    const g = ground(e.x, e.y), wy = e.fly ? Math.max(0, g) + .8 + Math.sin(performance.now() / 300 + e.id) * .12 : g;
     I.grp.position.set(2 * e.x, wy, 2 * e.y);
     const sp = Math.hypot(e.vx, e.vy);
     if (sp > .02) { const yaw = Math.atan2(e.vx, e.vy); let d = yaw - I.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); I.yaw += d * Math.min(1, dt * 10); }
@@ -87,8 +87,8 @@ function towerMats(root) { root.traverse(o => { if (o.isMesh) { o.castShadow = t
 function buildTower(t, lv, br) {
   const D = TOWER3D[t], name = lv <= 1 ? D.b : D.m, M = TWM.get(name), grp = new THREE.Group();
   const body = M.scene.clone(true); towerMats(body); grp.add(body);
-  const s = (D.s || 1) * [0, 1, 1.05, 1.15, 1.25][lv]; body.scale.setScalar(s);
-  const top = M.top * s, gs = .16 + lv * .05;
+  const s = 2.1 * (D.s || 1) * [0, 1, 1.05, 1.15, 1.25][lv]; body.scale.setScalar(s);
+  const top = M.top * s, gs = .22 + lv * .07;
   const gem = new THREE.Mesh(new THREE.OctahedronGeometry(gs, 0), new THREE.MeshStandardMaterial({ color: D.gem, emissive: D.gem, emissiveIntensity: .9 + lv * .25, roughness: .2, metalness: .1 }));
   gem.scale.y = 1.6; gem.position.y = top + .35 + gs; grp.add(gem);
   let ring = null;
@@ -135,7 +135,7 @@ export const HERO3D = {
   shino: { hair: { sat: .12, val: .62 }, cloth: { hue: -.06, mode: 1, sat: 1.2 }, ears: { kind: 'fox', col: 0x6c757d, inner: 0xff8787 }, tail: { kind: 'fox', col: 0x6c757d }, weapon: { kind: 'staff', col: 0xff6b3d }, atk: CAST },
 };
 const EARS = { up: 28, side: 15, s: 1, tilt: .2, fwd: -4, lean: -.1 };
-export const HERO_H = 1.8;
+export const HERO_H = 1.1;
 let HERO = null, heroP = null;
 export function preloadHero() { if (!heroP) heroP = load('hero_sd.glb' + V).then(g => { const root = g.scene; root.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(root); HERO = { scene: root, clips: Object.fromEntries(g.animations.map(a => [a.name, a])), scale: HERO_H / (box.max.y - box.min.y), yoff: -box.min.y }; }).catch(e => console.warn('hero', e)); return heroP; }
 export const heroReady = () => !!HERO;

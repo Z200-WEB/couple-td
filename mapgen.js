@@ -83,12 +83,12 @@ function genMap(stage) {
     const [x, z] = wxz(o.q, o.r), top = o.h;
     const F = T.nf, nf = a => 'nf_' + pick(a), edge = (n, d) => { const [nx, nz] = wxz(n.q, n.r); return [x + (nx - x) * d, z + (nz - z) * d]; };
     if (o.t === 'forest') {
-      if (R() < .35) put(decor, pick(T.trees), x, top, z, ri(0, 5) * 60, 1.4 + R() * .3);
+      if (R() < .25) put(decor, pick(T.trees), x, top, z, ri(0, 5) * 60, 2 + R() * .4);
       const k = 2 + (R() < .55 ? 1 : 0);
-      for (let i = 0; i < k; i++) { const a = R() * 6.28, r = i ? .35 + R() * .45 : R() * .25; put(decor, nf(F.tree), x + Math.cos(a) * r, top, z + Math.sin(a) * r, ri(0, 359), (i ? .28 : .38) + R() * .1); }
+      for (let i = 0; i < k; i++) { const a = R() * 6.28, r = i ? .35 + R() * .45 : R() * .25; put(decor, nf(F.tree), x + Math.cos(a) * r, top, z + Math.sin(a) * r, ri(0, 359), (i ? .5 : .68) + R() * .16); }
       if (R() < .7) { const a = R() * 6.28; put(decor, nf(F.bush), x + Math.cos(a) * .7, top, z + Math.sin(a) * .7, ri(0, 359), .5 + R() * .3); }
     }
-    else if (o.t === 'mtn') { const k = 1 + ri(0, 2); for (let i = 0; i < k; i++) { const a = R() * 6.28, r = R() * .6; put(decor, nf(R() < .75 ? F.tree : F.big), x + Math.cos(a) * r, top + 2, z + Math.sin(a) * r, ri(0, 359), .3 + R() * .12); } if (R() < .35) { const a = R() * 6.28; put(decor, nf(F.big), x + Math.cos(a) * 1.1, top, z + Math.sin(a) * 1.1, ri(0, 359), .32 + R() * .12); } }
+    else if (o.t === 'mtn') { const k = 1 + ri(0, 2); for (let i = 0; i < k; i++) { const a = R() * 6.28, r = R() * .6; put(decor, nf(R() < .75 ? F.tree : F.big), x + Math.cos(a) * r, top + 2, z + Math.sin(a) * r, ri(0, 359), .5 + R() * .15); } if (R() < .35) { const a = R() * 6.28; put(decor, nf(F.big), x + Math.cos(a) * 1.1, top, z + Math.sin(a) * 1.1, ri(0, 359), .32 + R() * .12); } }
     else if (o.t === 'land') {
       if (R() < .05) put(decor, pick(T.small), x + R() * 1.1 - .55, top, z + R() * 1.1 - .55, ri(0, 5) * 60, 1.1);
       if (R() < F.grassP) { const k = 1 + ri(0, 1); for (let i = 0; i < k; i++) put(decor, nf(F.grass), x + R() * 1.5 - .75, top, z + R() * 1.5 - .75, ri(0, 359), .32 + R() * .18); }
@@ -109,7 +109,7 @@ function genMap(stage) {
   }[st.theme] || null;
   if (KN) for (const o of all) {
     const [x, z] = wxz(o.q, o.r), top = o.h;
-    if (o.t === 'forest' && KN.groves.length && R() < KN.grove) { const g = pick(KN.groves), k = 1 + ri(0, 1); for (let i = 0; i < k; i++) { const a = R() * 6.28, r = .3 + R() * .5; put(decor, pick(g), x + Math.cos(a) * r, top, z + Math.sin(a) * r, ri(0, 359), 1.9 + R() * .7); } }
+    if (o.t === 'forest' && KN.groves.length && R() < KN.grove) { const g = pick(KN.groves), k = 1 + ri(0, 1); for (let i = 0; i < k; i++) { const a = R() * 6.28, r = .3 + R() * .5; put(decor, pick(g), x + Math.cos(a) * r, top, z + Math.sin(a) * r, ri(0, 359), 2.6 + R() * .9); } }
     else if (o.t === 'land') {
       if (R() < KN.flowers) { const fl = R() < .3 ? null : pick(['red', 'yellow', 'purple']); const k = 3 + ri(0, 3); const cx = x + R() * .8 - .4, cz = z + R() * .8 - .4; for (let i = 0; i < k; i++) put(decor, fl ? 'kn_flower_' + fl + pick(['A', 'B', 'C']) : pick(['qm_Flower_3_Group', 'qm_Flower_4_Group', 'qm_Bush_Common_Flowers']), cx + R() * .7 - .35, top, cz + R() * .7 - .35, ri(0, 359), fl ? 1.5 + R() * .5 : .22 + R() * .08); }
       if (R() < .035) { const m = pick(KN.misc); put(decor, m, x + R() * 1.2 - .6, top, z + R() * 1.2 - .6, ri(0, 359), /^qm_/.test(m) ? .35 : 1.6 + R() * .5); }
@@ -121,10 +121,10 @@ function genMap(stage) {
     }
   }
   const ring = all.filter(o => hd(o.q, o.r) === 2).sort((A, B) => A.q - B.q || A.r - B.r);
-  put(town, 'building_castle_blue', 0, 1, -.15, 0, 3);
+  put(town, 'building_castle_blue', 0, 1, -.15, 0, 3.6);
   const TB = ['building_church_blue', 'building_home_A_blue', 'building_tavern_blue', 'building_home_B_blue', 'building_market_blue', 'building_windmill_blue', 'building_home_A_blue', 'building_blacksmith_blue', 'building_home_B_blue', 'building_well_blue', 'building_barracks_blue', 'building_tower_A_blue'];
   const TS = { building_market_blue: 1.6, building_barracks_blue: 1.6, building_well_blue: 2, building_tower_A_blue: 1.8, building_blacksmith_blue: 1.7 };
-  ring.forEach((o, i) => { const [x, z] = wxz(o.q, o.r), n = TB[i % 12], face = Math.round(Math.atan2(-z, -x) * 180 / Math.PI + 90); put(town, n, x * 1.04, 1, z * 1.04, face, TS[n] || 2); if (i % 3 === 0) put(town, 'flag_blue', x * 1.2, 1, z * 1.2, 0, 1.6); });
+  ring.forEach((o, i) => { const [x, z] = wxz(o.q, o.r), n = TB[i % 12], face = Math.round(Math.atan2(-z, -x) * 180 / Math.PI + 90); put(town, n, x * 1.1, 1, z * 1.1, face, (TS[n] || 2) * 1.4); if (i % 3 === 0) put(town, 'flag_blue', x * 1.25, 1, z * 1.25, 0, 2.2); });
   for (let i = 0; i < 9; i++) { const o = pick(all.filter(o => (o.t === 'water' || o.t === 'sea') && hd(o.q, o.r) <= N + 5)); const [x, z] = wxz(o.q, o.r); put(decor, pick(['cloud_big', 'cloud_small']), x, 3.2 + R(), z, ri(0, 359), 1.2); }
   // camera centring (same convention as the pre-rendered v5 maps)
   const PPU = 52, EL = 50 * Math.PI / 180, SN = Math.sin(EL), CS = Math.cos(EL);

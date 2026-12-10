@@ -8,9 +8,9 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { vfxInit, vfx, vfxUpdate, vfxGround } from './vfx3d.js?v=12';
-import * as U from './units3d.js?v=12';
+import * as U from './units3d.js?v=17';
 
-const V = '?v=12';
+const V = '?v=17';
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map();
 const S3 = Math.sqrt(3);

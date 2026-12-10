@@ -1087,7 +1087,7 @@ class Main extends Phaser.Scene {
     this.input.on('pointerup', p => { if (pinch) { if (!this.input.manager.pointers.some(q => q.isDown)) pinch = null; return; } if (down && !down.moved) onMapTap(p.worldX, p.worldY); down = null; });
     this.input.on('wheel', (p, o, dx, dy) => this.setZoom(cam.zoom * (dy > 0 ? .9 : 1.1)));
     window.addEventListener('resize', () => setTimeout(() => this.layout(), 60));
-    this.cameras.main.setZoom(.7);
+    this.cameras.main.setZoom(.8);
     this.layout();
     miniInit();
     const hp = $('heroRow'); hp.innerHTML = HKEYS.map(k => `<img src="p_${k}.webp${V}">`).join('');
@@ -1095,7 +1095,7 @@ class Main extends Phaser.Scene {
   onStage() {
     this.cameras.main.setBounds(-MAPW * .25, -MAPH * .3, MAPW * 1.5, MAPH * 1.6); this.setZoom(this.cameras.main.zoom); miniBase(); this.portalN = -1;
   }
-  setZoom(z) { const c = this.cameras.main, mn = Math.max(GW / MAPW / 1.5, GH / MAPH / 1.6, .3); c.setZoom(Math.max(mn, Math.min(1.3, z))); }
+  setZoom(z) { const c = this.cameras.main, mn = Math.max(GW / MAPW / 1.5, GH / MAPH / 1.6, .3); c.setZoom(Math.max(mn, Math.min(2.2, z))); }
   layout() {
     const el = $('map'), w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
     GW = Math.round(Math.max(420, Math.min(1100, w * 1.08)));
@@ -1220,7 +1220,7 @@ class Main extends Phaser.Scene {
       let X = sx(e.px), Y = sy(e.px, e.py, gh);
       const is3 = U && U.monReady(e.ty); if (U && !is3) U.preloadMonsters([e.ty]);
       s.setVisible(!is3);
-      const h3 = is3 ? (U.MON_H[e.ty] || 1.2) * (e.af & 32 ? 1.35 : 1) + (E.fly ? 1.3 : 0) : 0;
+      const h3 = is3 ? (U.MON_H[e.ty] || 1.2) * (e.af & 32 ? 1.35 : 1) + (E.fly ? .8 : 0) : 0;
       if (is3) L3.push({ id: e.id, ty: e.ty, x: e.px, y: e.py, vx: e.vx, vy: e.vy, at: e.at, fly: E.fly, elite: e.af & 32, stun: e.stunT, slow: e.slowT, burn: e.burnT, hit: now < (s.flashT || 0) });
       const fy = M.fly ? -16 + Math.sin(now / 250 + e.id) * 3 : 0;
       let bx = 0; if (e.at) { const ph = (now / 140 + e.id) % 2; bx = ph < .5 ? ph * 8 : 0; if (ph < .1 && Math.random() < .3) this.burst(X + (s.flip ? -12 : 12), Y - 16, 'fx_spark_01', 0xffe0a0, 2, 60, 250, .12); }
@@ -1290,7 +1290,7 @@ class Main extends Phaser.Scene {
       v.ring.rotation = now / 600;
       v.tag.setText(`${HEROES[h.k].e}Lv${h.lv}`);
       H3.push({ id: i, k: h.k, x, y, f: h.f, fl: h.fl, atk: h.atkT, spell: h.atkT > .4, moving, cheer: S.status === 'win' });
-      v.ghy = sy(x, y, Math.max(0, hAt(x, y)) + 2.15) - Y;
+      v.ghy = sy(x, y, Math.max(0, hAt(x, y)) + 1.45) - Y;
     });
     S.clones.forEach((c, i) => H3.push({ id: 100 + i, k: c.k, x: c.x, y: c.y, f: c.f, fl: c.fl, atk: c.atkT, ghost: 1 }));
     const ok3 = !!(U3() && U3().syncHeroes && U3().syncHeroes(H3, dt));
