@@ -3,48 +3,50 @@
 const $ = id => document.getElementById(id);
 const rnd = n => Math.floor(Math.random() * n);
 const PRE = 'ctd5-v1-';
-const V = "?v=12";
+const V = "?v=13";
 let MF = null, MAP = null, MAPW = 1274, MAPH = 927, PPU = 26, SN = .766, CS = .643, CW = 52, CH = 40;
 
 // ---------------- data ----------------
 const HEROES = {
-  mike: { n: 'ミケ', e: '🐱', role: 'ほしのまほうつかい', desc: 'とおくから ほしをうつ', atk: { d: 13, r: 3.4, rt: .55 }, sp: [
-    { n: 'メテオ', e: '☄️', lv: 2, cd: 14, k: 'nuke', r: 1.6, d: 180, col: 0xff9f43 },
-    { n: 'スターシャワー', e: '✨', lv: 4, cd: 20, k: 'rain', r: 2.4, c: 14, d: 70, col: 0xffe066 },
-    { n: 'にじレーザー', e: '🌈', lv: 6, cd: 18, k: 'beam', len: 7, w: .9, d: 280, col: 0xff8cc6 },
-    { n: 'ブラックホール', e: '🌀', lv: 8, cd: 30, k: 'pull', r: 2.4, d: 420, col: 0x9b7bff },
-    { n: 'スーパーノヴァ', e: '🌟', lv: 10, cd: 60, k: 'global', d: 900, col: 0xfff3bf }] },
-  shiro: { n: 'シロ', e: '🦊', role: 'こおりのきつね', desc: 'てきをおそくする', atk: { d: 9, r: 3.2, rt: .5, slow: .35 }, sp: [
-    { n: 'つららおとし', e: '🧊', lv: 2, cd: 12, k: 'rain', r: 1.8, c: 8, d: 80, col: 0x9fe8ff, slow: .5 },
-    { n: 'フリーズ', e: '❄️', lv: 4, cd: 22, k: 'freeze', r: 3, t: 3, d: 60, col: 0x74c0fc },
-    { n: 'ブリザード', e: '🌨️', lv: 6, cd: 24, k: 'zone', r: 2.6, t: 6, dps: 70, slow: .55, col: 0xd0ebff },
-    { n: 'ひょうちゅう', e: '🏔️', lv: 8, cd: 26, k: 'nuke', r: 1.8, d: 520, stun: 1.5, col: 0x4dabf7 },
-    { n: 'ぜったいれいど', e: '💠', lv: 10, cd: 60, k: 'freeze', r: 0, t: 4, d: 520, col: 0xe7f5ff }] },
-  momo: { n: 'モモ', e: '🐰', role: 'いやしのうさぎ', desc: 'おしろとかべを なおす', atk: { d: 10, r: 3.2, rt: .45 }, sp: [
-    { n: 'ヒール', e: '💖', lv: 2, cd: 30, k: 'heal', c: 3, col: 0xff8cc6 },
-    { n: 'バリア', e: '🛡️', lv: 4, cd: 40, k: 'shield', t: 8, col: 0xa5d8ff },
-    { n: 'おうえん', e: '🎵', lv: 6, cd: 32, k: 'buff', t: 10, col: 0xffd43b },
-    { n: 'はなふぶき', e: '🌸', lv: 8, cd: 24, k: 'rain', r: 3, c: 20, d: 80, col: 0xffa8c8 },
-    { n: 'てんしのしゅくふく', e: '👼', lv: 10, cd: 75, k: 'global', d: 650, heal: 5, col: 0xfff0f6 }] },
-  kuro: { n: 'クロ', e: '🐈‍⬛', role: 'かげのにんじゃ', desc: 'はやわざで 2たいずつ', atk: { d: 7, r: 3, rt: .3, multi: 2 }, sp: [
-    { n: 'しゅりけんらんぶ', e: '🌀', lv: 2, cd: 10, k: 'nuke', self: 1, r: 2, d: 130, col: 0xced4da },
-    { n: 'かげぶんしん', e: '👥', lv: 4, cd: 30, k: 'clone', t: 12, col: 0x7048e8 },
-    { n: 'らいとん', e: '⚡', lv: 6, cd: 18, k: 'chain', c: 8, d: 210, col: 0xffe066 },
-    { n: 'かとん', e: '🔥', lv: 8, cd: 22, k: 'beam', len: 8, w: 1, d: 360, burn: 30, col: 0xff6b3d },
-    { n: 'かげぬい', e: '🌑', lv: 10, cd: 60, k: 'freeze', r: 0, t: 4, d: 420, col: 0x7048e8 }] },
-  taro: { n: 'モカ', e: '🐻', role: 'くまのきし', desc: 'ちかくのてきを まとめてきる', atk: { d: 28, r: 1.4, rt: .7, splash: 1.1 }, sp: [
-    { n: 'かいてんぎり', e: '⚔️', lv: 2, cd: 8, k: 'nuke', self: 1, r: 1.9, d: 170, col: 0xffffff },
-    { n: 'ウォークライ', e: '📣', lv: 4, cd: 30, k: 'buff', t: 10, col: 0xff922b },
-    { n: 'アースクエイク', e: '🌋', lv: 6, cd: 20, k: 'nuke', self: 1, r: 3, d: 230, stun: 2, col: 0xc0895e },
-    { n: 'つるぎのあめ', e: '🗡️', lv: 8, cd: 24, k: 'rain', r: 2.6, c: 16, d: 120, col: 0xe9ecef },
-    { n: 'りゅうざん', e: '🐉', lv: 10, cd: 50, k: 'beam', len: 10, w: 1.4, d: 1300, col: 0xffd43b }] },
-  shino: { n: 'シノ', e: '🐺', role: 'ほのおのおおかみ', desc: 'もえるひのたま', atk: { d: 15, r: 3.6, rt: .8, burn: 6 }, sp: [
-    { n: 'ファイアボール', e: '🔥', lv: 2, cd: 9, k: 'nuke', r: 1.3, d: 150, burn: 20, col: 0xff922b },
-    { n: 'ひばしら', e: '🕯️', lv: 4, cd: 20, k: 'zone', r: 1.6, t: 5, dps: 95, col: 0xff6b3d },
-    { n: 'コウモリのむれ', e: '🦇', lv: 6, cd: 22, k: 'rain', r: 3, c: 24, d: 50, col: 0x9b7bff },
-    { n: 'インフェルノ', e: '🌋', lv: 8, cd: 32, k: 'zone', r: 3, t: 6, dps: 160, col: 0xff4d4d },
-    { n: 'フェニックス', e: '🐦‍🔥', lv: 10, cd: 60, k: 'beam', len: 12, w: 1.6, d: 1500, burn: 60, col: 0xffa94d }] },
+  mike: { n: 'ミケ', e: '🐱', el: 'wind', role: 'かぜのまほうつかい', desc: 'かぜで てきを ふきとばす', atk: { d: 13, r: 3.4, rt: .5, hs: .8 }, sp: [
+    { n: 'かまいたち', e: '🌪️', lv: 2, cd: 10, k: 'beam', len: 7, w: 1.3, d: 200, col: 0x63e6be },
+    { n: 'たつまき', e: '🌀', lv: 4, cd: 20, k: 'pull', r: 2.4, d: 380, col: 0x96f2d7 },
+    { n: 'しっぷう', e: '💨', lv: 6, cd: 16, k: 'nuke', self: 1, r: 2.6, d: 220, kb: 6, col: 0x38d9a9 },
+    { n: 'エアロレイン', e: '🍃', lv: 8, cd: 22, k: 'rain', r: 2.8, c: 18, d: 95, col: 0xb2f2bb },
+    { n: 'ハリケーン', e: '🌪️', lv: 10, cd: 60, k: 'global', d: 950, kb: 3, col: 0x20c997 }] },
+  shiro: { n: 'シロ', e: '🦊', el: 'ice', role: 'こおりのきつね', desc: 'てきを こおらせて おそくする', atk: { d: 10, r: 3.2, rt: .5, slow: .35, hs: .8 }, sp: [
+    { n: 'つららのみち', e: '🧊', lv: 2, cd: 11, k: 'beam', len: 7, w: 1.2, d: 160, slow: .55, col: 0x74c0fc },
+    { n: 'フリーズ', e: '❄️', lv: 4, cd: 22, k: 'freeze', r: 3, t: 3, d: 80, col: 0xa5d8ff },
+    { n: 'ブリザード', e: '🌨️', lv: 6, cd: 24, k: 'zone', r: 2.8, t: 6, dps: 80, slow: .55, col: 0xd0ebff },
+    { n: 'ひょうざん', e: '🏔️', lv: 8, cd: 26, k: 'nuke', r: 2, d: 560, stun: 1.5, col: 0x4dabf7 },
+    { n: 'ぜったいれいど', e: '💠', lv: 10, cd: 60, k: 'freeze', r: 0, t: 4, d: 560, col: 0x99e9f2 }] },
+  momo: { n: 'モモ', e: '🐰', el: 'light', role: 'ひかりのうさぎ', desc: 'ひかりで いやして まもる', atk: { d: 10, r: 3.2, rt: .45, hs: .8 }, sp: [
+    { n: 'いやしのひかり', e: '💖', lv: 2, cd: 30, k: 'heal', c: 3, col: 0xffd43b },
+    { n: 'ひかりのたて', e: '🛡️', lv: 4, cd: 40, k: 'shield', t: 8, col: 0xffec99 },
+    { n: 'てんしのつばさ', e: '🪽', lv: 6, cd: 32, k: 'buff', t: 10, col: 0xfff3bf },
+    { n: 'ひかりのや', e: '🏹', lv: 8, cd: 22, k: 'rain', r: 3, c: 22, d: 90, col: 0xffe066 },
+    { n: 'てんごくのとびら', e: '👼', lv: 10, cd: 70, k: 'global', d: 700, heal: 5, col: 0xfcc419 }] },
+  kuro: { n: 'クロ', e: '🐈‍⬛', el: 'dark', role: 'やみのにんじゃ', desc: 'かげぶんしん 5たい', atk: { d: 7, r: 3, rt: .3, multi: 2, hs: .8 }, sp: [
+    { n: 'かげしゅりけん', e: '🌀', lv: 2, cd: 10, k: 'nuke', self: 1, r: 2.1, d: 140, col: 0x9775fa },
+    { n: 'かげぶんしん', e: '👥', lv: 4, cd: 28, k: 'clone', c: 5, t: 10, col: 0x7048e8 },
+    { n: 'やみのあな', e: '🕳️', lv: 6, cd: 22, k: 'pull', r: 2.4, d: 400, col: 0xbe4bdb },
+    { n: 'かげぎり', e: '🗡️', lv: 8, cd: 18, k: 'beam', len: 8, w: 1.1, d: 420, col: 0xda77f2 },
+    { n: 'しんげつ', e: '🌑', lv: 10, cd: 60, k: 'freeze', r: 0, t: 4, d: 520, col: 0x862e9c }] },
+  taro: { n: 'モカ', e: '🐻', el: 'stone', role: 'いわのくまきし', desc: 'じめんを たたいて まとめてこうげき', atk: { d: 28, r: 1.4, rt: .7, splash: 1.2 }, sp: [
+    { n: 'グランドスラム', e: '🔨', lv: 2, cd: 8, k: 'nuke', self: 1, r: 2, d: 190, stun: .6, col: 0xd9a066 },
+    { n: 'いわのとげ', e: '🪨', lv: 4, cd: 14, k: 'beam', len: 7, w: 1.2, d: 240, stun: .8, col: 0xc0895e },
+    { n: 'アースクエイク', e: '🌋', lv: 6, cd: 20, k: 'nuke', self: 1, r: 3.2, d: 240, stun: 2, col: 0xb08968 },
+    { n: 'いわおとし', e: '☄️', lv: 8, cd: 22, k: 'rain', r: 2.6, c: 12, d: 170, col: 0x9c7a5b },
+    { n: 'ゴーレムスタンプ', e: '🗿', lv: 10, cd: 55, k: 'nuke', r: 3.5, d: 1400, stun: 2.5, col: 0xffc078 }] },
+  shino: { n: 'シノ', e: '🐺', el: 'fire', role: 'ほのおのおおかみ', desc: 'もえるひのたま', atk: { d: 15, r: 3.6, rt: .75, burn: 6, hs: .8 }, sp: [
+    { n: 'ファイアボール', e: '🔥', lv: 2, cd: 9, k: 'nuke', r: 1.5, d: 170, burn: 20, col: 0xff922b },
+    { n: 'ほのおのみち', e: '🛤️', lv: 4, cd: 16, k: 'beam', len: 7, w: 1.2, d: 140, burn: 40, col: 0xff6b3d },
+    { n: 'ひばしら', e: '🕯️', lv: 6, cd: 20, k: 'zone', r: 1.8, t: 5, dps: 120, col: 0xff4d4d },
+    { n: 'フェニックス', e: '🐦‍🔥', lv: 8, cd: 30, k: 'beam', len: 12, w: 1.6, d: 620, burn: 50, col: 0xffa94d },
+    { n: 'メテオストーム', e: '🌋', lv: 10, cd: 60, k: 'rain', r: 3.4, c: 16, d: 300, burn: 40, big: 1, col: 0xfa5252 }] },
 };
+const ELC = { fire: 0xff6b3d, ice: 0x74c0fc, wind: 0x38d9a9, stone: 0xc0895e, light: 0xffd43b, dark: 0x9775fa };
+const ELN = { fire: 'ほのお', ice: 'こおり', wind: 'かぜ', stone: 'いわ', light: 'ひかり', dark: 'やみ' };
 const HKEYS = Object.keys(HEROES);
 const LOVE = { n: 'ラブパワー', e: '💞' };
 
@@ -59,6 +61,7 @@ const TW = [
   { n: 'きんこう', cost: 120, gold: 25, col: 0xffd43b, desc: 'Waveごとに コインがでる', b: ['ぎんこう（りそく）', 'ふくぶくろ（ランダム）'] },
   { n: 'はたのとう', cost: 120, r: 1.6, buff: .3, col: 0xd0bfff, desc: 'まわりのタワーを はやくする', b: ['しんぐん（もっとはやく）', 'いやし（❤️かいふく）'] },
   { n: 'ねむりのとう', cost: 90, r: 2.3, d: 2, rt: 3, air: 1, sleep: 1.5, col: 0xb197fc, desc: 'てきを ねむらせる', b: ['ねむりのわ（ぜんぶ）', 'ながれぼし（つよい）'] },
+  { n: 'へいしのとりで', cost: 130, troops: 1, col: 0xff922b, desc: 'へいしが でてきて たたかう · 🚩で いちをきめる', b: ['きしだん（かたい）', 'まほうたい（とおくから）'] },
 ];
 const WL = [{ n: 'きのさく', cost: 20, hp: 600 }, { n: 'いしのさく', cost: 35, hp: 1500 }, { n: 'おしろのかべ', cost: 70, hp: 3600 }];
 const TR = [
@@ -79,19 +82,19 @@ const EN = {
   glub: { hp: 16000, sp: .8, g: 450, boss: 2, lk: 10, fixed: 1, fly: 1 }, bdemon: { hp: 28000, sp: .8, g: 600, boss: 2, lk: 12, fixed: 1, armor: 1 },
   dragon: { hp: 50000, sp: .75, g: 0, boss: 2, lk: 20, fixed: 1, fly: 1, phases: 1 },
   // v29 skeleton hordes: cheap units drawn by the GPU crowd renderer, they come in big numbers
-  sk_minion: { hp: 22, sp: 1.5, g: 2, horde: 1, w: [1, 50] }, sk_rogue: { hp: 16, sp: 2.4, g: 2, horde: 1, w: [4, 50] },
-  sk_warrior: { hp: 60, sp: 1.15, g: 4, horde: 1, armor: 1, w: [8, 50] }, sk_mage: { hp: 34, sp: 1.35, g: 3, horde: 1, w: [12, 50] },
+  sk_minion: { hp: 22, sp: 1.1, g: 1, horde: 1, w: [1, 50] }, zq_basic: { hp: 26, sp: .85, g: 1, horde: 1, w: [1, 50] }, sk_rogue: { hp: 16, sp: 2.2, g: 1, horde: 1, w: [4, 50] }, zq_rib: { hp: 12, sp: 1.6, g: 1, horde: 1, w: [2, 50] }, zq_arm: { hp: 20, sp: 2.0, g: 1, horde: 1, w: [3, 50] },
+  sk_warrior: { hp: 60, sp: 1.15, g: 3, horde: 1, armor: 1, w: [5, 50] }, zq_chubby: { hp: 120, sp: .7, g: 4, horde: 1, armor: 1, w: [6, 50] }, sk_mage: { hp: 34, sp: 1.35, g: 2, horde: 1, w: [8, 50] },
 };
 const SPRT = ty => EN[ty] && EN[ty].horde ? 'blob' : ty; // 2D fallback sprite for crowd-only units
 const BOSS = ['king', 'yeti', 'glub', 'bdemon', 'dragon'], MINI = ['frog', 'monk', 'demon', 'birb', 'gole'];
 const EMOS = ['😘', '❤️', '🥰', '😂', '😮', '😡', '👍', '🙏'];
 const MAXW = () => (S && S.maxw) || 50;
 let STAGE = 0;
-let QK = .02, HPK = 1.0, BOSSK = .45, SPK = 1, SPD = .68, EDPS = 1.6, WCOST = 1, FLYK = .66;
+let QK = .02, HPK = 1.25, BOSSK = .7, SPK = 1, SPD = .68, EDPS = 1.6, WCOST = 1, FLYK = .66;
 const DIFF = { e: { n: 'やさしい', hp: .65, cnt: .85, lk: .6 }, n: { n: 'ふつう', hp: 1.0, cnt: 1.1, lk: 1 }, h: { n: 'むずかしい', hp: 3.0, cnt: 1.6, lk: 1.4 } };
 let diffKey = localStorage.getItem('ctd5-diff') || 'n';
 const D = () => DIFF[(S && S.diff) || diffKey] || DIFF.n;
-const hpMul = w => HPK * D().hp * ((STAGES[STAGE] || {}).hp || 1) * (1 + .12 * (w - 1) + QK * (w - 1) * (w - 1));
+const hpMul = w => HPK * D().hp * ((STAGES[STAGE] || {}).hp || 1) * (1 + .12 * (w - 1) + QK * (w - 1) * (w - 1)) * (1 + .08 * Math.max(0, w - 6));
 let INFL = .04;
 const twCost = t => Math.round(TW[t].cost * (1 + INFL * ((S && S.towers && S.towers.length) || 0)));
 const upCost = tw => Math.round(TW[tw.t].cost * .75 * tw.lv);
@@ -192,6 +195,7 @@ function stats(tw) {
       case 9: if (b) s.d *= 12; else s.aoe = 1; break;
     }
   }
+  if (B.troops) { s.tn = Math.min(6, 2 + L); s.thp = 140 * Math.pow(1.45, L - 1); s.td = 10 * Math.pow(1.4, L - 1); s.kn = L === 4 && !tw.br; s.mg = L === 4 && tw.br; if (s.kn) { s.thp *= 1.9; s.td *= 1.15; } if (s.mg) { s.td *= 1.3; s.thp *= .8; } if (S && S.mods) s.td *= 1 + S.mods.tdmg + (S.mods.type[10] || 0); s.r = 0; s.d = 0; }
   const o = HEX.get(hk(tw.q, tw.r));
   if (o && s.r && !s.buff) { s.hb = .5 * o.h; s.r += s.hb; }
   if (S && S.mods && s.r && !s.buff) s.r += S.mods.trng;
@@ -203,9 +207,9 @@ const wallMax = w => Math.round(WL[w.lv - 1].hp * (1 + .04 * ((S && S.wave) || 0
 
 
 // ---------------- roguelite cards ----------------
-const newMods = () => ({ tdmg: 0, trng: 0, tspd: 0, type: Array(10).fill(0), whp: 0, trap: 0, hdmg: 0, cd: 0, gold: 0, int: 0, crit: 0, air: 0, boss: 0, slow: 0, burn: 0, xp: 0, chain: 0, splash: 0 });
+const newMods = () => ({ tdmg: 0, trng: 0, tspd: 0, type: Array(11).fill(0), whp: 0, trap: 0, hdmg: 0, cd: 0, gold: 0, int: 0, crit: 0, air: 0, boss: 0, slow: 0, burn: 0, xp: 0, chain: 0, splash: 0 });
 const RAR = [{ n: 'ノーマル', c: '#a5b4fc', w: 60 }, { n: 'レア', c: '#5eead4', w: 30 }, { n: 'レジェンド', c: '#fcd34d', w: 10 }];
-const TWE = ['🏹', '💣', '🎯', '🔫', '❄️', '⚡', '🔥', '💰', '🚩', '💤'];
+const TWE = ['🏹', '💣', '🎯', '🔫', '❄️', '⚡', '🔥', '💰', '🚩', '💤', '🛡️'];
 const CARDS = [
   { id: 'atk', e: '⚔️', n: 'ぶきみがき', r: 0, d: 'タワーのこうげき +15%', f: m => m.tdmg += .15 },
   { id: 'atk2', e: '🗡️', n: 'えいゆうのつるぎ', r: 1, d: 'タワーのこうげき +30%', f: m => m.tdmg += .3 },
@@ -258,7 +262,7 @@ function heroStart(i) {
 }
 function newHero(k, x, y) { return { k, x, y, lv: 1, xp: 0, cds: [0, 0, 0, 0, 0], cd: 0, f: 'down', fl: 0, a: 0, atkT: 0, mvT: 0 }; }
 function freshState(heroKeys) {
-  return { wave: 0, status: 'build', hearts: 20, gold: heroKeys.map(() => role === 'solo' ? 480 : 340), towers: [], walls: [], traps: [], enemies: [], spawn: [], spawnT: 0,
+  return { wave: 0, status: 'build', hearts: 20, gold: heroKeys.map(() => role === 'solo' ? 650 : 450), towers: [], walls: [], traps: [], enemies: [], spawn: [], spawnT: 0,
     heroes: heroKeys.map((k, i) => { const p = heroStart(i); return newHero(k, p.x, p.y); }), shieldT: 0, buffT: 0, ready: [0, 0], speed: 1,
     love: { usedW: -99, p: [-99, -99] }, time: 0, solo: role === 'solo', stage: STAGE, maxw: STAGES[STAGE].waves, mods: newMods(), cards: [], offer: [null, null], picked: [1, 1], zones: [], clones: [], pend: [], wt: 1, diff: diffKey, slowT: 0, np: 1 };
 }
@@ -290,17 +294,17 @@ function relink() {
 function makeWave(w) {
   const pool = Object.entries(EN).filter(([k, E]) => E.w && !E.horde && w >= E.w[0] && w <= E.w[1]).map(([k]) => k), hpool = Object.entries(EN).filter(([k, E]) => E.horde && w >= E.w[0]).map(([k]) => k);
   const np = PORTN(w);
-  const n = Math.round((8 + w * 1.15) * D().cnt), gap = Math.max(.26, 1 - w * .015), list = [];
+  const n = Math.round((8 + w * 1.15) * D().cnt), gap = Math.max(.2, .6 - w * .01), list = [];
   for (let i = 0; i < n; i++) { const ty = pool[rnd(pool.length)]; list.push([gap * (EN[ty].hp > 100 ? 1.5 : 1) / (np > 1 ? 1.2 : 1), ty, PORD[Math.floor(i / 4) % np]]); }
   // horde: a swarm of skeletons lands with every ship, growing each wave
-  const nh = Math.round((6 + w * 2.2) * D().cnt);
-  for (let i = 0; i < nh; i++) list.splice(Math.min(list.length, Math.floor(i * list.length / nh) + i), 0, [.1 + Math.random() * .12, hpool[rnd(Math.min(hpool.length, 1 + Math.floor(w / 4)))], PORD[i % np]]);
+  const nh = Math.round((320 + w * 40) * D().cnt * (S && S.solo ? .8 : 1));
+  for (let i = 0; i < nh; i++) list.splice(Math.min(list.length, Math.floor(i * list.length / nh) + i), 0, [.02 + Math.random() * .03, hpool[rnd(hpool.length)], PORD[i % np]]);
   if (w % 10 === 0) list.push([3, BOSS[w / 10 - 1], PORD[(w / 10) % np]]);
   else if (w % 5 === 0) list.push([2, MINI[(w - 5) / 10], PORD[(w / 5) % np]]);
   return list;
 }
 function spawnEnemy(ty, pos, w = S.wave, noAffix = false) {
-  const E = EN[ty], hp = Math.round(E.fixed ? E.hp * BOSSK * (1 + (w - 10) * .01) : E.hp * hpMul(w));
+  const E = EN[ty], hp = Math.round(E.fixed ? E.hp * BOSSK * (1 + (w - 10) * .01) : E.hp * (E.horde ? .35 * hpMul(w) : hpMul(w)));
   const a = Math.random() * 6.28, rr = Math.random() * .22;
   if (!EN[ty].fly && pos.q !== undefined && !pos.noSpread) { const c = []; for (const o of HEX.values()) if (PASS[o.t] && FLOW.has(o.k) && !OCC.has(o.k) && dist(o, pos) < 3.2) c.push(o); if (c.length) pos = c[rnd(c.length)]; }
   const e = { id: ++uid, ty, wph: Math.random() * 6.28, wf: .5 + Math.random() * .7, x: pos.x + Math.cos(a) * rr * 1.5, y: pos.y + Math.sin(a) * rr * 1.5, ox: Math.cos(a) * rr, oy: Math.sin(a) * rr, hp, max: hp, ph: 0, stunT: 0, slowT: 0, slowF: 0, burnT: 0, burnD: 0, vx: 0, vy: 0, spMul: 1, last: -1, af: 0, sh: 0, hT: 0, sT: 6, rem: 99, at: 0, nk: null, fv: -1 };
@@ -359,7 +363,7 @@ function hurt(e, amt, src) {
   if (E.boss === 2 && src && src.spell) amt *= .6;
   const M = S.mods;
   if (M && src) {
-    if (src.tw !== undefined) amt *= 1 + M.tdmg + M.type[src.tw];
+    if (src.tw !== undefined) amt *= 1 + M.tdmg + (M.type[src.tw] || 0);
     else if (src.hero !== undefined && !src.spell) amt *= 1 + M.hdmg;
     if (src.trap) amt *= 1 + M.trap;
     if (E.fly) amt *= 1 + M.air;
@@ -391,7 +395,7 @@ function bestTarget(h, R) {
 }
 
 // ---------------- heroes ----------------
-function heroStats(h) { const A = HEROES[h.k].atk, L = h.lv; return { ...A, d: A.d * (1 + .25 * (L - 1)) * (1 + S.wave * .02), r: A.r + .05 * (L - 1) }; }
+function heroStats(h) { const A = HEROES[h.k].atk, L = h.lv; return { ...A, d: A.d * (1 + .22 * (L - 1)) * (1 + S.wave * .02), r: A.r + .05 * (L - 1), rt: A.rt * (1 - .025 * (L - 1)), multi: A.splash ? 1 : (A.multi || 1) + (L >= 4 ? 1 : 0) + (L >= 8 ? 1 : 0), kb: A.splash ? 3.2 : 1.8 }; }
 function gainXp(amount, killer) {
   S.heroes.forEach((h, i) => {
     if (h.lv >= 10) return;
@@ -404,6 +408,7 @@ function gainXp(amount, killer) {
   });
 }
 function heroAttack(h, i, dt, isClone) {
+  if (h.dn) { h.atkT = 0; return; }
   const s = heroStats(h), mult = (S.buffT > 0 ? 2 : 1);
   h.cd -= dt * mult; h.atkT = Math.max(0, h.atkT - dt);
   if (h.cd > 0) return;
@@ -414,11 +419,15 @@ function heroAttack(h, i, dt, isClone) {
   const targets = tg.slice(0, s.multi || 1);
   for (const t of targets) {
     if (s.splash) { for (const e of enemiesNear(t, s.splash)) { hurt(e, s.d, src); affect(e, s); } }
-    else { hurt(t, s.d, src); affect(t, s); }
+    else { hurt(t, s.d, src); affect(t, s); if (s.hs) for (const e of enemiesNear(t, s.hs)) if (e !== t) { hurt(e, s.d * .6, src); affect(e, s); } }
+    knock(h, s.splash ? enemiesNear(t, s.splash) : [t], s.kb * (isClone ? .5 : 1));
     fx({ k: 'hshot', h: h.k, a: [r2(h.x), r2(h.y), r2(t.x), r2(t.y)], c: isClone ? 1 : 0 });
   }
   const p0 = targets[0], dx = p0.x - h.x, dy = (p0.y - h.y) * SN;
   if (!isClone) { if (Math.abs(dx) > Math.abs(dy) * .7) { h.f = 'right'; h.fl = dx < 0 ? 1 : 0; } else { h.f = dy > 0 ? 'down' : 'up'; } }
+}
+function knock(from, list, k) {
+  for (const e of list) { const E = EN[e.ty]; if (E.boss || e.hp <= 0) continue; const dx = e.x - from.x, dy = e.y - from.y, L = Math.hypot(dx, dy) || 1, f = k * (E.armor ? .5 : 1) * (E.horde ? 1.3 : 1); e.kvx = (e.kvx || 0) + dx / L * f; e.kvy = (e.kvy || 0) + dy / L * f; }
 }
 function castSpell(p, slot) {
   const h = S.heroes[p]; if (!h) return;
@@ -433,8 +442,8 @@ function castSpell(p, slot) {
   const src = { spell: 1, hero: p };
   const f = { k: 'spell', h: h.k, s: slot, p, hx: r2(h.x), hy: r2(h.y), x: tg ? r2(tg.x) : r2(h.x), y: tg ? r2(tg.y) : r2(h.y) };
   switch (sp.k) {
-    case 'nuke': for (const e of enemiesNear(tg, sp.r)) { hurt(e, sp.d * m, src); affect(e, { stun: sp.stun, burn: sp.burn }); } break;
-    case 'rain': for (let i = 0; i < sp.c; i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * sp.r; S.pend.push({ t: S.time + .25 + i * .09, x: tg.x + Math.cos(a) * r, y: tg.y + Math.sin(a) * r, r: .8, d: sp.d * m, slow: sp.slow, p }); } f.c = sp.c; break;
+    case 'nuke': { const ne = enemiesNear(tg, sp.r); for (const e of ne) { hurt(e, sp.d * m, src); affect(e, { stun: sp.stun, burn: sp.burn }); } if (sp.kb) knock(tg, ne, sp.kb); break; }
+    case 'rain': for (let i = 0; i < sp.c; i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * sp.r; const px = tg.x + Math.cos(a) * r, py = tg.y + Math.sin(a) * r; S.pend.push({ t: S.time + (sp.big ? .7 : .25) + i * (sp.big ? .16 : .09), x: px, y: py, r: sp.big ? 1.2 : .8, d: sp.d * m, slow: sp.slow, burn: sp.burn, p }); (f.pts = f.pts || []).push([r2(px), r2(py)]); } f.c = sp.c; break;
     case 'beam': {
       const dx = tg.x - h.x, dy = tg.y - h.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
       f.x2 = r2(h.x + ux * sp.len); f.y2 = r2(h.y + uy * sp.len);
@@ -443,12 +452,12 @@ function castSpell(p, slot) {
     }
     case 'pull': S.zones.push({ x: tg.x, y: tg.y, r: sp.r, until: S.time + 3, dps: sp.d * m / 3, pull: 1, p, c: sp.col }); break;
     case 'zone': S.zones.push({ x: tg.x, y: tg.y, r: sp.r, until: S.time + sp.t, dps: sp.dps * m, slow: sp.slow, p, c: sp.col }); f.t = sp.t; break;
-    case 'global': for (const e of S.enemies) hurt(e, sp.d * m, src); if (sp.heal) { S.hearts = Math.min(40, S.hearts + sp.heal); repairAll(); } break;
+    case 'global': for (const e of S.enemies) hurt(e, sp.d * m, src); if (sp.kb) knock(h, S.enemies, sp.kb); if (sp.heal) { S.hearts = Math.min(40, S.hearts + sp.heal); repairAll(); } break;
     case 'freeze': for (const e of (sp.r ? enemiesNear(tg, sp.r) : S.enemies)) { hurt(e, sp.d * m, src); affect(e, { stun: sp.t }); } f.g = !sp.r; break;
     case 'heal': S.hearts = Math.min(40, S.hearts + sp.c); for (const w of S.walls) w.hp = Math.min(w.max, w.hp + w.max * .5); for (const t of S.towers) t.hp = Math.min(t.max, t.hp + t.max * .5); break;
     case 'shield': S.shieldT = sp.t; break;
     case 'buff': S.buffT = sp.t; break;
-    case 'clone': S.clones.push({ ...newHero(h.k, h.x + .8, h.y), lv: h.lv, until: S.time + sp.t, p }); break;
+    case 'clone': { S.clones = S.clones.filter(c => c.p !== p); const n = sp.c || 1; for (let i = 0; i < n; i++) { const a = i / n * 6.283; S.clones.push({ ...newHero(h.k, h.x + Math.cos(a) * 1.2, h.y + Math.sin(a) * 1.2), lv: h.lv, until: S.time + sp.t, p, oa: a }); } f.n = n; break; }
     case 'chain': {
       let cur = enemiesNear(h, 8).sort((a, b) => a.rem - b.rem)[0]; const done = new Set(), pts = [[r2(h.x), r2(h.y)]];
       for (let k = 0; k < sp.c && cur; k++) {
@@ -480,6 +489,12 @@ function moveEnemy(e, dt) {
   const m = e.stunT > 0 ? 0 : (1 - e.slowF);
   const sp = E.sp * m * e.spMul * SPD * (E.fly ? FLYK : 1) * Math.sqrt((MAP.N || 16) / 16);
   e.at = 0;
+  if (e.blkT > 0 && !E.fly) { e.blkT -= dt; const t = S.troops && S.troops.find(t => t.id === e.blk && t.hp > 0); if (t && Math.hypot(t.x - e.x, t.y - e.y) < .9) { e.vx = (t.x - e.x) * .01; e.vy = (t.y - e.y) * .01; e.at = 1; if (e.stunT <= 0) t.hp -= edps(e) * .55 * (1 - e.slowF * .5) * dt; return; } }
+  if (e.kvx || e.kvy) {
+    const nx = e.x + e.kvx * dt, ny = e.y + e.kvy * dt, hh = hexAt(nx, ny);
+    if (E.fly || (hh && PASS[hh.t] && FLOW.has(hh.k) && !(OCC.has(hh.k) && OCC.get(hh.k).k !== 'p'))) { e.x = nx; e.y = ny; } else { e.kvx = e.kvy = 0; }
+    const d = Math.exp(-9 * dt); e.kvx *= d; e.kvy *= d; if (Math.abs(e.kvx) + Math.abs(e.kvy) < .05) e.kvx = e.kvy = 0;
+  }
   if (E.fly) {
     const dx = CASTLE.x - e.x, dy = CASTLE.y - e.y, L = Math.hypot(dx, dy) || 1;
     e.rem = L; if (L < 1.5) return 'leak';
@@ -520,7 +535,7 @@ function moveEnemy(e, dt) {
   let gl = Math.hypot(gx, gy) || 1; gx /= gl; gy /= gl;
   // keep near the centre of the corridor so we never clip into blocked hexes: pull toward current hex centre a little
   const cx = cur.x - e.x, cy = cur.y - e.y;
-  const wv = Math.sin(S.time * e.wf + e.wph) * .55;
+  const wv = Math.sin(S.time * (e.wf || .8) + (e.wph || e.id)) * .55;
   let mx = gx - gy * wv + cx * .35 + (e.sx || 0), my = gy + gx * wv + cy * .35 + (e.sy || 0);
   const ml = Math.hypot(mx, my) || 1; mx /= ml; my /= ml;
   // don't step into a hex we can't move to
@@ -528,6 +543,9 @@ function moveEnemy(e, dt) {
   if (ah && ah !== cur && (!canmove(cur, ah) || !FLOW.has(ah.k) || (OCC.has(ah.k) && OCC.get(ah.k).k !== 'p'))) { mx = gx; my = gy; }
   e.rem = (fc ?? 30) + .5;
   e.vx = mx * sp; e.vy = my * sp; e.x += e.vx * dt; e.y += e.vy * dt;
+  // anti-stuck: if we have not made progress for a while, hop to the next hex centre
+  if (!isFinite(e.x) || !isFinite(e.y)) { e.x = cur.x; e.y = cur.y; }
+  if (e.rem < (e.bestR ?? 1e9) - .5) { e.bestR = e.rem; e.stT = 0; } else if (sp > 0) { e.stT = (e.stT || 0) + dt; if (e.stT > 9) { e.stT = 0; e.bestR = e.rem; const n2 = nx || cur; e.x = n2.x + (e.ox || 0) * .3; e.y = n2.y + (e.oy || 0) * .3; e.ek = n2.k; e.nk = null; } }
 }
 // soft separation so hordes spread out instead of forming lines
 function separate() {
@@ -573,10 +591,10 @@ function step(dt) {
   // zones & pending hits
   for (const z of S.zones) for (const e of enemiesNear(z, z.r)) { hurt(e, z.dps * dt, { spell: 1, hero: z.p }); if (z.slow) affect(e, { slow: z.slow }); if (z.pull) { const dx = z.x - e.x, dy = z.y - e.y, L = Math.hypot(dx, dy); if (L > .2) { e.x += dx / L * 1.2 * dt; e.y += dy / L * 1.2 * dt; const h0 = hexAt(e.x, e.y); if (h0 && PASS[h0.t] && h0.k !== e.ek) { e.ek = h0.k; e.nk = null; } } } }
   S.zones = S.zones.filter(z => z.until > S.time);
-  S.pend = S.pend.filter(q => { if (q.t > S.time) return true; for (const e of enemiesNear(q, q.r)) { hurt(e, q.d, { spell: 1, hero: q.p }); if (q.slow) affect(e, { slow: q.slow }); } return false; });
+  S.pend = S.pend.filter(q => { if (q.t > S.time) return true; for (const e of enemiesNear(q, q.r)) { hurt(e, q.d, { spell: 1, hero: q.p }); if (q.slow) affect(e, { slow: q.slow }); if (q.burn) affect(e, { burn: q.burn }); } return false; });
   // heroes & clones
   S.heroes.forEach((h, i) => heroAttack(h, i, dt));
-  S.clones = S.clones.filter(c => { heroAttack(c, c.p, dt, true); return c.until > S.time; });
+  S.clones = S.clones.filter(c => { const o = S.heroes[c.p]; if (o && c.oa !== undefined) { const a = c.oa + S.time * .6; c.x += (o.x + Math.cos(a) * 1.25 - c.x) * Math.min(1, dt * 5); c.y += (o.y + Math.sin(a) * 1.25 - c.y) * Math.min(1, dt * 5); } heroAttack(c, c.p, dt, true); return c.until > S.time; });
   // towers
   for (const tw of S.towers) {
     const s = tw.s; if (!s.d && !s.slow && !s.sleep) continue;
@@ -597,6 +615,7 @@ function step(dt) {
       fx({ k: 'shot', a: [tw.x, tw.y, r2(t.x), r2(t.y)], t: tw.t, tid: tw.id, boom: s.splash });
     }
   }
+  stepTroops(dt); teamStep(dt);
   // broken structures
   if (S.broke) {
     S.broke = 0;
@@ -614,7 +633,7 @@ function step(dt) {
       continue;
     }
     if (e.leak) {
-      (S.lkLog = S.lkLog || {})[e.ty] = (S.lkLog[e.ty] || 0) + 1; if (S.shieldT > 0) fx({ k: 'bubble' }); else if (E.horde && (S.hleak = (S.hleak || 0) + 1) % 4) fx({ k: 'hurt' }); else { S.hearts -= Math.max(1, Math.round(((E.lk || 1) + (e.af & 32 ? 2 : 0)) * D().lk)); fx({ k: 'hurt' }); }
+      (S.lkLog = S.lkLog || {})[e.ty] = (S.lkLog[e.ty] || 0) + 1; if (S.shieldT > 0) fx({ k: 'bubble' }); else if (E.horde && (S.hleak = (S.hleak || 0) + 1) % 25) fx({ k: 'hurt' }); else { S.hearts -= Math.max(1, Math.round(((E.lk || 1) + (e.af & 32 ? 2 : 0)) * D().lk)); fx({ k: 'hurt' }); }
       continue;
     }
     keep.push(e);
@@ -625,6 +644,80 @@ function step(dt) {
 }
 function detached(ty, p) { const E = EN[ty], hp = Math.round(E.hp * hpMul(S.wave)), a = Math.random() * 6.28; return { id: ++uid, ty, x: p.x + Math.cos(a) * .4, y: p.y + Math.sin(a) * .4, ox: Math.cos(a) * .2, oy: Math.sin(a) * .2, hp, max: hp, ph: 0, stunT: 0, slowT: 0, slowF: 0, burnT: 0, burnD: 0, vx: 0, vy: 0, spMul: 1, last: -1, af: 0, sh: 0, hT: 0, sT: 99, rem: 99, at: 0, fv: -1 }; }
 
+// ---------------- troops (barracks) ----------------
+const TROOP_TY = ['knight', 'barbarian', 'rogue'];
+const okLand = (x, y) => { const h = hexAt(x, y); return h && PASS[h.t] && h.t !== 'goal' && !(OCC.has(h.k) && OCC.get(h.k).k !== 'p'); };
+function rallyDefault(tw) {
+  // one step toward where enemies come from (higher flow)
+  const o = HEX.get(hk(tw.q, tw.r)); let best = null, bd = -1;
+  if (o) for (const n of o.nb) { const d = FLOW.get(n.k); if (d !== undefined && d > bd && okLand(n.x, n.y)) { bd = d; best = n; } }
+  return best ? [tw.x + (best.x - tw.x) * .9, tw.y + (best.y - tw.y) * .9] : [tw.x, tw.y + .8];
+}
+function tMove(t, tx, ty, sp, dt) {
+  const dx = tx - t.x, dy = ty - t.y, L = Math.hypot(dx, dy); if (L < .03) { t.vx = t.vy = 0; return true; }
+  const v = Math.min(L, sp * dt), nx = t.x + dx / L * v, ny = t.y + dy / L * v;
+  const ok = (x, y) => { const h = hexAt(x, y); return h && PASS[h.t] && !(OCC.has(h.k) && OCC.get(h.k).k === 'w'); };
+  if (ok(nx, ny)) { t.x = nx; t.y = ny; } else if (ok(nx, t.y)) t.x = nx; else if (ok(t.x, ny)) t.y = ny; else { t.x = nx; t.y = ny; }
+  t.vx = dx / L * sp; t.vy = dy / L * sp; return L < .1;
+}
+function stepTroops(dt) {
+  if (!S.troops) S.troops = [];
+  const wave = S.status === 'wave', byId = new Map(S.towers.map(t => [t.id, t]));
+  S.troops = S.troops.filter(t => { if (t.hp > 0 && byId.has(t.tw)) return true; fx({ k: 'tdie', x: r2(t.x), y: r2(t.y), id: t.id }); return false; });
+  for (const tw of S.towers) {
+    const s = tw.s; if (!s || !s.tn) continue;
+    if (tw.rx === undefined || !okLand(tw.rx, tw.ry)) [tw.rx, tw.ry] = rallyDefault(tw);
+    const mine = S.troops.filter(t => t.tw === tw.id);
+    for (const t of mine) { const f = t.hp / t.max; t.max = Math.round(s.thp); t.hp = Math.min(t.max, f * t.max); t.d = s.td; t.rng = (s.mg || t.ty === 'mage') ? 2.4 : .55; }
+    if (mine.length < s.tn) { tw.tT = (tw.tT ?? 0) - dt; if (tw.tT <= 0) { tw.tT = wave ? 6 : .4; const used = new Set(mine.map(t => t.slot)); let slot = 0; while (used.has(slot)) slot++;
+      const ty = s.mg ? (slot % 3 === 2 ? 'rogue' : 'mage') : s.kn ? (slot % 2 ? 'barbarian' : 'knight') : TROOP_TY[slot % 3];
+      S.troops.push({ id: ++uid, ty, tw: tw.id, slot, x: tw.x, y: tw.y + .3, hp: Math.round(s.thp), max: Math.round(s.thp), d: s.td, rng: ty === 'mage' ? 2.4 : .55, cd: 0, vx: 0, vy: 0, at: 0, tgt: 0 }); fx({ k: 'tspawn', x: r2(tw.x), y: r2(tw.y) }); } }
+    else tw.tT = wave ? 6 : .4;
+  }
+  const eById = wave ? new Map(S.enemies.map(e => [e.id, e])) : null, eng = new Map();
+  for (const t of S.troops) {
+    const tw = byId.get(t.tw), n = Math.max(1, tw.s.tn), a = t.slot / n * 6.28 + .4, rr = n > 1 ? .5 : 0, Rx = tw.rx + Math.cos(a) * rr, Ry = tw.ry + Math.sin(a) * rr * .8;
+    t.cd -= dt; t.at = Math.max(0, t.at - dt);
+    let e = wave && t.tgt ? eById.get(t.tgt) : null;
+    if (e && (e.hp <= 0 || Math.hypot(e.x - tw.rx, e.y - tw.ry) > 2.9 || (EN[e.ty].fly && t.rng < 1))) e = null;
+    if (wave && !e) { let bd = 1e9; for (const o of S.enemies) { if (o.hp <= 0 || (EN[o.ty].fly && t.rng < 1)) continue; const dr = Math.hypot(o.x - tw.rx, o.y - tw.ry); if (dr > 2.4) continue; const d = Math.hypot(o.x - t.x, o.y - t.y) + (eng.get(o.id) || 0) * 1.2; if (d < bd) { bd = d; e = o; } } }
+    t.tgt = e ? e.id : 0;
+    if (e) {
+      eng.set(e.id, (eng.get(e.id) || 0) + 1);
+      const d = Math.hypot(e.x - t.x, e.y - t.y);
+      if (d > t.rng) tMove(t, e.x, e.y, 2.5, dt);
+      else { t.vx = (e.x - t.x) * .01; t.vy = (e.y - t.y) * .01;
+        if (t.rng < 1 && !EN[e.ty].fly) { e.blk = t.id; e.blkT = .25; }
+        if (t.cd <= 0) { t.cd = t.rng > 1 ? 1.1 : .8; t.at = .45; hurt(e, t.d, { troop: 1 }); if (t.rng < 1) knock(t, [e], .6); fx({ k: 'tatk', a: [r2(t.x), r2(t.y), r2(e.x), r2(e.y)], m: t.rng > 1 ? 1 : 0 }); } }
+    } else { tMove(t, Rx, Ry, 2.2, dt); t.hp = Math.min(t.max, t.hp + t.max * (wave ? .03 : .3) * dt); }
+  }
+}
+// ---------------- teamwork: hero hp / revive / repair ----------------
+const heroMax = h => 120 + 25 * (h.lv - 1);
+function teamStep(dt) {
+  const wave = S.status === 'wave';
+  S.heroes.forEach((h, i) => {
+    if (h.hp === undefined) h.hp = heroMax(h);
+    if (h.hp > heroMax(h)) h.hp = heroMax(h);
+    if (h.dn) {
+      const mate = S.heroes.find((o, j) => j !== i && !o.dn && Math.hypot(o.x - h.x, o.y - h.y) < 1.3);
+      h.rv = Math.min(1, (h.rv || 0) + dt * (mate ? .5 : S.solo || S.heroes.length < 2 ? .125 : .045));
+      if (h.rv >= 1 || !wave) { h.dn = 0; h.rv = 0; h.hp = heroMax(h) * .6; h.hurtT = 0; fx({ k: 'revive', x: r2(h.x), y: r2(h.y), p: i, m: mate ? 1 : 0 }); }
+      return;
+    }
+    h.hurtT = Math.max(0, (h.hurtT || 0) - dt);
+    if (wave) {
+      let dmg = 0; for (const e of S.enemies) { if (e.hp <= 0 || e.stunT > 0 || EN[e.ty].fly) continue; const d = Math.hypot(e.x - h.x, e.y - h.y); if (d < .6) dmg += edps(e) * .5; }
+      if (S.shieldT > 0) dmg *= .3;
+      if (dmg > 0) { h.hp -= dmg * dt; h.hurtT = 2.5; if (h.hp <= 0) { h.hp = 0; h.dn = 1; h.rv = 0; fx({ k: 'down', x: r2(h.x), y: r2(h.y), p: i }); } }
+    }
+    if (!h.hurtT) h.hp = Math.min(heroMax(h), h.hp + heroMax(h) * (wave ? .05 : .5) * dt);
+  });
+  // repair: stand next to a damaged wall / tower. two heroes on the same one = x2.5
+  const near = new Map();
+  S.heroes.forEach(h => { if (h.dn) return; let best = null, bd = 1.35; for (const o of [...S.walls, ...S.towers]) { if (o.hp >= o.max || o.dead) continue; const c = o.x !== undefined ? o : hxy(o.q, o.r), d = Math.hypot(c.x - h.x, c.y - h.y); if (d < bd) { bd = d; best = o; } } if (best) near.set(best, (near.get(best) || 0) + 1); });
+  for (const [o, n] of near) { const rate = (wave ? .045 : .25) * (n > 1 ? 2.5 : 1); o.hp = Math.min(o.max, o.hp + o.max * rate * dt); o.rpT = (o.rpT || 0) - dt; if (o.rpT <= 0) { o.rpT = n > 1 ? .35 : .6; const c = o.x !== undefined ? o : hxy(o.q, o.r); fx({ k: 'repair', x: r2(c.x), y: r2(c.y), n }); } }
+}
 const enemyOnHex = o => S.enemies.some(e => !EN[e.ty].fly && hexAt(e.x, e.y) === o);
 function handle(p, a) {
   if (!S || !a) return;
@@ -674,6 +767,7 @@ function handle(p, a) {
       for (const arr of [T, S.walls, S.traps]) { const i = arr.findIndex(t => t.id === a.id); if (i < 0) continue; const g = Math.floor(arr[i].spent * .7); S.gold[p] += g; const c = hxy(arr[i].q, arr[i].r); fx({ k: 'txt', x: c.x, y: c.y, s: `+${g}🪙`, c: '#ffe066' }); arr.splice(i, 1); relink(); break; }
       break;
     }
+    case 'rally': { const tw = T.find(t => t.id === a.id); if (!tw || !TW[tw.t].troops) return; if (Math.hypot(a.x - tw.x, a.y - tw.y) > 3.6) return msg(p, '🚩 もうすこし ちかくに おいてね'); if (!okLand(a.x, a.y)) return msg(p, '🚩 そこには おけないよ'); tw.rx = a.x; tw.ry = a.y; for (const t of S.troops || []) if (t.tw === tw.id) t.tgt = 0; fx({ k: 'rally', x: r2(a.x), y: r2(a.y) }); break; }
     case 'cast': castSpell(p, a.s); break;
     case 'card': { if (S.picked[p] || !S.offer[p] || !S.offer[p].includes(a.id)) return; S.picked[p] = 1; S.cards.push(a.id); applyCard(a.id, p); relink(); repairAll(); fx({ k: 'card', p, id: a.id }); saveGame(); break; }
     case 'ready': if (S.status !== 'build') return; if (!S.picked[p]) return msg(p, 'カードをえらんでね 🃏'); S.ready[p] = 1; if (S.solo || (S.ready[0] && S.ready[1])) startWave(); else msg(1 - p, '✅ あいてはじゅんびOK'); break;
@@ -686,17 +780,18 @@ function handle(p, a) {
 
 // ---------------- network ----------------
 function send(o) { if (conn && conn.open) try { conn.send(o); } catch (e) {} }
-const r2 = v => Math.round(v * 100) / 100;
+const r2 = v => Math.round(v * 100) / 100, r1 = v => Math.round(v * 10) / 10;
 function snapshot() {
   const sm = S.speed * (S.slowT > 0 ? .3 : 1);
   return { t: 's', df: S.diff, w: S.wave, st: S.status, h: S.hearts, g: S.gold.map(Math.floor), sh: Math.ceil(S.shieldT), bf: Math.ceil(S.buffT), rd: S.ready, sp: S.speed, lu: S.love.usedW, np: S.np, sg: S.stage, mw: S.maxw, of: S.offer, pk: S.picked, cd2: S.cards, md: S.mods,
     lp: [S.time - S.love.p[0] <= 3 ? 1 : 0, S.time - S.love.p[1] <= 3 ? 1 : 0], wt: S.wt, wl: S.spawn.length + S.enemies.length,
-    he: S.heroes.map(h => [h.k, r2(h.x), r2(h.y), h.lv, Math.floor(h.xp), h.f, h.fl, h.a, r2(h.atkT), h.cds.map(c => Math.ceil(c))]),
+    he: S.heroes.map(h => [h.k, r2(h.x), r2(h.y), h.lv, Math.floor(h.xp), h.f, h.fl, h.a, r2(h.atkT), h.cds.map(c => Math.ceil(c)), Math.ceil(h.hp ?? 999), h.dn ? 1 : 0, r2(h.rv || 0)]),
     cl: S.clones.map(c => [c.k, r2(c.x), r2(c.y), c.f, c.fl, r2(c.atkT)]),
-    tw: S.towers.map(t => [t.id, t.t, t.q, t.r, t.lv, t.br, t.own, t.spent, Math.ceil(t.hp), t.max]),
+    tw: S.towers.map(t => [t.id, t.t, t.q, t.r, t.lv, t.br, t.own, t.spent, Math.ceil(t.hp), t.max, t.rx === undefined ? null : r2(t.rx), t.rx === undefined ? null : r2(t.ry)]),
+    tr: (S.troops || []).map(t => [t.id, t.ty, r2(t.x), r2(t.y), Math.ceil(t.hp), t.max, t.at > 0 ? 1 : 0, r2(t.vx), r2(t.vy)]),
     wl2: S.walls.map(w => [w.id, w.q, w.r, w.lv, w.own, w.spent, Math.ceil(w.hp), w.max]),
     tp: S.traps.map(p => [p.id, p.t, p.q, p.r, p.lv, p.own, p.spent]),
-    en: S.enemies.map(e => [e.id, e.ty, r2(e.x), r2(e.y), Math.ceil(e.hp), e.max, e.ph, (e.stunT > 0 ? 1 : 0) | (e.slowT > 0 ? 2 : 0) | (e.burnT > 0 ? 4 : 0) | (e.sh > 0 ? 8 : 0) | (e.af & 112) | (e.at ? 128 : 0), r2(e.vx * sm), r2(e.vy * sm)]),
+    en: S.enemies.map(e => [e.id, e.ty, EN[e.ty].horde ? r1(e.x) : r2(e.x), EN[e.ty].horde ? r1(e.y) : r2(e.y), Math.ceil(e.hp), e.max, e.ph, (e.stunT > 0 ? 1 : 0) | (e.slowT > 0 ? 2 : 0) | (e.burnT > 0 ? 4 : 0) | (e.sh > 0 ? 8 : 0) | (e.af & 112) | (e.at ? 128 : 0), r2(e.vx * sm), r2(e.vy * sm)]),
     zn: S.zones.map(z => [r2(z.x), r2(z.y), z.r, z.c]), fx: fxq.splice(0) };
 }
 let guestEn = new Map(), lastSnap = 0, guestSig = '';
@@ -706,9 +801,10 @@ function onSnapshot(m) {
   guestEn = new Map(en.map(e => [e.id, e]));
   const prevHeroes = S && S.heroes;
   S = { diff: m.df, wave: m.w, status: m.st, hearts: m.h, gold: m.g, shieldT: m.sh, buffT: m.bf, ready: m.rd, speed: m.sp, love: { usedW: m.lu, pend: m.lp }, wt: m.wt, wl: m.wl, solo: false, np: m.np, stage: m.sg, maxw: m.mw, offer: m.of, picked: m.pk, cards: m.cd2, mods: m.md,
-    heroes: m.he.map(([k, x, y, lv, xp, f, fl, a, atkT, cds], i) => { const o = prevHeroes && prevHeroes[i]; return { k, x, y, lv, xp, f, fl, a, atkT, cds, vx: o ? o.vx ?? x : x, vy: o ? o.vy ?? y : y }; }),
+    heroes: m.he.map(([k, x, y, lv, xp, f, fl, a, atkT, cds, hp, dn, rv], i) => { const o = prevHeroes && prevHeroes[i]; return { k, x, y, lv, xp, f, fl, a, atkT, cds, hp, dn, rv, vx: o ? o.vx ?? x : x, vy: o ? o.vy ?? y : y }; }),
     clones: m.cl.map(([k, x, y, f, fl, atkT]) => ({ k, x, y, f, fl, atkT })), enemies: en, zones: m.zn.map(([x, y, r, c]) => ({ x, y, r, c })),
-    towers: m.tw.map(([id, t, q, r, lv, br, own, spent, hp, max]) => { const c = hxy(q, r); return { id, t, q, r, x: c.x, y: c.y, lv, br, own, spent, hp, max }; }),
+    towers: m.tw.map(([id, t, q, r, lv, br, own, spent, hp, max, rx, ry]) => { const c = hxy(q, r); return { id, t, q, r, x: c.x, y: c.y, lv, br, own, spent, hp, max, rx: rx ?? undefined, ry: ry ?? undefined }; }),
+    troops: (m.tr || []).map(([id, ty, x, y, hp, max, at, vx, vy]) => ({ id, ty, x, y, hp, max, at, vx, vy })),
     walls: m.wl2.map(([id, q, r, lv, own, spent, hp, max]) => { const c = hxy(q, r); return { id, q, r, x: c.x, y: c.y, lv, own, spent, hp, max }; }),
     traps: m.tp.map(([id, t, q, r, lv, own, spent]) => { const c = hxy(q, r); return { id, t, q, r, x: c.x, y: c.y, lv, own, spent }; }) };
   rebuildOcc(); const sig = S.walls.map(w => w.id + ':' + (w.hp / w.max * 4 | 0)).join() + '|' + S.towers.map(t => t.id + ':' + (t.hp / t.max * 4 | 0)).join(); if (sig !== guestSig) { guestSig = sig; computeFlow(); }
@@ -767,10 +863,11 @@ function renderStages() {
 function renderSelect() {
   renderStages();
   const g = $('selGrid');
-  g.innerHTML = HKEYS.map(k => { const H = HEROES[k]; return `<button class="hc ${k === myHero ? 'me' : ''} ${role !== 'solo' && k === partnerHero ? 'them' : ''}" data-h="${k}"><span class="tag">${H.e}</span><img src="p_${k}.webp${V}"><b>${H.n}</b><small>${H.role}</small></button>`; }).join('');
+  const EE = { fire: '🔥', ice: '❄️', wind: '🌪️', stone: '🪨', light: '✨', dark: '🌑' }, hx = c => '#' + c.toString(16).padStart(6, '0');
+  g.innerHTML = HKEYS.map(k => { const H = HEROES[k]; return `<button class="hc ${k === myHero ? 'me' : ''} ${role !== 'solo' && k === partnerHero ? 'them' : ''}" data-h="${k}" style="--ec:${hx(ELC[H.el])}"><span class="bub"><img src="p_${k}.webp${V}"></span><b>${H.n}</b><i class="elb">${EE[H.el]} ${ELN[H.el]}</i>${role !== 'solo' && k === partnerHero ? '<span class="ptag">💞</span>' : ''}${k === myHero ? '<span class="crown">👑</span>' : ''}</button>`; }).join('');
   g.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { myHero = b.dataset.h; try { localStorage.setItem('ctd2-hero', myHero); } catch (e) {} send({ t: 'pick', hero: myHero }); renderSelect(); });
   const H = HEROES[myHero];
-  $('selInfo').innerHTML = `<b>${H.e} ${H.n}</b> — ${H.desc}<div class="spl">${H.sp.map(s => `<span>${s.e}${s.n}<small>Lv${s.lv}</small></span>`).join('')}</div>` + (role !== 'solo' ? `<div class="partner">あいて: ${partnerHero ? HEROES[partnerHero].e + ' ' + HEROES[partnerHero].n : 'えらびちゅう…'}</div>` : '');
+  $('selInfo').innerHTML = `<div class="feat" style="--ec:${hx(ELC[H.el])}"><div class="fport"><span class="fglow"></span><img src="c_${myHero}.webp${V}"></div><div class="ftxt"><div class="fname">${H.n}<i class="elb">${EE[H.el]} ${ELN[H.el]}</i></div><div class="frole">${H.role}</div><div class="fdesc">${H.desc}</div></div></div><div class="spl">${H.sp.map((sp, i) => `<span class="spc">${spIcon(myHero + i, sp.col, sp.e, i === 4)}<b>${sp.n}</b><small>Lv${sp.lv}</small></span>`).join('')}</div>` + (role !== 'solo' ? `<div class="partner">💞 あいて: ${partnerHero ? HEROES[partnerHero].e + ' ' + HEROES[partnerHero].n : 'えらびちゅう…'}</div>` : '');
   const dr = $('diffRow');
   dr.innerHTML = Object.entries(DIFF).map(([k, v]) => `<button data-d="${k}" class="${k === diffKey ? 'on' : ''}">${v.n}</button>`).join('');
   dr.classList.toggle('hide', role === 'guest');
@@ -822,7 +919,7 @@ function closeSheet() { $('sheet').classList.add('hide'); sel = null; scene && s
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function towerIcon(t, look, w) {
   const fw = 120, fh = 180, k = w / fw, H = fh * k;
-  return `background-image:url(towers3d.webp${V});background-size:${5 * w}px ${10 * H}px;background-position:${-look * w}px ${-(t * H) - H * .12}px;height:${H * .8}px`;
+  return `background-image:url(towers3d.webp${V});background-size:${5 * w}px ${11 * H}px;background-position:${-look * w}px ${-(t * H) - H * .12}px;height:${H * .8}px`;
 }
 function structIcon(frame, w) {
   const st = MF.struct, k = w / st.fw;
@@ -860,13 +957,15 @@ function hpBar(o) { const f = Math.max(0, o.hp / o.max); return `<div class="hpb
 function openTower(tw) {
   sel = { q: tw.q, r: tw.r, id: tw.id }; scene.select(sel, stats(tw).r);
   const B = TW[tw.t], s = stats(tw), g = S.gold[me], info = [];
-  if (s.d) info.push(`⚔️ ${Math.round(s.d)}`); if (s.r) info.push(`📏 ${s.r.toFixed(1)}${s.hb ? '⛰️' : ''}`); if (s.gold) info.push(`🪙 +${s.gold}/wave`); if (s.buff) info.push(`⏩ +${Math.round(s.buff * 100)}%`);
+  if (s.d) info.push(`⚔️ ${Math.round(s.d)}`); if (s.r) info.push(`📏 ${s.r.toFixed(1)}${s.hb ? '⛰️' : ''}`); if (s.gold) info.push(`🪙 +${s.gold}/wave`); if (s.tn) info.push(`💂 ×${s.tn} · ❤️${Math.round(s.thp)} · ⚔️${Math.round(s.td)}`); if (s.buff) info.push(`⏩ +${Math.round(s.buff * 100)}%`);
   let h = sheetHead(`${esc(B.n)} · Lv${tw.lv}`, g) + `<div class="tw"><div class="ti" style="${towerIcon(tw.t, lookOf(tw), 64)}"></div><div class="desc">${esc(B.desc)}<br>${info.join(' · ')}${hpBar(tw)}</div></div>`;
   const sell = `<button data-sell>${gi('sell')} うる +${Math.floor(tw.spent * .7)}</button>`;
   if (tw.lv < 3) h += `<div class="row"><button class="gold" data-up ${g < upCost(tw) ? 'disabled' : ''}>${gi('up')} Lv${tw.lv + 1} · ${upCost(tw)}</button>${sell}</div>`;
   else if (tw.lv === 3) h += `<div class="desc">⭐ Lv4 のすがたをえらんでね（🪙${upCost(tw)}）</div><div class="brs">${B.b.map((b, i) => `<button data-br="${i}" ${g < upCost(tw) ? 'disabled' : ''}><div class="ti" style="${towerIcon(tw.t, 3 + i, 48)}"></div>${esc(b)}</button>`).join('')}</div><div class="row">${sell}</div>`;
   else h += `<div class="desc">👑 さいだいレベル！</div><div class="row">${sell}</div>`;
+  if (B.troops) h += `<div class="row"><button data-rally>🚩 はたを うごかす</button></div>`;
   const sh = $('sheet'); sh.innerHTML = h; sh.classList.remove('hide');
+  const rb = sh.querySelector('[data-rally]'); if (rb) rb.onclick = () => { closeSheet(); rallyMode = tw.id; toast('🚩 はたを おくばしょを タップしてね'); };
   const up = sh.querySelector('[data-up]'); if (up) up.onclick = () => { act({ a: 'up', id: tw.id }); closeSheet(); };
   sh.querySelectorAll('[data-br]').forEach(b => b.onclick = () => { act({ a: 'up', id: tw.id, br: +b.dataset.br }); closeSheet(); });
   sh.querySelector('[data-sell]').onclick = () => { act({ a: 'sell', id: tw.id }); closeSheet(); };
@@ -904,8 +1003,10 @@ function pickHex(X, Y) {
   }
   return null;
 }
+let rallyMode = 0;
 function onMapTap(X, Y) {
   if (!S || ['lose', 'win'].includes(S.status)) return;
+  if (rallyMode) { const id = rallyMode; rallyMode = 0; const [x, y] = unP(X, Y); act({ a: 'rally', id, x: r2(x), y: r2(y) }); return; }
   $('emoBox').classList.add('hide');
   const o = pickHex(X, Y); if (!o) return closeSheet();
   const oc = OCC.get(o.k);
@@ -1041,6 +1142,12 @@ function renderHud() {
 
 // ---------------- cut-in & minimap ----------------
 let cutT = 0;
+let elT = 0;
+function elTint(el) {
+  const d = $('eltint'); if (!d) return; const c = { fire: '255,90,30', ice: '90,190,255', wind: '40,210,160', stone: '170,120,70', light: '255,210,80', dark: '60,10,90' }[el] || '255,255,255';
+  d.style.background = el === 'dark' ? `radial-gradient(ellipse at center, rgba(${c},.25) 20%, rgba(${c},.75) 100%)` : `radial-gradient(ellipse at center, rgba(${c},0) 35%, rgba(${c},.42) 100%)`;
+  d.style.animationDuration = el === 'dark' ? '3.4s' : '2.4s'; d.classList.remove('on'); void d.offsetWidth; d.classList.add('on'); clearTimeout(elT); elT = setTimeout(() => d.classList.remove('on'), el === 'dark' ? 3400 : 2400);
+}
 function cutin(f) {
   const el = $('cutin'), img = el.querySelector('img'), nm = el.querySelector('.nm');
   let key, txt, c1, c2;
@@ -1091,7 +1198,7 @@ const SPFX = {
   taro: [['spin'], ['warcry'], ['quake'], ['swordhit'], ['dslash', 'meteor']],
   shino: [['fireboom'], ['firepil'], ['bat'], ['inferno'], ['phoenix', 'fireboom']],
 };
-const HSHOT = { mike: ['fx_star_04', 0xffe066, .32], shiro: ['fx_spark_04', 0x9fe8ff, .3], momo: ['fx_star_01', 0xff8cc6, .3], kuro: ['fx_spark_01', 0xffffff, .26], taro: ['fx_slash_02', 0xffffff, .55], shino: ['fx_flame_02', 0xff922b, .34] };
+const HSHOT = { mike: ['fx_star_04', 0x63e6be, .32], shiro: ['fx_spark_04', 0x74c0fc, .3], momo: ['fx_star_01', 0xffd43b, .3], kuro: ['fx_spark_01', 0xb197fc, .26], taro: ['fx_slash_02', 0xffc078, .55], shino: ['fx_flame_02', 0xff7a2b, .34] };
 const TSHOT = [['fx_spark_01', 0xffd8a8, .18], ['fx_circle_05', 0x343a40, .18], ['fx_circle_05', 0x5c3d2e, .26], ['fx_spark_06', 0xffe066, .12], ['fx_spark_04', 0x9fe8ff, .22], null, ['fx_flame_02', 0xff6b3d, .26], null, null, ['fx_star_06', 0xb197fc, .22]];
 const P = (x, y) => [sx(x), sy(x, y)];
 const unP = (X, Y) => [((X - MAPW / 2) / PPU + MAP.cx) / 2, (((Y - MAPH / 2) / PPU - (MAP.cy || 0) * CS) / SN + MAP.cz) / 2];
@@ -1110,7 +1217,7 @@ class Main extends Phaser.Scene {
     for (const [k, v] of Object.entries(MF.efx || {})) this.load.spritesheet('e_' + k, `e_${k}.webp${V}`, { frameWidth: v.fw, frameHeight: v.fw });
   }
   create() {
-    scene = this;
+    scene = this; window.__shake = (ms, k) => { const c = this.cameras.main; if (!c.shakeEffect.isRunning || k > .008) c.shake(ms, k); };
     $('loading').classList.add('hide'); $('lobby').classList.remove('hide');
     for (const [k, v] of Object.entries(MF.heroes)) for (const [a, [s, n]] of Object.entries(v.anims))
       this.anims.create({ key: `h_${k}_${a}`, frames: this.anims.generateFrameNumbers('h_' + k, { start: s, end: s + n - 1 }), frameRate: a.startsWith('walk') ? 12 : a.startsWith('atk') ? 16 : 6, repeat: a.startsWith('atk') ? 0 : -1 });
@@ -1160,7 +1267,7 @@ class Main extends Phaser.Scene {
     this.scale.setGameSize(GW, GH); this.cameras.main.setSize(GW, GH); this.scale.refresh(); this.setZoom(this.lz || .8); if (window.W3D) W3D.resize(el);
   }
   resetWorld() {
-    if (U3()) { U3().monsterClear(); U3().towersClear(); }
+    if (U3()) { U3().monsterClear(); U3().towersClear(); U3().troopsClear && U3().troopsClear(); }
     for (const m of [this.towers, this.walls, this.traps]) { for (const v of m.values()) (v.parts || [v]).forEach(s => s.destroy()); m.clear(); }
     for (const v of this.enemies.values()) v.destroy(); this.enemies.clear();
     for (const v of this.heroSpr) v.c.destroy(); this.heroSpr = [];
@@ -1208,15 +1315,21 @@ class Main extends Phaser.Scene {
       seen.add(tw.id);
       let s = this.towers.get(tw.id); const look = lookOf(tw), X = sx(tw.x), Y = sy(tw.x, tw.y);
       if (!s) {
-        s = this.add.image(X, Y, 'towers', tw.t * 5 + look).setOrigin(...MF.towers.origin).setScale(0).setDepth(Y);
+        s = this.add.image(X, Y, 'towers', (tw.t > 9 ? 8 : tw.t) * 5 + look).setOrigin(...MF.towers.origin).setScale(0).setDepth(Y);
         s.look = look; this.towers.set(tw.id, s); this.tweens.add({ targets: s, scale: TSC, duration: 320, ease: 'Back.Out' });
       }
-      if (s.look !== look) { s.look = look; s.setFrame(tw.t * 5 + look); s.setScale(TSC * 1.25); this.tweens.add({ targets: s, scale: TSC, duration: 380, ease: 'Back.Out' }); this.burst(s.x, s.y - 20, 'fx_star_04', 0xffe066, 16, 140); }
+      if (s.look !== look) { s.look = look; s.setFrame((tw.t > 9 ? 8 : tw.t) * 5 + look); s.setScale(TSC * 1.25); this.tweens.add({ targets: s, scale: TSC, duration: 380, ease: 'Back.Out' }); this.burst(s.x, s.y - 20, 'fx_star_04', 0xffe066, 16, 140); }
       s.setVisible(!ok3);
       if (tw.hp < tw.max) { if (s.lhp !== undefined && tw.hp < s.lhp - 1) s.hitT = this.time.now + 90; s.lhp = tw.hp; this.bar(X, ok3 ? sy(tw.x, tw.y, hAt(tw.x, tw.y) + U.towerTop(tw.id) + .5) : Y - 150, 44, tw.hp / tw.max, 0x74c0fc); }
       s.setTint(this.time.now < (s.hitT || 0) ? 0xff9999 : S.buffT > 0 ? 0xfff0b0 : 0xffffff);
     }
     for (const [id, s] of this.towers) if (!seen.has(id)) { this.tweens.add({ targets: s, scale: 0, alpha: 0, duration: 200, onComplete: () => s.destroy() }); this.towers.delete(id); }
+  }
+  syncTroops(dt) {
+    const U = U3(); if (!U || !U.syncTroops || !on3()) return;
+    const tr = S.troops || [];
+    U.syncTroops(tr, S.towers.filter(t => TW[t.t] && TW[t.t].troops && t.rx !== undefined).map(t => ({ id: t.id, x: t.rx, y: t.ry, sel: (sel && sel.id === t.id) || rallyMode === t.id })), dt);
+    for (const t of tr) if (t.hp < t.max) this.bar(sx(t.x), sy(t.x, t.y, hAt(t.x, t.y) + 1.25), 22, t.hp / t.max, 0x69db7c);
   }
   bar(X, Y, w, f, col) { const g = this.barG; g.fillStyle(0x2b2238, 1).fillRoundedRect(X - w / 2 - 2, Y - 2, w + 4, 8, 4); g.fillStyle(f > .5 ? col : f > .25 ? 0xfcc419 : 0xff6b6b, 1).fillRoundedRect(X - w / 2, Y, Math.max(3, w * Math.max(0, f)), 4, 2); }
   syncWalls() {
@@ -1279,6 +1392,13 @@ class Main extends Phaser.Scene {
       if (role === 'guest') { e.x += e.vx * dt; e.y += e.vy * dt; e.px += (e.x - e.px) * Math.min(1, dt * 10); e.py += (e.y - e.py) * Math.min(1, dt * 10); } else { e.px = e.x; e.py = e.y; }
       seen.add(e.id);
       const M = MF.monsters[SPRT(e.ty)], E = EN[e.ty];
+      if (E.horde && U && U.monReady(e.ty)) { // fast path: GPU crowd, no 2D sprite
+        const o = this.enemies.get(e.id); if (o) { o.destroy(); this.enemies.delete(e.id); }
+        const hz = this.hz || (this.hz = new Map()); let z = hz.get(e.id); if (!z) hz.set(e.id, z = { lh: e.hp, ft: 0 }); if (e.hp < z.lh - .5) z.ft = now + 70; z.lh = e.hp; z.seen = now;
+        L3.push({ id: e.id, ty: e.ty, x: e.px, y: e.py, vx: e.vx, vy: e.vy, at: e.at, elite: e.af & 32, stun: e.stunT, slow: e.slowT, burn: e.burnT, hit: now < z.ft });
+        if (e.hp < e.max) { const X = sx(e.px), by = sy(e.px, e.py, hAt(e.px, e.py) + (U.MON_H[e.ty] || 1) * (e.af & 32 ? 1.8 : 1) + .2), f = Math.max(0, e.hp / e.max); g.fillStyle(0x2b2238, .85).fillRect(X - 9, by - 1, 18, 4); g.fillStyle(f > .5 ? 0x5fd38d : f > .25 ? 0xfcc419 : 0xff6b6b, 1).fillRect(X - 8, by, 16 * f, 2); }
+        continue;
+      }
       let s = this.enemies.get(e.id);
       if (!s) { s = this.add.sprite(0, 0, 'm_' + SPRT(e.ty)).setOrigin(M.origin[0], M.origin[1]).setScale(1 / 1.5).setAlpha(0); s.fading = 1; this.enemies.set(e.id, s); this.tweens.add({ targets: s, alpha: 1, duration: 300, onComplete: () => s.fading = 0 }); }
       const svx = e.vx, svy = e.vy * SN; let dir = s.dir || 'down';
@@ -1291,7 +1411,7 @@ class Main extends Phaser.Scene {
       let X = sx(e.px), Y = sy(e.px, e.py, gh);
       const is3 = U && U.monReady(e.ty); if (U && !is3) U.preloadMonsters([e.ty]);
       s.setVisible(!is3);
-      const h3 = is3 ? (U.MON_H[e.ty] || 1.2) * (e.af & 32 ? 1.35 : 1) + (E.fly ? .8 : 0) : 0;
+      const h3 = is3 ? (U.MON_H[e.ty] || 1.2) * (e.af & 32 ? 1.8 : 1) + (E.fly ? .8 : 0) : 0;
       if (is3) L3.push({ id: e.id, ty: e.ty, x: e.px, y: e.py, vx: e.vx, vy: e.vy, at: e.at, fly: E.fly, elite: e.af & 32, stun: e.stunT, slow: e.slowT, burn: e.burnT, hit: now < (s.flashT || 0) });
       const fy = M.fly ? -16 + Math.sin(now / 250 + e.id) * 3 : 0;
       let bx = 0; if (e.at) { const ph = (now / 140 + e.id) % 2; bx = ph < .5 ? ph * 8 : 0; if (ph < .1 && Math.random() < .3) this.burst(X + (s.flip ? -12 : 12), Y - 16, 'fx_spark_01', 0xffe0a0, 2, 60, 250, .12); }
@@ -1314,6 +1434,7 @@ class Main extends Phaser.Scene {
       if (e.stunT) for (let k = 0; k < 3; k++) { const a = now / 280 + k * 2.1; g.fillStyle(0xffe066, 1).fillCircle(X + Math.cos(a) * 12, by - 6 + Math.sin(a) * 3, 2.6); }
     }
     for (const [id, s] of this.enemies) if (!seen.has(id)) { s.destroy(); this.enemies.delete(id); }
+    if (this.hz && this.hz.size > S.enemies.length + 50) for (const [id, z] of this.hz) if (!seen.has(id)) this.hz.delete(id);
     if (U) U.syncMonsters(L3, Math.min(dt, .1));
     this.edgeArrows();
   }
@@ -1360,7 +1481,9 @@ class Main extends Phaser.Scene {
       v.spr.setFlipX(!!h.fl);
       v.ring.rotation = now / 600;
       v.tag.setText(`${HEROES[h.k].e}Lv${h.lv}`);
-      H3.push({ id: i, k: h.k, x, y, f: h.f, fl: h.fl, atk: h.atkT, spell: h.atkT > .4, moving, cheer: S.status === 'win', mine: i === me });
+      H3.push({ id: i, k: h.k, x, y, f: h.f, fl: h.fl, atk: h.atkT, spell: h.atkT > .4, moving: moving && !h.dn, cheer: S.status === 'win', mine: i === me, dn: h.dn });
+      if (h.hp !== undefined && !h.dn && h.hp < heroMax(h) - 1) this.bar(X, sy(x, y, hAt(x, y) + 2.1), 36, h.hp / heroMax(h), 0x5fd38d);
+      if (h.dn) { const g = this.barG, R0 = 22, Yc = sy(x, y, hAt(x, y) + 1.2); g.lineStyle(6, 0x2b2238, .85).strokeCircle(X, Yc, R0); g.lineStyle(4, 0xff6fae, 1).beginPath().arc(X, Yc, R0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (h.rv || 0)).strokePath(); }
       v.ghy = sy(x, y, Math.max(0, hAt(x, y)) + 1.45) - Y;
     });
     S.clones.forEach((c, i) => H3.push({ id: 100 + i, k: c.k, x: c.x, y: c.y, f: c.f, fl: c.fl, atk: c.atkT, ghost: 1 }));
@@ -1532,33 +1655,24 @@ class Main extends Phaser.Scene {
     }
   }
   vfx3(f, sp) {
-    if (!window.W3D || !W3D.vfx) return; const v = (k, o) => W3D.vfx(k, { col: sp.col, ...o }), h = f.h;
+    if (!window.W3D || !W3D.vfx) return;
     const wv = this.cameras.main.worldView, view = { x: (wv.centerX - MAPW / 2) / PPU / 2 + MAP.cx / 2, y: ((wv.centerY - MAPH / 2) / PPU / SN + MAP.cz) / 2, w: wv.width / PPU / 2, h: wv.height / PPU / SN / 2 };
-    v('circle', { x: f.hx, y: f.hy, r: 1.1, dur: 1 });
-    switch (sp.k) {
-      case 'nuke':
-        if (sp.self) v('shock', { x: f.hx, y: f.hy, r: sp.r, crack: !!sp.stun });
-        else if (h === 'shiro') v('shards', { x: f.x, y: f.y, r: sp.r, n: 12 });
-        else v('meteor', { x: f.x, y: f.y, r: sp.r });
-        break;
-      case 'rain': v('rain', { x: f.x, y: f.y, r: sp.r, n: Math.min(f.c, 16), size: h === 'shiro' ? .35 : .5 }); break;
-      case 'beam': v('beam', { x: f.hx, y: f.hy, x2: f.x2, y2: f.y2, w: sp.w, rainbow: h === 'mike' }); break;
-      case 'pull': v('vortex', { x: f.x, y: f.y, r: sp.r, dur: 3 }); break;
-      case 'zone': v('zone', { x: f.x, y: f.y, r: sp.r, dur: f.t || 5, fire: h !== 'shiro', pillar: h === 'shino' && sp.r < 2 }); break;
-      case 'global': v('global', { x: f.hx, y: f.hy, view, col2: { mike: 0xffb000, momo: 0xff6fb5 }[h] || sp.col }); break;
-      case 'freeze': if (f.g) { v('global', { x: f.hx, y: f.hy, view, col2: h === 'kuro' ? 0x8b5cf6 : 0x4dabf7 }); } else v('shards', { x: f.x, y: f.y, r: sp.r, n: 14 });
-        for (const e of S.enemies.slice(0, 24)) if (f.g || Math.hypot(e.x - f.x, e.y - f.y) <= sp.r) v('burst', { x: e.px ?? e.x, y: e.py ?? e.y, n: 8, spd: 2, up: 2, life: .6, size: .3 }); break;
-      case 'heal': case 'shield': v('aura', { x: 0, y: 0 }); break;
-      case 'buff': S.heroes.forEach(hh => v('aura', { x: hh.x, y: hh.y })); break;
-      case 'clone': v('smoke', { x: f.hx + .4, y: f.hy, col: 0x6a4cff }); break;
-      case 'chain': v('chain', { pts: f.pts.slice(1) }); break;
-    }
+    const near = (x, y, r) => S.enemies.filter(e => e.hp > 0 && Math.hypot((e.px ?? e.x) - x, (e.py ?? e.y) - y) <= r).map(e => [e.px ?? e.x, e.py ?? e.y]);
+    const inView = () => S.enemies.filter(e => Math.abs((e.px ?? e.x) - view.x) < view.w * .55 && Math.abs((e.py ?? e.y) - view.y) < view.h * .55).map(e => [e.px ?? e.x, e.py ?? e.y]);
+    let en = [];
+    if (sp.k === 'freeze') en = f.g ? inView() : near(f.x, f.y, sp.r);
+    else if (sp.k === 'global') en = inView();
+    else if (sp.k === 'beam') { const dx = (f.x2 - f.hx), dy = (f.y2 - f.hy), L = Math.hypot(dx, dy) || 1; en = S.enemies.filter(e => { const ex = (e.px ?? e.x) - f.hx, ey = (e.py ?? e.y) - f.hy, t = (ex * dx + ey * dy) / L; return t > 0 && t < L && Math.abs(ex * dy - ey * dx) / L < (sp.w || 1) * .6 + .3; }).map(e => [e.px ?? e.x, e.py ?? e.y]); }
+    const o = { h: f.h, s: f.s, x: f.x, y: f.y, hx: f.hx, hy: f.hy, x2: f.x2, y2: f.y2, r: sp.r || 2, len: sp.len, w: sp.w, t: f.t || sp.t, n: f.n, pts: f.pts, en, view, cx: CASTLE.x, cy: CASTLE.y, heroes: S.heroes.map(h => [h.x, h.y]) };
+    const go = () => W3D.vfx('el', o);
+    if (f.s === 4) setTimeout(go, 420); else go();
   }
   castle() { return { x: sx(0), y: sy(0, 0) - 80 }; }
   fx(f) {
     switch (f.k) {
       case 'hshot': {
         const [tex, tint, sc] = HSHOT[f.h], [x1, y1, x2, y2] = f.a, X1 = sx(x1), Y1 = sy(x1, y1) - 24, X2 = sx(x2), Y2 = sy(x2, y2) - 14;
+        if (on3() && f.h === myHero && !f.c && !this.cameras.main.shakeEffect.isRunning) this.cameras.main.shake(f.h === 'taro' ? 90 : 55, f.h === 'taro' ? .0026 : .0012);
         if (on3()) { if (f.h === 'taro') { W3D.vfx('slash', { x1, y1, x2, y2, col: 0xfff3c4 }); W3D.vfx('hit', { x: x2, y: y2, col: tint, big: !f.c, s: 1.5 }); Snd.play('slash'); Snd.play('thud'); } else W3D.vfx('hproj', { x1, y1, x2, y2, col: tint, big: !f.c, dur: .16 }); if (!f.c && f.h !== 'taro') Snd.play(f.h === 'shiro' ? 'ice' : 'pew'); break; }
         if (window.W3D && W3D.vfx) this.time.delayedCall(f.h === 'taro' ? 0 : 160, () => W3D.vfx('hit', { x: x2, y: y2, col: tint, big: !f.c, s: f.h === 'taro' ? 1.6 : 1 }));
         if (!f.c || Math.random() < .5) this.time.delayedCall(f.h === 'taro' ? 0 : 150, () => this.efx(f.h === 'taro' ? 'swordhit' : 'h_' + f.h, X2, Y2, f.h === 'taro' ? 70 : 52));
@@ -1569,6 +1683,7 @@ class Main extends Phaser.Scene {
       }
       case 'shot': {
         const cfg = TSHOT[f.t] || ['fx_spark_01', 0xffffff, .2], [x1, y1, x2, y2] = f.a, X1 = sx(x1), Y1 = U3() && U3().towersOK() ? sy(x1, y1, hAt(x1, y1) + U3().towerTop(f.tid)) : sy(x1, y1) - 115, X2 = sx(x2), Y2 = sy(x2, y2) - 14;
+        if (U3() && U3().towerAim) U3().towerAim(f.tid, x2, y2);
         this.recoil(f.tid);
         const pdur = Math.min(260, 90 + Math.hypot(X2 - X1, Y2 - Y1) * .6) * (f.t === 2 ? 2.2 : f.t === 1 ? 1.4 : 1), p3 = window.W3D && W3D.vfx && U3() && U3().towersOK() && [0, 1, 2, 3, 4, 6, 9].includes(f.t);
         if (p3) W3D.vfx('proj', { t: f.t, x1, y1, x2, y2, h1: Math.max(0, hAt(x1, y1)) + U3().towerTop(f.tid), h2: Math.max(0, hAt(x2, y2)) + .45, dur: pdur / 1000 });
@@ -1577,6 +1692,13 @@ class Main extends Phaser.Scene {
         break;
       }
       case 'ring': { this.recoil(f.tid); const [X, Y] = P(f.x, f.y); this.shock(X, Y, f.r, f.c); Snd.play('ice'); break; }
+      case 'down': { toast(f.p === me ? '💫 たおれちゃった！ あいてに たすけてもらおう' : '💫 あいてが たおれた！ ちかくに いって たすけよう'); Snd.play('hurt'); if (on3()) W3D.vfx('sparks', { x: f.x, y: f.y, col: 0xffe066, n: 10, spd: 2, up: 4 }); break; }
+      case 'revive': { if (f.m) toast('💖 ふっかつ！ ナイス チームワーク'); Snd.play('up'); if (on3()) { W3D.vfx('tring', { x: f.x, y: f.y, col: 0xff6fae, r: 1.2 }); W3D.vfx('sparks', { x: f.x, y: f.y, col: 0xff8fc8, n: 14, spd: 2.5, up: 5 }); } break; }
+      case 'repair': if (on3()) { W3D.vfx('sparks', { x: f.x + (Math.random() - .5) * .6, y: f.y + (Math.random() - .5) * .4, col: f.n > 1 ? 0xff8fc8 : 0xffd43b, n: f.n > 1 ? 5 : 3, spd: 1.8, up: 3.5, h: 1 }); if (Math.random() < .4) Snd.play('thud'); } break;
+      case 'tatk': { if (!on3()) break; const [x1, y1, x2, y2] = f.a; if (f.m) W3D.vfx('hproj', { x1, y1, x2, y2, col: 0xb197fc, dur: .25 }); else { W3D.vfx('hit', { x: x2, y: y2, col: 0xffe8a3, h: .55, s: .8 }); if (Math.random() < .35) Snd.play('thud'); } break; }
+      case 'tspawn': if (on3()) { W3D.vfx('puff', { x: f.x, y: f.y + .3, col: 0xf3ead8, n: 4, size: .16, spd: 1.2, up: .6, y0: .2 }); W3D.vfx('sparks', { x: f.x, y: f.y + .3, col: 0x74c0fc, n: 5, spd: 1.5, up: 3 }); } break;
+      case 'tdie': if (on3()) W3D.vfx('puff', { x: f.x, y: f.y, col: 0xdee2e6, n: 4, size: .15, spd: 1, up: .5, y0: .3 }); break;
+      case 'rally': if (on3()) { W3D.vfx('tring', { x: f.x, y: f.y, col: 0x4dabf7, r: .9 }); W3D.vfx('sparks', { x: f.x, y: f.y, col: 0x74c0fc, n: 8, spd: 2, up: 4 }); } Snd.play('coin'); break;
       case 'zap': {
         this.recoil(f.tid); if (window.W3D && W3D.vfx && Math.random() < .5) { const q = f.pts[1]; if (q) W3D.vfx('burst', { x: q[0], y: q[1], col: 0xffe066, n: 6, spd: 2.5, up: 2, life: .4, size: .25 }); }
         if (on3()) { W3D.vfx('arc', { pts: f.pts, h0: U3().towerTop(f.tid) }); Snd.play('zap'); break; }
@@ -1585,13 +1707,14 @@ class Main extends Phaser.Scene {
         this.tweens.add({ targets: g, alpha: 0, duration: 220, onComplete: () => g.destroy() }); Snd.play('zap');
         break;
       }
-      case 'spell': { this.spellFx(f); const sp = HEROES[f.h].sp[f.s]; if (window.W3D) { const glob = sp.k === 'global' || f.g; W3D.flash(glob ? f.hx : f.x, glob ? f.hy : f.y, sp.col, glob ? 14 : 9, glob ? 1500 : 1000, glob ? 5 : 2); W3D.flash(f.hx, f.hy, sp.col, 4, 700); } break; }
+      case 'spell': { this.spellFx(f); const sp = HEROES[f.h].sp[f.s]; if (window.W3D) { const glob = sp.k === 'global' || f.g; W3D.flash(glob ? f.hx : f.x, glob ? f.hy : f.y, sp.col, glob ? 5 : 3.5, glob ? 900 : 600, glob ? 5 : 2); if (f.s === 4) elTint(HEROES[f.h].el); } break; }
       case 'pop': { if (U3() && f.id) U3().monsterDie(f.id); combo();
         const [X, Y0] = P(f.x, f.y), Y = Y0 - 14, M = MF.monsters[SPRT(f.ty)], big = (M.fw > 150 || f.el) && !EN[f.ty].horde;
-        if (on3()) W3D.vfx('die', { x: f.x, y: f.y, col: EN[f.ty].fly ? 0x74c0fc : EN[f.ty].horde ? 0xd9d2c3 : 0xb197fc, s: big ? 1.6 : EN[f.ty].horde ? .85 : 1 });
+        if (on3() && big) this.cameras.main.shake(260, .006);
+        if (on3()) W3D.vfx('die', { x: f.x, y: f.y, col: EN[f.ty].fly ? 0x74c0fc : EN[f.ty].horde ? (f.ty[0] === 'z' ? 0x7d8f5a : 0xd9d2c3) : 0xb197fc, s: big ? 1.6 : 1, lite: EN[f.ty].horde && !f.el });
         else { this.burst(X, Y, 'fx_star_04', 0xffffff, big ? 24 : 8, big ? 220 : 110, 450, big ? .35 : .2); this.burst(X, Y, 'fx_smoke_04', 0xd8cfe8, big ? 10 : 4, 60, 700, big ? .6 : .3); }
-        Snd.play('pop');
-        if (f.g && this.cameras.main.worldView.contains(X, Y)) { coinFly(this, X, Y); const t = this.text(X, Y - 10, `+${f.g}`, 12, '#ffe066', 4).setDepth(9500); this.tweens.add({ targets: t, y: Y - 40, alpha: 0, duration: 700, onComplete: () => t.destroy() }); }
+        const hd = EN[f.ty].horde; if (!hd || this.time.now - (this.popT || 0) > 70) { this.popT = this.time.now; Snd.play('pop'); }
+        if (f.g && !hd && this.cameras.main.worldView.contains(X, Y)) { coinFly(this, X, Y); const t = this.text(X, Y - 10, `+${f.g}`, 12, '#ffe066', 4).setDepth(9500); this.tweens.add({ targets: t, y: Y - 40, alpha: 0, duration: 700, onComplete: () => t.destroy() }); }
         if (big) { this.cameras.main.shake(400, .015); this.flash(0xffffff, .4, 500); Snd.play('boom'); }
         break;
       }
@@ -1646,7 +1769,7 @@ class Main extends Phaser.Scene {
       if (!local) local = { x: h.x, y: h.y, f: h.f, fl: h.fl };
       const mv = JOY.on && Math.hypot(JOY.x, JOY.y) > .2;
       if (mv) {
-        const sp = 3.2, nx = local.x + JOY.x * sp * dt, ny = local.y + JOY.y * sp * dt / SN * .85;
+        const sp = h.dn ? 0 : 3.2, nx = local.x + JOY.x * sp * dt, ny = local.y + JOY.y * sp * dt / SN * .85;
         const ok = (x, y) => { const o = hexAt(x, y); return o && HWALK[o.t]; };
         if (ok(nx, ny)) { local.x = nx; local.y = ny; } else if (ok(nx, local.y)) local.x = nx; else if (ok(local.x, ny)) local.y = ny;
         if (Math.abs(JOY.x) > Math.abs(JOY.y) * .8) { local.f = 'right'; local.fl = JOY.x < 0 ? 1 : 0; } else { local.f = JOY.y > 0 ? 'down' : 'up'; local.fl = 0; }
@@ -1656,11 +1779,12 @@ class Main extends Phaser.Scene {
       if (this.follow) { const c = this.cameras.main, wv = c.worldView, tx = sx(local.x), ty = sy(local.x, local.y) + 20; c.centerOn(wv.centerX + (tx - wv.centerX) * Math.min(1, dt * 6), wv.centerY + (ty - wv.centerY) * Math.min(1, dt * 6)); }
     }
       if (S.status !== 'wave') { for (const h of S.heroes) h.atkT = 0; for (const c of S.clones) c.atkT = 0; } // attacks never linger between waves
+  if (isAuth() && S.status === 'build') { stepTroops(dt); teamStep(dt); }
   if (isAuth() && S.status === 'wave') { let left = dt * S.speed; while (left > 0) { const s = Math.min(.05, left); step(s); left -= s; if (S.status !== 'wave') break; } }
     if (role === 'host') { this.netT -= dt; if (this.netT <= 0) { this.netT = .1; send(snapshot()); } }
     else if (role === 'solo') fxq.length = 0;
     this.barG.clear();
-    this.drawPaths(time); this.syncPortals(); this.syncShipsN(dt); this.syncTowers(); this.syncWalls(); this.syncTraps(); this.syncEnemies(dt); this.syncHeroes(dt);
+    this.drawPaths(time); this.syncPortals(); this.syncShipsN(dt); this.syncTowers(); this.syncWalls(); this.syncTraps(); this.syncEnemies(dt); this.syncTroops(dt); this.syncHeroes(dt);
     const zg = this.zoneG; zg.clear();
     for (const z of S.zones) { const [X, Y] = P(z.x, z.y); zg.fillStyle(z.c || 0xff8cc6, .16 + Math.sin(time / 120) * .05).fillEllipse(X, Y, z.r * CW * 2, z.r * CH * 2); }
     const sh = this.shieldG; sh.clear();

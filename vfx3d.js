@@ -1,5 +1,6 @@
 // ===== 3D spell VFX: ground magic circles, light pillars, particles, meteors, ice shards, lightning, beams, vortex =====
 import * as THREE from 'three';
+import { elemInit, elemUpdate, elemCast } from './elemfx.js?v=5';
 const AB = THREE.AdditiveBlending;
 let scene, camera, renderer, ground = () => 0, list = [];
 const TX = {};
@@ -100,7 +101,7 @@ void main(){
 #if K == 0
   // puff: eased drift out + rise, pop in then shrink away
   float k = 5.; c += aV.xyz * (1. - exp(-k * age)) / k; c.y += aV.w * age;
-  float g = t < .18 ? 1. - pow(1. - t / .18, 3.) : 1. - pow((t - .18) / .82, 1.6);
+  float g = t < .18 ? 1. - pow(max(1. - t / .18, 0.), 3.) : 1. - pow(max(t - .18, 0.) / .82, 1.6);
   sc *= max(g, 0.);
   vec3 p = position * sc; vN = normal; vec4 mv = modelViewMatrix * vec4(c + p, 1.);
 #elif K == 1
@@ -113,12 +114,12 @@ void main(){
 #elif K == 2
   // star: camera-facing, pop with overshoot then shrink, slow spin
   c += aV.xyz * age; c.y -= .5 * aV.w * age * age;
-  float g = t < .25 ? 1. + 2.7 * pow(t / .25 - 1., 3.) + 1.7 * pow(t / .25 - 1., 2.) : 1. - pow((t - .25) / .75, 2.);
+  float tt = t / .25 - 1.; float g = t < .25 ? 1. + 2.7 * tt * tt * tt + 1.7 * tt * tt : 1. - pow(max(t - .25, 0.) / .75, 2.);
   float a = sd * 6.28 + age * (sd > .5 ? 3. : -3.); mat2 R = mat2(cos(a), sin(a), -sin(a), cos(a));
   vec4 mv = modelViewMatrix * vec4(c, 1.); mv.xy += R * position.xy * sc * max(g, 0.); vN = vec3(0., 0., 1.);
 #else
   // ring: flat on ground, expands fast, thins out
-  float g = 1. - pow(1. - t, 3.); vA = 1. - t; vec3 p = vec3(position.x, 0., -position.y) * sc * mix(.15, 1., g);
+  float g = 1. - pow(max(1. - t, 0.), 3.); vA = 1. - t; vec3 p = vec3(position.x, 0., -position.y) * sc * mix(.15, 1., g);
   vN = vec3(0., 1., 0.); vec4 mv = modelViewMatrix * vec4(c + p, 1.);
 #endif
   gl_Position = projectionMatrix * mv;
@@ -187,8 +188,8 @@ function tSparks(x, y, c, n, o = {}) {
 }
 function tRing(x, y, c, r, o = {}) { const [wx, wz] = W(x, y); TR.add(wx, ground(x, y) + .08, wz, 0, 0, 0, 0, 0, tcol(c, o.k ?? 1.3), o.life ?? .35, r * 2); }
 const TOON = {
-  hit: o => { const s = o.s || 1, c = o.col ?? 0xffffff; tStar(o.x, o.y, c, .34 * s * (o.big ? 1.3 : 1), { h: o.h ?? .7, life: .18 }); tStar(o.x, o.y, 0xffffff, .2 * s * (o.big ? 1.3 : 1), { h: (o.h ?? .7) + .02, life: .14, k: 1.4 }); tSparks(o.x, o.y, c, o.big ? 5 : 3, { spd: 3, up: 2.5, size: .065, h: o.h ?? .7, life: .7 }); if (o.big) tRing(o.x, o.y, c, .35 * s, { life: .22 }); },
-  die: o => { const s = o.s || 1; tStar(o.x, o.y, 0xffffff, .42 * s, { h: .5, life: .16, k: 1.4 }); tPuff(o.x, o.y, 0xe9e2f2, Math.round(6 * Math.sqrt(s)), { size: .2 * s, spd: 1.6 * s, r: .12 * s, y0: .35, up: 1.1 }); tShard(o.x, o.y, o.col ?? 0xb197fc, Math.round(5 * Math.sqrt(s)), { size: .07 * s, spd: 2.6, up: 4.5 }); tSparks(o.x, o.y, 0xffd43b, 3, { spd: 2, up: 4, size: .08 }); tRing(o.x, o.y, 0xffffff, .5 * s, { life: .28, k: 1 }); },
+  hit: o => { const s = o.s || 1, c = o.col ?? 0xffffff; tStar(o.x, o.y, c, .34 * s * (o.big ? 1.3 : 1), { h: o.h ?? .7, life: .18 }); tStar(o.x, o.y, new THREE.Color(c).lerp(new THREE.Color(1, 1, 1), .45), .2 * s * (o.big ? 1.3 : 1), { h: (o.h ?? .7) + .02, life: .14, k: 1.1 }); tSparks(o.x, o.y, c, o.big ? 5 : 3, { spd: 3, up: 2.5, size: .065, h: o.h ?? .7, life: .7 }); if (o.big) tRing(o.x, o.y, c, .35 * s, { life: .22 }); },
+  die: o => { const s = o.s || 1; if (o.lite) { tPuff(o.x, o.y, 0xdcd6c8, 3, { size: .17, spd: 1.3, r: .1, y0: .35, up: 1 }); tShard(o.x, o.y, o.col ?? 0x8a9a6a, 3, { size: .06, spd: 2.2, up: 4 }); if (Math.random() < .5) tStar(o.x, o.y, 0xffffff, .3, { h: .5, life: .12, k: 1.1 }); return; } tStar(o.x, o.y, 0xfff3bf, .42 * s, { h: .5, life: .16, k: 1.05 }); tPuff(o.x, o.y, 0xe9e2f2, Math.round(6 * Math.sqrt(s)), { size: .2 * s, spd: 1.6 * s, r: .12 * s, y0: .35, up: 1.1 }); tShard(o.x, o.y, o.col ?? 0xb197fc, Math.round(5 * Math.sqrt(s)), { size: .07 * s, spd: 2.6, up: 4.5 }); tSparks(o.x, o.y, 0xffd43b, 3, { spd: 2, up: 4, size: .08 }); tRing(o.x, o.y, 0xffffff, .5 * s, { life: .28, k: 1 }); },
   boom: o => { const r = o.r || 1, c = o.col ?? 0xff8a30; tStar(o.x, o.y, 0xfff3b0, .8 * r, { h: .5, life: .18, k: 1.5 }); tPuff(o.x, o.y, c, Math.round(5 + r * 4), { size: .26 * r, spd: 2.2 * r, k: 1.25, y0: .35 }); tPuff(o.x, o.y, 0x6f6874, Math.round(3 + r * 3), { size: .3 * r, spd: 1.4 * r, up: 1.8, rise: 1, life: 1.4, k: .9, y0: .4 }); tShard(o.x, o.y, 0x5c4a3e, Math.round(4 + r * 3), { spd: 3.5 * r, up: 6, size: .08 }); tSparks(o.x, o.y, 0xffc94d, 6, { spd: 4.5 * r, up: 4, size: .08 }); tRing(o.x, o.y, c, .9 * r, { life: .35 }); },
   puff: o => tPuff(o.x, o.y, o.col ?? 0xffffff, o.n || 6, o),
   sparks: o => tSparks(o.x, o.y, o.col ?? 0xffe066, o.n || 8, o),
@@ -287,6 +288,7 @@ const KINDS = {
 TOON.hproj = o => {
   const [ax, az] = W(o.x1, o.y1), [bx, bz] = W(o.x2, o.y2), ay = ground(o.x1, o.y1) + 1.05, by = ground(o.x2, o.y2) + .6, dur = o.dur || .16, C = tcol(o.col, 1.6);
   const m = new THREE.Mesh(new THREE.SphereGeometry(.16, 10, 8), new THREE.MeshBasicMaterial({ color: C })); const core = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6), new THREE.MeshBasicMaterial({ color: tcol(0xffffff, 1.8) })); core.renderOrder = 9; m.add(core); m.renderOrder = 8; scene.add(m);
+  TST.add(ax, ay, az, 0, 0, 0, 0, 0, C, .1, .3); TST.add(ax, ay + .01, az, 0, 0, 0, 0, 0, tcol(0xffffff, 1.6), .08, .17);
   let t = 0, acc = 0; m.position.set(ax, ay, az);
   list.push(dt => { t += dt; const u = Math.min(1, t / dur); m.position.set(ax + (bx - ax) * u, ay + (by - ay) * u + Math.sin(u * Math.PI) * .25, az + (bz - az) * u);
     acc += dt; while (acc > .012) { acc -= .012; TST.add(m.position.x, m.position.y, m.position.z, 0, 0, 0, 0, 0, C, .16, .2); }
@@ -310,6 +312,7 @@ TOON.arc = o => {
     list.push(dt => { t += dt; tube.material.opacity = t < .06 ? 1 : Math.max(0, 1 - (t - .06) / .16); if (t > .22) { scene.remove(tube); tube.geometry.dispose(); tube.material.dispose(); return false; } return true; });
   }
 };
+TOON.el = o => elemCast(o);
 Object.assign(KINDS, TOON);
 // ---------- 3D tower projectiles ----------
 let PJ = null;
@@ -348,12 +351,13 @@ KINDS.proj = o => {
 };
 
 let QF = null; const qq = (k, x, y, o) => { if (QF) QF.qfx(k, x, y, o); };
-export function vfxInit(s, cam, r) { scene = s; camera = cam; renderer = r; makeTextures(); toonInit(); P = new Particles(2400); import('./qfx.js?v=12').then(m => { QF = m; m.qInit(scene, ground); }).catch(e => console.warn('quarks off', e)); }
+export function vfxInit(s, cam, r) { scene = s; camera = cam; renderer = r; makeTextures(); toonInit(); elemInit({ scene: s, list: { push: f => list.push(f) }, W, ground: (x, y) => ground(x, y), tPuff, tShard, tStar, tSparks, tRing, shake: (ms, k) => window.__shake && window.__shake(ms, k) }); P = new Particles(2400); import('./qfx.js?v=12').then(m => { QF = m; m.qInit(scene, ground); }).catch(e => console.warn('quarks off', e)); }
 export function vfxGround(fn) { ground = fn; if (QF) QF.qGround(fn); }
 export function vfx(kind, o) { try { KINDS[kind] && KINDS[kind](o); } catch (e) { console.warn('vfx', kind, e); } }
 export function vfxUpdate(dt, view) {
   if (QF) QF.qUpdate(dt);
   tTime += dt; for (const T of [TP, TS, TST, TR]) T && T.update(tTime);
+  elemUpdate(dt);
   const cur = list; list = []; const keep = cur.filter(f => f(dt)); list = keep.concat(list);
   const pxPerUnit = renderer.domElement.height / Math.max(.001, camera.top - camera.bottom);
   P.update(dt, pxPerUnit);

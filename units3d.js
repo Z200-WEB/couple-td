@@ -4,23 +4,24 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Crowd } from './crowd.js?v=2';
+import { Crowd } from './crowd.js?v=5';
 const V = '?v=29';
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 let scene, ground = () => 0, atlasMat = null;
 // target world height per monster (≈ old sprite px / 38)
-export const MON_H = { sk_minion: .95, sk_rogue: .92, sk_warrior: 1.05, sk_mage: 1.02, blob: 0.54, pblob: 0.54, spiky: 0.57, mush: 0.57, mush2: 0.69, cact: 0.75, orc: 0.82, orc2: 0.85, tribal: 0.79, alien: 0.79, ninja: 0.79, fish: 0.76, ghost: 0.66, bee: 0.63, hywirl: 0.66, squid: 0.66, ghost2: 0.72, bee2: 0.76, frog: 1.1, monk: 1.14, demon: 1.17, birb: 1.1, gole: 1.1, king: 1.65, yeti: 1.71, glub: 1.65, bdemon: 1.77, dragon: 1.92 };
+export const MON_H = { zq_basic: 1.1, zq_arm: 1.08, zq_chubby: 1.3, zq_rib: .8, sk_minion: 1.05, sk_rogue: 1.02, sk_warrior: 1.12, sk_mage: 1.1, blob: 0.54, pblob: 0.54, spiky: 0.57, mush: 0.57, mush2: 0.85, cact: 1.0, orc: 1.1, orc2: 1.55, tribal: 0.95, alien: 0.9, ninja: 0.95, fish: 1.0, ghost: 0.66, bee: 0.63, hywirl: 0.66, squid: 0.85, ghost2: 0.9, bee2: 0.95, frog: 3.0, monk: 3.1, demon: 3.3, birb: 3.0, gole: 3.4, king: 5.2, yeti: 5.6, glub: 5.0, bdemon: 6.0, dragon: 7.0 };
 export const TOWER3D = [
-  { m: 'building_tower_A_green', b: 'building_tower_base_green', gem: 0x9be15d },
-  { m: 'building_tower_B_red', b: 'building_tower_base_red', gem: 0x8a8f98 },
-  { m: 'building_tower_catapult_yellow', b: 'building_tower_base_yellow', gem: 0xc08a5a },
-  { m: 'building_tower_B_green', b: 'building_tower_base_green', gem: 0xe9ecef },
-  { m: 'building_tower_A_blue', b: 'building_tower_base_blue', gem: 0x74c0fc },
-  { m: 'building_tower_B_yellow', b: 'building_tower_base_yellow', gem: 0xffe066 },
-  { m: 'building_tower_A_red', b: 'building_tower_base_red', gem: 0xff6b3d },
+  { m: 'building_tower_A_green', b: 'building_tower_base_green', gem: 0x9be15d, k: { bt: 'tower-round-bottom-a', md: 'tower-round-middle-a', tp: 'tower-round-top-a', w: 'weapon-ballista', c: 'g' } },
+  { m: 'building_tower_B_red', b: 'building_tower_base_red', gem: 0x8a8f98, k: { bt: 'tower-round-bottom-c', md: 'tower-round-middle-c', tp: 'tower-round-top-c', w: 'weapon-cannon', c: 'o' } },
+  { m: 'building_tower_catapult_yellow', b: 'building_tower_base_yellow', gem: 0xc08a5a, k: { bt: 'tower-square-bottom-a', md: 'tower-square-middle-a', tp: 'tower-square-top-a', w: 'weapon-catapult', c: 'y' } },
+  { m: 'building_tower_B_green', b: 'building_tower_base_green', gem: 0xe9ecef, k: { bt: 'tower-round-bottom-b', md: 'tower-round-middle-b', tp: 'tower-round-top-b', w: 'weapon-turret', c: 't' } },
+  { m: 'building_tower_A_blue', b: 'building_tower_base_blue', gem: 0x74c0fc, k: { bt: 'tower-round-bottom-a', md: 'tower-round-middle-a', tp: 'tower-round-roof-b', w: 'tower-round-crystals', c: 'b', cr: 1 } },
+  { m: 'building_tower_B_yellow', b: 'building_tower_base_yellow', gem: 0xffe066, k: { bt: 'tower-round-bottom-b', md: 'tower-round-middle-b', tp: 'tower-round-roof-a', w: 'tower-round-crystals', c: 'l', cr: 1 } },
+  { m: 'building_tower_A_red', b: 'building_tower_base_red', gem: 0xff6b3d, k: { bt: 'tower-round-bottom-c', md: 'tower-round-middle-c', tp: 'tower-round-top-b', w: 'weapon-cannon', c: 'r' } },
   { m: 'building_market_yellow', b: 'building_market_yellow', gem: 0xffd43b, s: 1.15 },
-  { m: 'building_barracks_blue', b: 'building_barracks_blue', gem: 0xd0bfff, s: 1.05 },
-  { m: 'building_tower_B_blue', b: 'building_tower_base_blue', gem: 0xb197fc },
+  { m: 'building_church_blue', b: 'building_church_blue', gem: 0xd0bfff, s: 1.0 },
+  { m: 'building_tower_B_blue', b: 'building_tower_base_blue', gem: 0xb197fc, k: { bt: 'tower-square-bottom-b', md: 'tower-square-middle-a', tp: 'tower-round-roof-c', w: 'tower-round-crystals', c: 'p', cr: 1 } },
+  { m: 'building_barracks_blue', b: 'building_barracks_blue', gem: 0xff922b, s: .6 },
 ];
 const BR = [0xffd36b, 0xff7ab8];
 const cache = new Map();
@@ -31,9 +32,10 @@ const MON = new Map(); // ty -> { scene, clips, scale, yoff }
 const live = new Map(); // id -> inst
 const dying = [];
 // ---- GPU crowd (skeleton hordes) ----
-const CROWD_T = { sk_minion: 1, sk_rogue: 1, sk_warrior: 1, sk_mage: 1 };
+const TROOPS = ['knight', 'barbarian', 'rogue', 'mage'];
+const CROWD_T = { sk_minion: 1, sk_rogue: 1, sk_warrior: 1, sk_mage: 1, zq_basic: 1, zq_arm: 1, zq_chubby: 1, zq_rib: 1 };
 let crowd = null, crowdP = null; const clive = new Map(), cdying = [];
-function crowdLoad() { if (!crowdP && scene) crowdP = new Crowd(scene).load('units/', Object.keys(CROWD_T), 900).then(c => { crowd = c; }).catch(e => { console.warn('crowd', e); crowdP = null; }); return crowdP; }
+function crowdLoad() { if (!crowdP && scene) crowdP = new Crowd(scene).load('units/', [...Object.keys(CROWD_T), ...TROOPS], n => TROOPS.includes(n) ? 48 : 900).then(c => { crowd = c; }).catch(e => { console.warn('crowd', e); crowdP = null; }); return crowdP; }
 export function monReady(ty) { return CROWD_T[ty] ? !!crowd : MON.has(ty); }
 export function preloadMonsters(types) {
   if (types.some(t => CROWD_T[t])) crowdLoad();
@@ -67,16 +69,16 @@ export function syncMonsters(list, dt) {
       if (!C) { const hd = crowd.add(e.ty); if (!hd) continue; C = { hd, yaw: Math.atan2(-e.x, -e.y), anim: '', born: 0 }; clive.set(e.id, C); }
       const sp = Math.hypot(e.vx, e.vy); if (sp > .02) { const yaw = Math.atan2(e.vx, e.vy); let d = yaw - C.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); C.yaw += d * Math.min(1, dt * 10); }
       C.born = Math.min(1, C.born + dt * 3); C.x = 2 * e.x; C.z = 2 * e.y; C.y = ground(e.x, e.y) - (1 - C.born) * 1.2;
-      crowd.place(C.hd, C.x, C.y, C.z, C.yaw, MON_H[e.ty] / crowd.types[e.ty].h * (e.elite ? 1.35 : 1));
-      const an = e.at ? (e.ty === 'sk_mage' ? 'Spellcast_Shoot' : '1H_Melee_Attack_Chop') : sp > .02 ? (e.ty === 'sk_rogue' ? 'Running_A' : 'Walking_A') : 'Idle';
-      if (C.anim !== an) { crowd.play(C.hd, an, true, e.stun ? .001 : e.slow ? .5 : 1); C.anim = an; }
+      C.s = MON_H[e.ty] / crowd.types[e.ty].h * (e.elite ? 1.8 : 1); crowd.place(C.hd, C.x, C.y, C.z, C.yaw, C.s);
+      const zm = e.ty[0] === 'z', an = e.at ? (e.ty === 'sk_mage' ? 'Spellcast_Shoot' : zm ? 'Punch' : '1H_Melee_Attack_Chop') : sp > .02 ? (e.ty === 'zq_rib' ? 'Crawl' : e.ty === 'sk_rogue' || e.ty === 'zq_arm' ? 'Running_A' : 'Walking_A') : 'Idle';
+      if (C.anim !== an) { crowd.play(C.hd, an, true, e.stun ? .001 : (e.slow ? .5 : 1) * (zm && an === 'Walking_A' ? .8 : 1)); C.anim = an; }
       const tk = e.hit ? 'h' : e.stun ? 's' : e.burn ? 'b' : e.slow ? 'w' : e.elite ? 'e' : '';
-      if (C.tk !== tk) { C.tk = tk; const T = { h: [1, 1, 1, .6], s: [.5, .7, 1, .45], b: [1, .45, .15, .35], w: [.55, .8, 1, .35], e: [1, .85, .3, .25], '': [0, 0, 0, 0] }[tk]; crowd.tint(C.hd, ...T); }
+      if (C.tk !== tk) { C.tk = tk; const T = { h: [1, 1, 1, .85], s: [.5, .7, 1, .45], b: [1, .45, .15, .35], w: [.55, .8, 1, .35], e: [1, .85, .3, .25], '': [0, 0, 0, 0] }[tk]; crowd.tint(C.hd, ...T); }
       continue;
     }
     if (!MON.has(e.ty)) continue; seen.add(e.id);
     let I = live.get(e.id); if (!I) { I = makeInst(e.ty); live.set(e.id, I); I.grp.scale.setScalar(.01); I.born = 0; }
-    I.born = Math.min(1, I.born + dt * 4); const sc = (e.elite ? 1.35 : 1) * I.born; I.grp.scale.setScalar(sc);
+    I.born = Math.min(1, I.born + dt * 4); const sc = (e.elite ? 1.8 : 1) * I.born; I.grp.scale.setScalar(sc);
     const g = ground(e.x, e.y), wy = e.fly ? Math.max(0, g) + .8 + Math.sin(performance.now() / 300 + e.id) * .12 : g;
     I.grp.position.set(2 * e.x, wy, 2 * e.y);
     const sp = Math.hypot(e.vx, e.vy);
@@ -90,11 +92,44 @@ export function syncMonsters(list, dt) {
     I.mixer.update(dt);
   }
   for (const [id, C] of clive) if (!seen.has(id)) { clive.delete(id); if (C.dieReq) { crowd.play(C.hd, 'Death_A', false); crowd.tint(C.hd, 0, 0, 0, 0); C.t = 0; cdying.push(C); } else crowd.remove(C.hd); }
-  for (let i = cdying.length - 1; i >= 0; i--) { const C = cdying[i]; C.t += dt; if (C.t > .7) crowd.place(C.hd, C.x, C.y - (C.t - .7) * 1.5, C.z, C.yaw, MON_H.sk_minion / 2.3); if (C.t > 1.3) { crowd.remove(C.hd); cdying.splice(i, 1); } }
+  for (let i = cdying.length - 1; i >= 0; i--) { const C = cdying[i]; C.t += dt; if (C.t > .7) crowd.place(C.hd, C.x, C.y - (C.t - .7) * 1.5, C.z, C.yaw, C.s || .4); if (C.t > 1.3) { crowd.remove(C.hd); cdying.splice(i, 1); } }
   if (crowd) crowd.update(dt);
   for (const [id, I] of live) if (!seen.has(id)) { live.delete(id); if (I.dieReq && I.act.death) { setAnim(I, 'death'); I.t = 0; dying.push(I); } else { drop(I.grp); } }
   for (let i = dying.length - 1; i >= 0; i--) { const I = dying[i]; I.t += dt; I.mixer.update(dt); if (I.t > .8) { const k = Math.max(0, 1 - (I.t - .8) / .4); I.grp.scale.setScalar(k * I.grp.scale.x / Math.max(.01, I.lastK || 1)); I.lastK = k; } if (I.t > 1.2) { drop(I.grp); dying.splice(i, 1); } }
 }
+// ---- friendly troops (same GPU crowd) + rally flags ----
+const tlv = new Map(), tdy = []; const flags = new Map(); let flagM = null, flagP = null;
+const TATK = { knight: '1H_Melee_Attack_Chop', barbarian: '2H_Melee_Attack_Chop', rogue: '1H_Melee_Attack_Chop', mage: 'Spellcast_Shoot' };
+// list: troops [{id, ty, x, y, vx, vy, at}], rally: [{id, x, y}]
+export function syncTroops(list, rally, dt) {
+  if (!crowd) { if (list.length || rally.length) crowdLoad(); }
+  if (!flagP && rally.length) flagP = load('flag_blue.gltf' + V).then(g => { flagM = g.scene; flagM.traverse(o => { if (o.isMesh) { o.castShadow = true; if (atlasMat) o.material = atlasMat; } }); }).catch(() => {});
+  if (crowd) {
+    const seen = new Set();
+    for (const t of list) {
+      seen.add(t.id); let C = tlv.get(t.id);
+      if (!C) { const hd = crowd.add(t.ty); if (!hd) continue; C = { hd, yaw: 0, anim: '', x: 2 * t.x, z: 2 * t.y, born: 0 }; tlv.set(t.id, C); }
+      const sp = Math.hypot(t.vx, t.vy); if (sp > .05) { const yaw = Math.atan2(t.vx, t.vy); let d = yaw - C.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); C.yaw += d * Math.min(1, dt * 12); }
+      const k = Math.min(1, dt * 12); C.x += (2 * t.x - C.x) * k; C.z += (2 * t.y - C.z) * k; C.born = Math.min(1, C.born + dt * 3);
+      C.y = ground(C.x / 2, C.z / 2); const s = (.92 / crowd.types[t.ty].h) * (.4 + .6 * C.born) * (t.ty === 'barbarian' ? 1.05 : 1);
+      crowd.place(C.hd, C.x, C.y, C.z, C.yaw, s);
+      const an = t.at ? TATK[t.ty] : sp > .15 ? 'Running_A' : 'Idle';
+      if (C.anim !== an) { crowd.play(C.hd, an, true, an === 'Running_A' ? 1.15 : 1); C.anim = an; }
+    }
+    for (const [id, C] of tlv) if (!seen.has(id)) { tlv.delete(id); crowd.play(C.hd, 'Death_A', false); C.t = 0; tdy.push(C); }
+    for (let i = tdy.length - 1; i >= 0; i--) { const C = tdy[i]; C.t += dt; if (C.t > .8) crowd.place(C.hd, C.x, C.y - (C.t - .8) * 1.5, C.z, C.yaw, .92 / 2.4); if (C.t > 1.4) { crowd.remove(C.hd); tdy.splice(i, 1); } }
+  }
+  const fs = new Set();
+  if (flagM) for (const r of rally) {
+    fs.add(r.id); let F = flags.get(r.id);
+    if (!F) { F = { g: flagM.clone(true), pop: 0 }; scene.add(F.g); flags.set(r.id, F); }
+    if (F.rx !== r.x || F.ry !== r.y) { F.rx = r.x; F.ry = r.y; F.pop = 0; }
+    F.pop = Math.min(1, F.pop + dt * 3); const k = 1 - Math.pow(1 - F.pop, 3) * (1 - .4 * Math.sin(F.pop * 10));
+    F.g.position.set(2 * r.x, ground(r.x, r.y), 2 * r.y); F.g.scale.setScalar(1.3 * k * (r.sel ? 1.3 : 1)); F.g.rotation.y = Math.sin(performance.now() / 700 + r.id) * .15;
+  }
+  for (const [id, F] of flags) if (!fs.has(id)) { scene.remove(F.g); flags.delete(id); }
+}
+export function troopsClear() { if (crowd) { for (const C of tlv.values()) crowd.remove(C.hd); for (const C of tdy) crowd.remove(C.hd); } tlv.clear(); tdy.length = 0; for (const F of flags.values()) scene.remove(F.g); flags.clear(); }
 export function monsterDie(id) { const I = live.get(id) || clive.get(id); if (I) I.dieReq = 1; }
 export function monsterClear() { if (crowd) { for (const C of clive.values()) crowd.remove(C.hd); for (const C of cdying) crowd.remove(C.hd); } clive.clear(); cdying.length = 0; shipsClear(); for (const I of live.values()) drop(I.grp); live.clear(); for (const I of dying) drop(I.grp); dying.length = 0; }
 // ---------- towers ----------
@@ -102,11 +137,36 @@ const TWM = new Map(); let towersReady = false;
 const tlive = new Map();
 export function preloadTowers() {
   const urls = new Set(); TOWER3D.forEach(d => { urls.add(d.m); urls.add(d.b); });
-  return Promise.all([...urls].map(u => load(u + '.gltf' + V).then(g => { g.scene.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(g.scene); TWM.set(u, { scene: g.scene, top: box.max.y }); }))).then(() => { towersReady = true; }).catch(e => console.warn('towers', e));
+  const kp = load('ktd.glb' + V).then(g => { g.scene.traverse(o => { if (o.parent === g.scene) { const b = new THREE.Box3().setFromObject(o); KTD.set(o.name, { o, h: b.max.y, min: b.min.y }); } }); }).catch(e => console.warn('ktd', e));
+  return Promise.all([kp, ...[...urls].map(u => load(u + '.gltf' + V).then(g => { g.scene.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(g.scene); TWM.set(u, { scene: g.scene, top: box.max.y }); }))]).then(() => { towersReady = true; }).catch(e => console.warn('towers', e));
 }
 export const towersOK = () => towersReady;
 function towerMats(root) { root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (atlasMat) o.material = atlasMat; } }); }
+const KTD = new Map(), KMAT = {};
+function kmat(c) { if (!KMAT[c]) { const tx = new THREE.TextureLoader().load('ktd/c_' + c + '.webp' + V); tx.flipY = false; tx.colorSpace = THREE.SRGBColorSpace; tx.magFilter = THREE.NearestFilter; KMAT[c] = new THREE.MeshStandardMaterial({ map: tx, roughness: .65, metalness: 0 }); } return KMAT[c]; }
+function kpart(name, c) { const P = KTD.get(name); if (!P) return null; const o = P.o.clone(true); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.traverse(m => { if (m.isMesh) { m.material = kmat(c); m.castShadow = true; m.receiveShadow = true; } }); return { o, h: P.h, min: P.min }; }
+function buildKTD(t, lv, br) {
+  const D = TOWER3D[t], K = D.k, grp = new THREE.Group(), body = new THREE.Group(); grp.add(body);
+  const s = 1.55 * [0, 1, 1.03, 1.06, 1.1][lv]; body.scale.setScalar(s);
+  let y = 0; const add = n => { const p = kpart(n, K.c); if (!p) return null; p.o.position.y = y - p.min; body.add(p.o); y += p.h - p.min; return p; };
+  add(K.bt); for (let i = 1; i < Math.min(lv, 3); i++) add(K.md); add(K.tp);
+  { // merge the static stack into one mesh (1 draw call instead of ~10)
+    body.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(body.matrixWorld).invert(), geos = [];
+    body.traverse(m => { if (m.isMesh) { const g = m.geometry.clone(); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); for (const k of ['position', 'normal', 'uv']) { const at = g.attributes[k]; if (!at) continue; const n = at.itemSize, arr = new Float32Array(at.count * n); for (let i = 0; i < at.count; i++) { arr[i * n] = at.getX(i); if (n > 1) arr[i * n + 1] = at.getY(i); if (n > 2) arr[i * n + 2] = at.getZ(i); } g.setAttribute(k, new THREE.BufferAttribute(arr, n)); } if (g.index && !(g.index.array instanceof Uint32Array)) g.setIndex(new THREE.BufferAttribute(new Uint32Array(g.index.array), 1)); g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)); geos.push(g.index ? g : g); } });
+    const mg = geos.length ? mergeGeometries(geos.map(g => g.index ? g : g), false) : null;
+    if (mg) { while (body.children.length) body.remove(body.children[0]); const mm = new THREE.Mesh(mg, kmat(K.c)); mm.castShadow = mm.receiveShadow = true; body.add(mm); geos.forEach(g => g.dispose()); }
+  }
+  const aim = new THREE.Group(); aim.position.y = y; body.add(aim);
+  const w = kpart(K.w, K.c); let wh = 0; if (w) { w.o.position.y = -w.min; aim.add(w.o); wh = w.h - w.min; if (K.cr) w.o.scale.setScalar(.8 + lv * .08); }
+  const top = (y + wh * (K.cr ? .8 + lv * .08 : 1)) * s;
+  const gem = new THREE.Object3D(); gem.position.y = top; grp.add(gem);
+  let ring = null;
+  if (lv >= 4) { ring = new THREE.Mesh(new THREE.TorusGeometry(.95, .07, 8, 40), new THREE.MeshStandardMaterial({ color: BR[br ? 1 : 0], emissive: BR[br ? 1 : 0], emissiveIntensity: 1.3, metalness: .6, roughness: .3 })); ring.rotation.x = Math.PI / 2; ring.position.y = y * s + .08; grp.add(ring); }
+  scene.add(grp);
+  return { grp, body, gem, ring, top: top + .2, key: t + ':' + lv + ':' + br, base: s, rec: 0, pop: 1, aim, ayaw: Math.random() * 6.28, tyaw: null, ktd: 1, cr: K.cr };
+}
 function buildTower(t, lv, br) {
+  if (TOWER3D[t].k && KTD.size) return buildKTD(t, lv, br);
   const D = TOWER3D[t], name = lv <= 1 ? D.b : D.m, M = TWM.get(name), grp = new THREE.Group();
   const body = M.scene.clone(true); towerMats(body); grp.add(body);
   const s = 2.1 * (D.s || 1) * [0, 1, 1.05, 1.15, 1.25][lv]; body.scale.setScalar(s);
@@ -129,8 +189,15 @@ export function syncTowers(list, dt) {
     I.pop = Math.min(1, I.pop + dt * 3); const k = I.pop < 1 ? 1 - Math.pow(1 - I.pop, 3) * (1 - .3 * Math.sin(I.pop * 9)) : 1;
     I.rec = Math.max(0, I.rec - dt * 6);
     I.grp.position.set(2 * tw.x, ground(tw.x, tw.y), 2 * tw.y); I.grp.scale.set(k, k * (1 - I.rec * .12), k);
+    if (I.ktd) {
+      if (I.cr) I.aim.rotation.y = now * .8 + tw.id;
+      else { if (I.tyaw == null || now - (I.aimT || 0) > 2.5) I.tyaw = I.ayaw + Math.sin(now * .4 + tw.id) * .02; let d = I.tyaw - I.aim.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); I.aim.rotation.y += d * Math.min(1, dt * 10); I.ayaw = I.aim.rotation.y; }
+      I.aim.position.z = 0; if (I.rec > 0 && !I.cr) { I.aim.children[0] && (I.aim.children[0].position.z = -I.rec * .08); }
+      if (I.ring) I.ring.rotation.z = now * 1.5;
+    } else {
     I.gem.rotation.y = now * 1.6 + tw.id; I.gem.position.y = I.top + Math.sin(now * 2 + tw.id) * .08;
     if (I.ring) { I.ring.rotation.z = now * 2; I.ring.position.y = I.gem.position.y; }
+    }
     const hitC = tw.hit ? 0x552222 : 0; if (I.hc !== hitC) { I.hc = hitC; I.body.traverse(o => { if (o.isMesh && o.material.emissive) { if (!o.userData.own) { o.material = o.material.clone(); o.userData.own = 1; } o.material.emissive.setHex(hitC); } }); }
   }
   for (const [id, I] of tlive) if (!seen.has(id)) { scene.remove(I.grp); tlive.delete(id); }
@@ -249,6 +316,8 @@ export function syncShips(list, dt) {
   for (const [i, S] of ships) if (!seen.has(i)) { scene.remove(S.grp); if (S.boat) scene.remove(S.boat); ships.delete(i); }
 }
 function shipsClear() { for (const S of ships.values()) { scene.remove(S.grp); if (S.boat) scene.remove(S.boat); } ships.clear(); }
+export function towerAim(id, x, y) { const I = tlive.get(id); if (!I || !I.ktd) return; I.tyaw = Math.atan2(2 * x - I.grp.position.x, 2 * y - I.grp.position.z) + AIM0; I.aimT = performance.now() / 1000; }
+let AIM0 = 0; export function _aim0(v) { AIM0 = v; }
 export function towerRecoil(id) { const I = tlive.get(id); if (I) I.rec = 1; }
 export function towerTop(id) { const I = tlive.get(id); return I ? I.top : 2.4; }
 export function towersClear() { for (const I of tlive.values()) scene.remove(I.grp); tlive.clear(); }
@@ -381,7 +450,8 @@ export function syncHeroes(list, dt) {
     if (!I) { I = makeHero(h.k, h.ghost); hlive.set(h.id, I); }
     const gy = ground(h.x, h.y);
     if (I.xr && I.xrMine !== !!h.mine) { I.xrMine = !!h.mine; for (const x of I.xr) x.material = XRAY[h.mine ? 0 : 1]; }
-    I.grp.position.set(2 * h.x, gy, 2 * h.y);
+    I.dnK = (I.dnK || 0) + ((h.dn ? 1 : 0) - (I.dnK || 0)) * Math.min(1, dt * 8);
+    I.grp.position.set(2 * h.x, gy + I.dnK * .15, 2 * h.y); I.grp.rotation.x = -1.4 * I.dnK;
     let tyaw = null;
     if (I.lx != null) { const dx = h.x - I.lx, dy = h.y - I.ly, sp = Math.hypot(dx, dy) / Math.max(dt, 1e-3); I.sp = (I.sp || 0) * .8 + sp * .2; if (Math.hypot(dx, dy) > .002) tyaw = Math.atan2(dx, dy); }
     I.lx = h.x; I.ly = h.y;
@@ -404,3 +474,4 @@ export function syncHeroes(list, dt) {
 export function heroesClear() { for (const I of hlive.values()) drop(I.grp); hlive.clear(); }
 export function heroHandPos(id) { const I = hlive.get(id); if (!I || !I.weap) return null; const g = I.weap.userData.gem || I.weap; return g.getWorldPosition(new THREE.Vector3()); }
 export function _ships() { return [...ships.values()].map(S => [S.kind, S.grp.children.length, S.grp.children[0] && S.grp.children[0].children.length, S.grp.children[0] && S.grp.children[0].type]); }
+export function _troops() { return [crowd && Object.keys(crowd.types), tlv.size, [...tlv.values()].slice(0,2).map(C => [C.x.toFixed(1), C.y.toFixed(1), C.z.toFixed(1), C.anim])]; }

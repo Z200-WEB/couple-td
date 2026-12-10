@@ -8,8 +8,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { vfxInit, vfx, vfxUpdate, vfxGround } from './vfx3d.js?v=19';
-import * as U from './units3d.js?v=30';
+import { vfxInit, vfx, vfxUpdate, vfxGround } from './vfx3d.js?v=23';
+import * as U from './units3d.js?v=34';
 
 const V = '?v=22';
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
