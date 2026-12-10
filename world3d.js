@@ -310,7 +310,6 @@ async function build(map, theme) {
 function init(el) {
   mountEl = el;
   renderer = new THREE.WebGLRenderer({ antialias: !isMobile, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isMobile ? 1.25 : 2));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   const cv = renderer.domElement; cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:0';
@@ -357,9 +356,12 @@ function init(el) {
   if (/[?&]fps/.test(location.search)) { fpsEl = document.createElement('div'); fpsEl.style.cssText = 'position:fixed;left:50%;top:4px;transform:translateX(-50%);z-index:99;font:700 11px monospace;color:#9f9;background:#000a;padding:2px 8px;border-radius:8px;pointer-events:none'; document.body.appendChild(fpsEl); }
   resize(el);
 }
+// pixel budget per quality level: big desktop monitors render a little under native, phones stay sharp
+const PXB = [0.9e6, 1.3e6, 1.9e6, 2.4e6];
+function targetPR(w, h) { const dev = Math.min(devicePixelRatio || 1, isMobile ? 1.25 : 2), want = quality >= 2 ? dev : 1; return Math.max(.6, Math.min(want, Math.sqrt(PXB[quality] / (w * h)))); }
 function resize(el) {
   if (!renderer) return; const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
-  renderer.setSize(w, h, false); composer.setSize(w, h); const pr = renderer.getPixelRatio(); tilt.uniforms.uRes.value.set(w * pr, h * pr);
+  renderer.setPixelRatio(targetPR(w, h)); renderer.setSize(w, h, false); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); const pr = renderer.getPixelRatio(); tilt.uniforms.uRes.value.set(w * pr, h * pr);
   bloom.resolution.set(w * pr / 2, h * pr / 2);
 }
 // view = { cx, cy, w, h } in Phaser logical pixels
@@ -399,7 +401,7 @@ function saveQ() { try { localStorage.setItem('ctd-q', quality); } catch (e) {} 
 function applyQuality() {
   // q3 everything · q2 no AO · q1 no bloom/tilt, 1x pixels · q0 no shadows
   if (gtao) gtao.enabled = quality >= 3 && !/[?&]noao/.test(location.search); bloom.enabled = tilt.enabled = quality >= 2;
-  const pr = quality >= 2 ? Math.min(devicePixelRatio || 1, isMobile ? 1.25 : 2) : 1; if (renderer.getPixelRatio() !== pr) { renderer.setPixelRatio(pr); const el = renderer.domElement.parentElement; if (el) resize(el); }
+  { const el = renderer.domElement.parentElement; if (el) resize(el); }
   if (renderer.shadowMap.enabled !== quality >= 1) { renderer.shadowMap.enabled = quality >= 1; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); }
 }
 // coloured light flash at logic coords
