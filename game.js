@@ -70,8 +70,8 @@ const TR = [
   { n: 'ばくだんわな', cost: 60, boom: 90, cd: 5, desc: 'ちかづくと ドカン！（5びょうごとに）' }];
 const trCost = (t, lv) => Math.round(TR[t].cost * .8 * lv);
 const EN = {
-  blob: { hp: 30, sp: 1.6, g: 4, w: [1, 12] }, pblob: { hp: 20, sp: 2.6, g: 5, w: [3, 18] }, mush: { hp: 45, sp: 1.4, g: 5, w: [4, 20] },
-  spiky: { hp: 60, sp: 1.3, g: 7, armor: 1, w: [6, 28] }, mush2: { hp: 120, sp: 1, g: 10, w: [7, 30] }, ghost: { hp: 40, sp: 1.7, g: 7, fly: 1, w: [10, 30] },
+  blob: { hp: 30, sp: 1.6, g: 4, w: [12, 20] }, pblob: { hp: 20, sp: 2.6, g: 5, w: [13, 22] }, mush: { hp: 45, sp: 1.4, g: 5, w: [6, 20] },
+  spiky: { hp: 60, sp: 1.3, g: 7, armor: 1, w: [9, 28] }, mush2: { hp: 120, sp: 1, g: 10, w: [7, 30] }, ghost: { hp: 40, sp: 1.7, g: 7, fly: 1, w: [10, 30] },
   cact: { hp: 160, sp: .9, g: 12, armor: 1, w: [11, 36] }, orc: { hp: 110, sp: 1.3, g: 10, w: [14, 50] }, tribal: { hp: 70, sp: 2.3, g: 9, w: [16, 50] },
   bee: { hp: 50, sp: 2.5, g: 9, fly: 1, w: [17, 45] }, fish: { hp: 140, sp: 1.1, g: 12, w: [21, 50] }, alien: { hp: 90, sp: 1.8, g: 10, w: [22, 50] },
   orc2: { hp: 220, sp: 1, g: 16, armor: 1, w: [26, 50] }, ninja: { hp: 90, sp: 2.8, g: 12, w: [27, 50] }, hywirl: { hp: 80, sp: 2, g: 11, fly: 1, w: [28, 50] },
@@ -293,6 +293,7 @@ function relink() {
 }
 function makeWave(w) {
   const pool = Object.entries(EN).filter(([k, E]) => E.w && !E.horde && w >= E.w[0] && w <= E.w[1]).map(([k]) => k), hpool = Object.entries(EN).filter(([k, E]) => E.horde && w >= E.w[0]).map(([k]) => k);
+  if (!pool.length) pool.push(...hpool.filter(k => k.startsWith('zq_')));
   const np = PORTN(w);
   const n = Math.round((8 + w * 1.15) * D().cnt), gap = Math.max(.2, .6 - w * .01), list = [];
   for (let i = 0; i < n; i++) { const ty = pool[rnd(pool.length)]; list.push([gap * (EN[ty].hp > 100 ? 1.5 : 1) / (np > 1 ? 1.2 : 1), ty, PORD[Math.floor(i / 4) % np]]); }
@@ -563,7 +564,8 @@ function step(dt) {
   S.time += dt;
   S.shieldT = Math.max(0, S.shieldT - dt); S.buffT = Math.max(0, S.buffT - dt);
   for (const h of S.heroes) for (let i = 0; i < 5; i++) h.cds[i] = Math.max(0, h.cds[i] - dt);
-  if (S.spawn.length && S.enemies.length < MAXE) { S.spawnT -= dt; while (S.spawn.length && S.spawnT <= 0 && S.enemies.length < MAXE) { const [g, ty, pi] = S.spawn.shift(); spawnEnemy(ty, PORTALS[pi] || PORTALS[0]); S.spawnT += g; } }
+  const crowdOK = () => { const u = U3(); if (!u || (S.crowdW = (S.crowdW || 0) + dt) > 25) return true; return u.monReady('zq_basic'); };
+  if (S.spawn.length && S.enemies.length < MAXE && crowdOK()) { S.spawnT -= dt; while (S.spawn.length && S.spawnT <= 0 && S.enemies.length < MAXE) { const [g, ty, pi] = S.spawn.shift(); spawnEnemy(ty, PORTALS[pi] || PORTALS[0]); S.spawnT += g; } }
   // damaged structures change path costs → refresh flow a few times per second
   S.flowT = (S.flowT || 0) - dt; if (S.flowT <= 0) { S.flowT = .5; computeFlow(); }
   const leaks = [];
@@ -1216,14 +1218,14 @@ class Main extends Phaser.Scene {
     for (const [k, v] of Object.entries(MF.heroes)) this.load.spritesheet('h_' + k, `h_${k}.webp${V}`, { frameWidth: v.fw, frameHeight: v.fh });
     for (const [k, v] of Object.entries(MF.monsters)) this.load.spritesheet('m_' + k, `m_${k}.webp${V}`, { frameWidth: v.fw, frameHeight: v.fh });
     for (const f of MF.fx) this.load.image('fx_' + f, `fx_${f}.webp${V}`);
-    for (const [k, v] of Object.entries(MF.efx || {})) this.load.spritesheet('e_' + k, `e_${k}.webp${V}`, { frameWidth: v.fw, frameHeight: v.fw });
+    for (const [k, v] of Object.entries(MF.efx || {})) if (!IS_MOB || k === 'love') this.load.spritesheet('e_' + k, `e_${k}.webp${V}`, { frameWidth: v.fw, frameHeight: v.fw });
   }
   create() {
     scene = this; window.__shake = (ms, k) => { const c = this.cameras.main; if (!c.shakeEffect.isRunning || k > .008) c.shake(ms, k); };
     $('loading').classList.add('hide'); $('lobby').classList.remove('hide');
     for (const [k, v] of Object.entries(MF.heroes)) for (const [a, [s, n]] of Object.entries(v.anims))
       this.anims.create({ key: `h_${k}_${a}`, frames: this.anims.generateFrameNumbers('h_' + k, { start: s, end: s + n - 1 }), frameRate: a.startsWith('walk') ? 12 : a.startsWith('atk') ? 16 : 6, repeat: a.startsWith('atk') ? 0 : -1 });
-    for (const [k, v] of Object.entries(MF.efx || {})) this.anims.create({ key: 'E_' + k, frames: this.anims.generateFrameNumbers('e_' + k, { start: 0, end: v.n - 1 }), frameRate: Math.max(10, Math.min(24, v.n / Math.max(.45, v.dur))), repeat: 0 });
+    for (const [k, v] of Object.entries(MF.efx || {})) if (this.textures.exists('e_' + k)) this.anims.create({ key: 'E_' + k, frames: this.anims.generateFrameNumbers('e_' + k, { start: 0, end: v.n - 1 }), frameRate: Math.max(10, Math.min(24, v.n / Math.max(.45, v.dur))), repeat: 0 });
     for (const [k, v] of Object.entries(MF.monsters)) for (const [a, [s, n]] of Object.entries(v.anims))
       this.anims.create({ key: `m_${k}_${a}`, frames: this.anims.generateFrameNumbers('m_' + k, { start: s, end: s + n - 1 }), frameRate: 9, repeat: -1 });
     this.cameras.main.setBounds(-MAPW * .25, -MAPH * .3, MAPW * 1.5, MAPH * 1.6);
@@ -1394,6 +1396,7 @@ class Main extends Phaser.Scene {
       if (role === 'guest') { e.x += e.vx * dt; e.y += e.vy * dt; e.px += (e.x - e.px) * Math.min(1, dt * 10); e.py += (e.y - e.py) * Math.min(1, dt * 10); } else { e.px = e.x; e.py = e.y; }
       seen.add(e.id);
       const M = MF.monsters[SPRT(e.ty)], E = EN[e.ty];
+      if (E.horde && !(U && U.monReady(e.ty))) { if (U) U.preloadMonsters([e.ty]); continue; } // never draw hordes as 2D blobs
       if (E.horde && U && U.monReady(e.ty)) { // fast path: GPU crowd, no 2D sprite
         const o = this.enemies.get(e.id); if (o) { o.destroy(); this.enemies.delete(e.id); }
         const hz = this.hz || (this.hz = new Map()); let z = hz.get(e.id); if (!z) hz.set(e.id, z = { lh: e.hp, ft: 0 }); if (e.hp < z.lh - .5) z.ft = now + 70; z.lh = e.hp; z.seen = now;
@@ -1420,7 +1423,7 @@ class Main extends Phaser.Scene {
       s.setPosition(X + (s.flip ? -bx : bx), Y + fy).setDepth(Y);
       if (s.lastHp !== undefined && e.hp < s.lastHp - .5) { s.flashT = now + 70; s.dmgAcc = (s.dmgAcc || 0) + (s.lastHp - e.hp); }
       s.lastHp = e.hp;
-      if (s.dmgAcc > 0 && now - (s.dmgT || 0) > 260) { s.dmgT = now; if (this.dmgN < 28 && this.cameras.main.worldView.contains(s.x, s.y)) { const big = s.dmgAcc > 150; const t = this.text(s.x + rnd(16) - 8, is3 ? sy(e.px, e.py, gh + h3) : s.y - M.fh * MSC * .55, Math.round(s.dmgAcc) + '', big ? 15 : 11, big ? '#ffd43b' : '#ffffff', 4).setDepth(9400); this.dmgN++; this.tweens.add({ targets: t, y: t.y - 26, alpha: 0, duration: 650, onComplete: () => { t.destroy(); this.dmgN--; } }); } s.dmgAcc = 0; }
+      if (s.dmgAcc > 0 && now - (s.dmgT || 0) > 260) { s.dmgT = now; if (this.dmgN < 28 && this.cameras.main.worldView.contains(s.x, s.y)) { const big = s.dmgAcc > 150; const t = this.ptext(s.x + rnd(16) - 8, is3 ? sy(e.px, e.py, gh + h3) : s.y - M.fh * MSC * .55, Math.round(s.dmgAcc) + '', big ? 15 : 11, big ? '#ffd43b' : '#ffffff', 4, 9400); if (t) this.tweens.add({ targets: t, y: t.y - 26, alpha: 0, duration: 650, onComplete: () => this.pfree(t) }); } s.dmgAcc = 0; }
       s.setScale((e.af & 32 ? 1.35 : 1) * MSC);
       s.setTint(now < (s.flashT || 0) ? 0xffffff : e.stunT ? 0x99c9ff : e.burnT ? 0xffb38a : e.slowT ? 0xb8e6ff : e.af & 32 ? 0xffe8a0 : 0xffffff);
       if (now < (s.flashT || 0)) s.setAlpha(.6); else if (s.alpha < 1 && !s.fading) s.setAlpha(1);
@@ -1531,7 +1534,17 @@ class Main extends Phaser.Scene {
     this.tweens.add({ targets: im, x: x2, y: y2, angle: spin ? im.angle + 540 : im.angle, duration: ms, ease: 'Linear', onComplete: () => { im.destroy(); if (em) { em.stop(); this.time.delayedCall(300, () => em.destroy()); } onDone && onDone(); } });
   }
   text(x, y, s, size = 16, col = '#fff', stroke = 6) { return this.add.text(x, y, s, { fontFamily: FONT, fontSize: size + 'px', fontStyle: '900', color: col, stroke: '#2b2238', strokeThickness: stroke, padding: { x: 4, y: 4 }, align: 'center', resolution: Math.min(3, Math.max(1.5, RS * 1.3)) }).setOrigin(.5); }
-  floatText(x, y, s, c = '#fff', size = 15) { const t = this.text(x, y, s, size, c, 5).setDepth(9500).setScale(.6); this.tweens.add({ targets: t, scale: 1, duration: 180, ease: 'Back.Out' }); this.tweens.add({ targets: t, y: y - 36, alpha: 0, delay: 400, duration: 800, onComplete: () => t.destroy() }); }
+  // pooled texts: iOS Safari crashes when many short-lived canvases (one per Phaser Text) pile up, so reuse a fixed set
+  ptext(x, y, str, size, col, stroke, depth) {
+    const P = this.tpool || (this.tpool = []); let t = P.find(o => !o.busy);
+    if (!t) { if (P.length >= 36) return null; t = this.text(0, 0, '', 12, '#fff', 4); P.push(t); }
+    this.tweens.killTweensOf(t); t.busy = 1;
+    if (t.cs !== size + col + stroke) { t.cs = size + col + stroke; t.setFontSize(size + 'px'); t.setColor(col); t.setStroke('#2b2238', stroke); }
+    if (t.text !== str) t.setText(str);
+    return t.setPosition(x, y).setDepth(depth).setAlpha(1).setScale(1).setVisible(true);
+  }
+  pfree(t) { t.busy = 0; t.setVisible(false); }
+  floatText(x, y, s, c = '#fff', size = 15) { const t = this.ptext(x, y, s, size, c, 5, 9500); if (!t) return; t.setScale(.6); this.tweens.add({ targets: t, scale: 1, duration: 180, ease: 'Back.Out' }); this.tweens.add({ targets: t, y: y - 36, alpha: 0, delay: 400, duration: 800, onComplete: () => this.pfree(t) }); }
   efx(k, x, y, size, o = {}) {
     if (this.m2 && k !== 'love') return null;
     if (on3() && k !== 'love') { const [lx, ly] = unP(x, y + 10); const r = size / (CW * 2.6);
@@ -1540,7 +1553,7 @@ class Main extends Phaser.Scene {
       else if (k === 'lvup') W3D.vfx('sparks', { x: lx, y: ly, col: 0xffd43b, n: 14, spd: 3, up: 5 });
       else if (k === 'build') { W3D.vfx('puff', { x: lx, y: ly, col: 0xf3ead8, n: 7, size: .22, spd: 1.8, up: .8, y0: .3 }); W3D.vfx('tring', { x: lx, y: ly, col: 0xffe066, r: .9 }); }
       return null; }
-    if (!MF.efx || !MF.efx[k]) return null;
+    if (!MF.efx || !MF.efx[k] || !this.textures.exists('e_' + k)) return null;
     const v = MF.efx[k], s = this.add.sprite(x, y, 'e_' + k, 0).setDepth(o.depth ?? 6100).setScale(size / v.fw * (o.sx || 1), size / v.fw * (o.sy || 1));
     if (o.add) s.setBlendMode(Phaser.BlendModes.ADD);
     if (o.rot) s.rotation = o.rot; if (o.tint) s.setTint(o.tint); if (o.flip) s.setFlipX(true);
@@ -1716,7 +1729,7 @@ class Main extends Phaser.Scene {
         if (on3()) W3D.vfx('die', { x: f.x, y: f.y, col: EN[f.ty].fly ? 0x74c0fc : EN[f.ty].horde ? (f.ty[0] === 'z' ? 0x7d8f5a : 0xd9d2c3) : 0xb197fc, s: big ? 1.6 : 1, lite: EN[f.ty].horde && !f.el });
         else { this.burst(X, Y, 'fx_star_04', 0xffffff, big ? 24 : 8, big ? 220 : 110, 450, big ? .35 : .2); this.burst(X, Y, 'fx_smoke_04', 0xd8cfe8, big ? 10 : 4, 60, 700, big ? .6 : .3); }
         const hd = EN[f.ty].horde; if (!hd || this.time.now - (this.popT || 0) > 70) { this.popT = this.time.now; Snd.play('pop'); }
-        if (f.g && !hd && this.cameras.main.worldView.contains(X, Y)) { coinFly(this, X, Y); const t = this.text(X, Y - 10, `+${f.g}`, 12, '#ffe066', 4).setDepth(9500); this.tweens.add({ targets: t, y: Y - 40, alpha: 0, duration: 700, onComplete: () => t.destroy() }); }
+        if (f.g && !hd && this.cameras.main.worldView.contains(X, Y)) { coinFly(this, X, Y); const t = this.ptext(X, Y - 10, `+${f.g}`, 12, '#ffe066', 4, 9500); if (t) this.tweens.add({ targets: t, y: Y - 40, alpha: 0, duration: 700, onComplete: () => this.pfree(t) }); }
         if (big) { this.cameras.main.shake(400, .015); this.flash(0xffffff, .4, 500); Snd.play('boom'); }
         break;
       }
@@ -1865,7 +1878,7 @@ async function loadStage(id) {
 const w3dReady = new Promise(res => { if (window.W3D) res(); else window.addEventListener('w3d-ready', () => res(), { once: true }); });
 fetch('manifest.json' + V).then(r => r.json()).then(m => {
   MF = m; setMap(+(localStorage.getItem('ctd6-stage') || 0) || 0);
-  new Phaser.Game({ type: Phaser.AUTO, parent: 'map', width: 480, height: 640, transparent: true, scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH }, render: { antialias: true }, scene: Main, banner: false });
+  new Phaser.Game({ type: Phaser.AUTO, parent: 'map', width: 480, height: 640, transparent: true, scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH }, render: { antialias: true, antialiasGL: !IS_MOB }, scene: Main, banner: false });
 });
 $('bCreate').onclick = host;
 $('bJoin').onclick = () => { const c = $('iCode').value.trim().toUpperCase(); if (c.length === 5) join(c); else toast('コードを5もじ いれてね'); };

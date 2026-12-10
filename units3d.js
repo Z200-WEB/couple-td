@@ -35,7 +35,8 @@ const dying = [];
 const TROOPS = ['knight', 'barbarian', 'rogue', 'mage'];
 const CROWD_T = { sk_minion: 1, sk_rogue: 1, sk_warrior: 1, sk_mage: 1, zq_basic: 1, zq_arm: 1, zq_chubby: 1, zq_rib: 1 };
 let crowd = null, crowdP = null; const clive = new Map(), cdying = [];
-function crowdLoad() { if (!crowdP && scene) crowdP = new Crowd(scene).load('units/', [...Object.keys(CROWD_T), ...TROOPS], n => TROOPS.includes(n) ? 48 : 900).then(c => { crowd = c; }).catch(e => { console.warn('crowd', e); crowdP = null; }); return crowdP; }
+let crowdFailT = 0;
+function crowdLoad() { if (!crowdP && scene && performance.now() - crowdFailT > 6000) crowdP = new Crowd(scene).load('units/', [...Object.keys(CROWD_T), ...TROOPS], n => TROOPS.includes(n) ? 48 : 900).then(c => { crowd = c; }).catch(e => { console.warn('crowd', e); window.__err && window.__err('crowd: ' + (e && e.message || e)); crowdFailT = performance.now(); crowdP = null; }); return crowdP; }
 export function monReady(ty) { return CROWD_T[ty] ? !!crowd : MON.has(ty); }
 export function preloadMonsters(types) {
   if (types.some(t => CROWD_T[t])) crowdLoad();
