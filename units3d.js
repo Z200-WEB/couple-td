@@ -389,7 +389,8 @@ export function syncHeroes(list, dt) {
     let d = tyaw - I.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); I.yaw += d * Math.min(1, dt * 12); I.grp.rotation.y = I.yaw;
     const moving = h.moving || (I.sp || 0) > .5;
     heroAnim(I, h.cheer ? 'cheer' : moving ? ((I.sp || 0) > 1.4 ? 'run' : 'walk') : 'idle');
-    if (h.atk > 0 && I.atkT <= 0) { I.atkT = .001; I.isSpell = !!h.spell; I.atkDur = h.spell ? .55 : .38; }
+    const newAtk = h.atk > (I.pa || 0) + .01; I.pa = h.atk; // only on a fresh attack (atkT jumps up), never on a stale value
+    if (newAtk && I.atkT <= 0) { I.atkT = .001; I.isSpell = !!h.spell; I.atkDur = h.spell ? .55 : .38; }
     I.mixer.update(dt);
     if (I.atkT > 0) { const t = I.atkT / I.atkDur; for (const p of (I.isSpell ? I.spell : I.pose)) if (p.bone) { const kk = poseCurve(p.c, t); _e.set(p.ax[0] * kk, p.ax[1] * kk, p.ax[2] * kk, 'XYZ'); p.bone.quaternion.multiply(_q.setFromEuler(_e)); } I.atkT += dt; if (I.atkT > I.atkDur) I.atkT = 0; }
     for (const b of I.hide) b.scale.setScalar(.01);

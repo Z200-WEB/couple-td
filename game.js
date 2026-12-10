@@ -302,7 +302,8 @@ function makeWave(w) {
 function spawnEnemy(ty, pos, w = S.wave, noAffix = false) {
   const E = EN[ty], hp = Math.round(E.fixed ? E.hp * BOSSK * (1 + (w - 10) * .01) : E.hp * hpMul(w));
   const a = Math.random() * 6.28, rr = Math.random() * .22;
-  const e = { id: ++uid, ty, x: pos.x + Math.cos(a) * rr * 1.5, y: pos.y + Math.sin(a) * rr * 1.5, ox: Math.cos(a) * rr, oy: Math.sin(a) * rr, hp, max: hp, ph: 0, stunT: 0, slowT: 0, slowF: 0, burnT: 0, burnD: 0, vx: 0, vy: 0, spMul: 1, last: -1, af: 0, sh: 0, hT: 0, sT: 6, rem: 99, at: 0, nk: null, fv: -1 };
+  if (!EN[ty].fly && pos.q !== undefined && !pos.noSpread) { const c = []; for (const o of HEX.values()) if (PASS[o.t] && FLOW.has(o.k) && !OCC.has(o.k) && dist(o, pos) < 3.2) c.push(o); if (c.length) pos = c[rnd(c.length)]; }
+  const e = { id: ++uid, ty, wph: Math.random() * 6.28, wf: .5 + Math.random() * .7, x: pos.x + Math.cos(a) * rr * 1.5, y: pos.y + Math.sin(a) * rr * 1.5, ox: Math.cos(a) * rr, oy: Math.sin(a) * rr, hp, max: hp, ph: 0, stunT: 0, slowT: 0, slowF: 0, burnT: 0, burnD: 0, vx: 0, vy: 0, spMul: 1, last: -1, af: 0, sh: 0, hT: 0, sT: 6, rem: 99, at: 0, nk: null, fv: -1 };
   if (!E.boss && !noAffix) {
     const r = Math.random(), hard = D().hp > 1.5 ? 1.5 : 1;
     if (w >= 10 && r < .07 * hard) { e.af |= 32; e.hp = e.max = Math.round(hp * 3.5); }
@@ -485,31 +486,58 @@ function moveEnemy(e, dt) {
     e.vx = dx / L * sp; e.vy = dy / L * sp; e.x += e.vx * dt; e.y += e.vy * dt; return;
   }
   if (!e.ek || !HEX.get(e.ek)) { const h0 = hexAt(e.x, e.y); if (h0 && PASS[h0.t]) e.ek = h0.k; else { let b = null, bd = 1e9; for (const o of HEX.values()) if (PASS[o.t] && FLOW.has(o.k)) { const d = dist(o, e); if (d < bd) { bd = d; b = o; } } e.ek = b && b.k; } }
+  { const hh = hexAt(e.x, e.y); if (hh && hh.k !== e.ek && PASS[hh.t] && FLOW.has(hh.k) && !(OCC.has(hh.k) && OCC.get(hh.k).k !== 'p')) { e.ek = hh.k; e.nk = null; } }
   const cur = HEX.get(e.ek);
   if (!cur) { e.x *= .98; e.y *= .98; return; }
   const fc = FLOW.get(cur.k);
   if (fc === 0) return 'leak';
+  // free movement: track the hex we are standing on, steer along the flow gradient (blend of all downhill neighbours) + wander
   if (e.fv !== flowVer || !e.nk) {
     e.fv = flowVer; let best = null, bd = fc ?? 1e9;
     for (const n of cur.nb) { if (!canmove(cur, n)) continue; const d = FLOW.get(n.k); if (d !== undefined && d < bd - 1e-6) { bd = d; best = n; } }
     e.nk = best ? best.k : null;
   }
-  let tx, ty, blocker = null;
   const nx = e.nk && HEX.get(e.nk);
-  if (nx) {
-    const oc = OCC.get(nx.k);
-    if (oc && oc.k !== 'p') { blocker = oc.o; tx = cur.x + (nx.x - cur.x) * .36 + e.ox * .6; ty = cur.y + (nx.y - cur.y) * .36 + e.oy * .6; }
-    else { tx = nx.x + e.ox; ty = nx.y + e.oy; if (Math.hypot(tx - e.x, ty - e.y) < .1) { e.ek = nx.k; e.nk = null; } }
-    e.rem = (FLOW.get(nx.k) || 0) + dist(e, nx);
-  } else { tx = cur.x + e.ox; ty = cur.y + e.oy; e.rem = (fc ?? 30) + 1; }
-  const dx = tx - e.x, dy = ty - e.y, L = Math.hypot(dx, dy);
-  if (blocker && L < .12) {
-    e.vx = e.vy = 0; e.at = 1;
-    if (e.stunT <= 0) { blocker.hp -= edps(e) * (1 - e.slowF * .5) * dt; e.atkDir = [nx.x - e.x, nx.y - e.y]; if (blocker.hp <= 0 && !blocker.dead) { blocker.dead = 1; S.broke = 1; } }
-    return;
+  const oc = nx && OCC.get(nx.k);
+  if (nx && oc && oc.k !== 'p') {
+    const tx = cur.x + (nx.x - cur.x) * .36 + e.ox * .6, ty = cur.y + (nx.y - cur.y) * .36 + e.oy * .6;
+    const dx = tx - e.x, dy = ty - e.y, L = Math.hypot(dx, dy);
+    e.rem = (FLOW.get(nx.k) || 0) + 1;
+    if (L < .12) {
+      e.vx = e.vy = 0; e.at = 1;
+      if (e.stunT <= 0) { const blocker = oc.o; blocker.hp -= edps(e) * (1 - e.slowF * .5) * dt; e.atkDir = [nx.x - e.x, nx.y - e.y]; if (blocker.hp <= 0 && !blocker.dead) { blocker.dead = 1; S.broke = 1; } }
+      return;
+    }
+    const v = Math.min(sp * dt, L); e.vx = dx / L * sp; e.vy = dy / L * sp; e.x += dx / L * v; e.y += dy / L * v; return;
   }
-  const v = Math.min(sp * dt, L);
-  if (L > 1e-4) { e.vx = dx / L * sp; e.vy = dy / L * sp; e.x += dx / L * v; e.y += dy / L * v; } else e.vx = e.vy = 0;
+  let gx = 0, gy = 0;
+  for (const n of cur.nb) {
+    if (!canmove(cur, n)) continue; const d = FLOW.get(n.k); if (d === undefined || d >= (fc ?? 1e9) - 1e-6) continue;
+    const o2 = OCC.get(n.k); if (o2 && o2.k !== 'p') continue;
+    const w = (fc - d), ddx = n.x - e.x, ddy = n.y - e.y, l = Math.hypot(ddx, ddy) || 1; gx += ddx / l * w; gy += ddy / l * w;
+  }
+  if (!gx && !gy) { if (nx) { gx = nx.x - e.x; gy = nx.y - e.y; } else { gx = cur.x - e.x; gy = cur.y - e.y; } }
+  let gl = Math.hypot(gx, gy) || 1; gx /= gl; gy /= gl;
+  // keep near the centre of the corridor so we never clip into blocked hexes: pull toward current hex centre a little
+  const cx = cur.x - e.x, cy = cur.y - e.y;
+  const wv = Math.sin(S.time * e.wf + e.wph) * .55;
+  let mx = gx - gy * wv + cx * .35 + (e.sx || 0), my = gy + gx * wv + cy * .35 + (e.sy || 0);
+  const ml = Math.hypot(mx, my) || 1; mx /= ml; my /= ml;
+  // don't step into a hex we can't move to
+  const ah = hexAt(e.x + mx * .35, e.y + my * .35);
+  if (ah && ah !== cur && (!canmove(cur, ah) || !FLOW.has(ah.k) || (OCC.has(ah.k) && OCC.get(ah.k).k !== 'p'))) { mx = gx; my = gy; }
+  e.rem = (fc ?? 30) + .5;
+  e.vx = mx * sp; e.vy = my * sp; e.x += e.vx * dt; e.y += e.vy * dt;
+}
+// soft separation so hordes spread out instead of forming lines
+function separate() {
+  const G = new Map(), cs = .6;
+  for (const e of S.enemies) { e.sx = e.sy = 0; if (EN[e.ty].fly || e.hp <= 0) continue; const k = (Math.floor(e.x / cs) * 4099 + Math.floor(e.y / cs)); let b = G.get(k); if (!b) G.set(k, b = []); b.push(e); }
+  for (const e of S.enemies) {
+    if (EN[e.ty].fly || e.hp <= 0) continue; const ix = Math.floor(e.x / cs), iy = Math.floor(e.y / cs); let n = 0;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const B = G.get((ix + a) * 4099 + iy + b); if (!B) continue; for (const o of B) { if (o === e) continue; const dx = e.x - o.x, dy = e.y - o.y, d2 = dx * dx + dy * dy; if (d2 < .2 && d2 > 1e-6) { const d = Math.sqrt(d2), f = (.45 - d) / .45; e.sx += dx / d * f; e.sy += dy / d * f; if (++n > 6) break; } } }
+    const l = Math.hypot(e.sx, e.sy); if (l > .9) { e.sx *= .9 / l; e.sy *= .9 / l; }
+  }
 }
 const edps = e => { const E = EN[e.ty]; return (E.boss === 2 ? 90 : E.boss ? 30 : 3 + E.hp * .025) * (1 + .05 * S.wave) * (e.af & 32 ? 2 : 1) * EDPS; };
 function step(dt) {
@@ -521,6 +549,7 @@ function step(dt) {
   // damaged structures change path costs → refresh flow a few times per second
   S.flowT = (S.flowT || 0) - dt; if (S.flowT <= 0) { S.flowT = .5; computeFlow(); }
   const leaks = [];
+  separate();
   for (const e of S.enemies) {
     const E = EN[e.ty];
     e.stunT = Math.max(0, e.stunT - dt); e.slowT = Math.max(0, e.slowT - dt); if (!e.slowT) e.slowF = 0;
@@ -1156,7 +1185,7 @@ class Main extends Phaser.Scene {
     const r3 = window.W3D && W3D.setRoutes && !W3D.lost && U3() && U3().towersOK();
     if (!S || (S.status !== 'build' && !r3)) { if (r3) W3D.setRoutes([], 0); return; }
     const bld = S.status === 'build', n = bld ? PORTN(S.wave + 1) : (S.np || 1), ph = (time / 400) % 1;
-    if (r3) W3D.setRoutes(Array.from({ length: n }, (_, i) => PORTALS[PORD[i]]).filter(Boolean).map(p => this.pathOf(p).map(o => [o.x, o.y, o.t === 'ramp' ? (o.h + .5) * LH() : Math.max(0, o.h * LH())])), bld ? 1 : .35);
+    if (r3) W3D.setRoutes(Array.from({ length: n }, (_, i) => PORTALS[PORD[i]]).filter(Boolean).map(p => this.pathOf(p).map(o => [o.x, o.y, o.t === 'ramp' ? (o.h + .5) * LH() : Math.max(0, o.h * LH())])), bld ? .6 : 0);
     if (!bld) return;
     for (let i = 0; i < n; i++) {
       const p = PORTALS[PORD[i]]; if (!p) continue;
@@ -1598,7 +1627,8 @@ class Main extends Phaser.Scene {
       if (role === 'guest') { this.posT -= dt; if (this.posT <= 0) { this.posT = .066; send({ t: 'pos', x: r2(local.x), y: r2(local.y), f: local.f, fl: local.fl, m: h.a }); } }
       if (this.follow) { const c = this.cameras.main, wv = c.worldView, tx = sx(local.x), ty = sy(local.x, local.y) + 20; c.centerOn(wv.centerX + (tx - wv.centerX) * Math.min(1, dt * 6), wv.centerY + (ty - wv.centerY) * Math.min(1, dt * 6)); }
     }
-    if (isAuth() && S.status === 'wave') { let left = dt * S.speed; while (left > 0) { const s = Math.min(.05, left); step(s); left -= s; if (S.status !== 'wave') break; } }
+      if (S.status !== 'wave') { for (const h of S.heroes) h.atkT = 0; for (const c of S.clones) c.atkT = 0; } // attacks never linger between waves
+  if (isAuth() && S.status === 'wave') { let left = dt * S.speed; while (left > 0) { const s = Math.min(.05, left); step(s); left -= s; if (S.status !== 'wave') break; } }
     if (role === 'host') { this.netT -= dt; if (this.netT <= 0) { this.netT = .1; send(snapshot()); } }
     else if (role === 'solo') fxq.length = 0;
     this.barG.clear();
