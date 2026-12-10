@@ -18,7 +18,7 @@ const S3 = Math.sqrt(3);
 const EL = 50 * Math.PI / 180, SN = Math.sin(EL), CS = Math.cos(EL);
 let gtao = null, renderer, scene, camera, composer, bloom, tilt, grade, sun, hemi, lights = [], water = null, holder = null, MAP = null, T = null;
 let lost = false, lastMap = null, lastTheme = null, mountEl = null;
-let atlas = null, matStd = null, matTree = null, quality = 3, slowFrames = 0, lastT = 0, qWin = [], qHold = 0, fpsEl = null, uTime = { value: 0 };
+let atlas = null, matStd = null, matTree = null, quality = 3, slowFrames = 0, lastT = 0, qWin = [], qHold = 0, qLock = /[?&]qlock/.test(location.search), qSlow = 0, qFast = 0, fpsEl = null, uTime = { value: 0 };
 const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
 
 const natureP = {};
@@ -266,6 +266,7 @@ function routeMat() {
   });
 }
 async function build(map, theme) {
+  qHold = performance.now() + 6000; qWin.length = 0; // shader compiles & asset loads are not "slow device"
   MAP = map; T = theme; lastMap = map; lastTheme = theme;
   if (holder) { scene.remove(holder); holder.traverse(o => { if (o.isMesh) { o.geometry.dispose?.(); } }); }
   holder = new THREE.Group(); scene.add(holder);
@@ -384,17 +385,22 @@ function render(view, dt) {
     if (f < 250 && now > qHold) { // ignore tab switches / loading hitches
       qWin.push(f); if (qWin.length >= 120) { // ~2s window
         const avg = qWin.reduce((x, y) => x + y) / qWin.length; qWin.length = 0;
-        if (avg > 28 && quality > 0) { quality--; applyQuality(); qHold = now + 2500; try { localStorage.setItem('ctd-q', quality); } catch (e) {} }
-        if (fpsEl) fpsEl.textContent = `${Math.round(1000 / avg)} fps · Q${quality} · ${renderer.info.render.calls} calls · ${(renderer.info.render.triangles / 1000).toFixed(0)}k tris`;
+        qSlow = avg > 30 ? qSlow + 1 : 0; qFast = avg < 19 ? qFast + 1 : 0;
+        if (qLock) qSlow = qFast = 0;
+        if (qSlow >= 2 && quality > 0) { quality--; applyQuality(); qSlow = 0; qHold = now + 3000; saveQ(); }
+        else if (qFast >= 4 && quality < 3) { quality++; applyQuality(); qFast = 0; qHold = now + 3000; saveQ(); } // recovers if a drop was just a hitch
+        if (fpsEl) fpsEl.textContent = `${Math.round(1000 / avg)} fps · Q${quality}`;
       }
     }
   }
   lastT = now;
 }
+function saveQ() { try { localStorage.setItem('ctd-q', quality); } catch (e) {} }
 function applyQuality() {
-  if (quality <= 2 && gtao) gtao.enabled = false;
-  if (quality <= 1) { bloom.enabled = false; tilt.enabled = false; if (gtao) gtao.enabled = false; }
-  if (quality <= 0) { renderer.setPixelRatio(1); renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); const el = renderer.domElement.parentElement; resize(el); }
+  // q3 everything · q2 no AO · q1 no bloom/tilt, 1x pixels · q0 no shadows
+  if (gtao) gtao.enabled = quality >= 3 && !/[?&]noao/.test(location.search); bloom.enabled = tilt.enabled = quality >= 2;
+  const pr = quality >= 2 ? Math.min(devicePixelRatio || 1, isMobile ? 1.25 : 2) : 1; if (renderer.getPixelRatio() !== pr) { renderer.setPixelRatio(pr); const el = renderer.domElement.parentElement; if (el) resize(el); }
+  if (renderer.shadowMap.enabled !== quality >= 1) { renderer.shadowMap.enabled = quality >= 1; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); }
 }
 // coloured light flash at logic coords
 function flash(x, y, col, power = 6, dur = 600, h = 1.6) {
