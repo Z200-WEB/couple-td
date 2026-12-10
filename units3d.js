@@ -161,6 +161,7 @@ function heroMat(src, rc, ghost) {
   matCache.set(key, m); return m;
 }
 const OUT = new THREE.MeshBasicMaterial({ color: 0x2b2238, side: THREE.BackSide });
+const XRAY = [0xff7ab8, 0x9b7bff].map(c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .55, depthFunc: THREE.GreaterDepth, depthWrite: false }));
 OUT.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n transformed += normalize(objectNormal) * 0.9;'); };
 const toon = c => new THREE.MeshToonMaterial({ color: c, gradientMap: TOON, emissive: new THREE.Color(c).multiplyScalar(.18) });
 function earMesh(kind, col, inner) {
@@ -199,7 +200,9 @@ function makeHero(k, ghost) {
     m.material = nm.length === 1 ? nm[0] : nm;
     if (m.morphTargetDictionary) faces.push(m);
   });
-  if (!ghost) { const outl = []; ch.traverse(m => { if (m.isSkinnedMesh) outl.push(m); }); for (const m of outl) { const o = new THREE.SkinnedMesh(m.geometry, OUT); o.bind(m.skeleton, m.bindMatrix); o.frustumCulled = false; if (m.morphTargetInfluences) o.morphTargetInfluences = m.morphTargetInfluences; m.parent.add(o); } }
+  const xr = [];
+  if (!ghost) { const outl = []; ch.traverse(m => { if (m.isSkinnedMesh) outl.push(m); }); for (const m of outl) { const o = new THREE.SkinnedMesh(m.geometry, OUT); o.bind(m.skeleton, m.bindMatrix); o.frustumCulled = false; if (m.morphTargetInfluences) o.morphTargetInfluences = m.morphTargetInfluences; m.parent.add(o);
+    const x = new THREE.SkinnedMesh(m.geometry, XRAY[0]); x.bind(m.skeleton, m.bindMatrix); x.frustumCulled = false; x.renderOrder = 30; x.castShadow = false; if (m.morphTargetInfluences) x.morphTargetInfluences = m.morphTargetInfluences; m.parent.add(x); xr.push(x); } }
   for (const n of ['J_L_HeadRibbon_00', 'J_R_HeadRibbon_00']) { const b = findBone(ch, n); if (b) b.userData.hide = 1; }
   const hide = []; ch.traverse(b => { if (b.userData.hide) hide.push(b); });
   const mixer = new THREE.AnimationMixer(ch), act = {};
@@ -226,7 +229,7 @@ function makeHero(k, ghost) {
   const pose = C.atk.map(p => ({ ...p, bone: findBone(ch, p.b) })), spell = SPELL.map(p => ({ ...p, bone: findBone(ch, p.b) }));
   let smile = null; for (const f of faces) for (const [n, i] of Object.entries(f.morphTargetDictionary)) { const l = n.toLowerCase(); if (l.includes('eye_sml') || l.includes('mth_sml')) (smile = smile || []).push([f, i]); }
   scene.add(grp);
-  return { grp, rig, ch, mixer, act, cur: 'idle', yaw: 0, pose, spell, hide, tail, weap, smile, atkT: 0, spellT: 0, lx: null, ly: null, k };
+  return { grp, rig, ch, mixer, act, cur: 'idle', yaw: 0, pose, spell, hide, tail, weap, smile, atkT: 0, spellT: 0, lx: null, ly: null, k, xr };
 }
 function heroAnim(I, n) { if (I.cur === n || !I.act[n]) return; const a = I.act[I.cur], b = I.act[n]; b.reset().play(); if (a) b.crossFadeFrom(a, .18, false); I.cur = n; }
 const hlive = new Map();
@@ -239,6 +242,7 @@ export function syncHeroes(list, dt) {
     if (I && I.k !== h.k) { drop(I.grp); I = null; }
     if (!I) { I = makeHero(h.k, h.ghost); hlive.set(h.id, I); }
     const gy = ground(h.x, h.y);
+    if (I.xr && I.xrMine !== !!h.mine) { I.xrMine = !!h.mine; for (const x of I.xr) x.material = XRAY[h.mine ? 0 : 1]; }
     I.grp.position.set(2 * h.x, gy, 2 * h.y);
     let tyaw = null;
     if (I.lx != null) { const dx = h.x - I.lx, dy = h.y - I.ly, sp = Math.hypot(dx, dy) / Math.max(dt, 1e-3); I.sp = (I.sp || 0) * .8 + sp * .2; if (Math.hypot(dx, dy) > .002) tyaw = Math.atan2(dx, dy); }

@@ -120,6 +120,26 @@ function genMap(stage) {
       else if (KN.lily && R() < .05) put(decor, 'kn_lily_large', x + R() * .8 - .4, -1.4, z + R() * .8 - .4, ri(0, 359), 1.6);
     }
   }
+  // sea scenery: islets, lighthouse, boats + waterfalls on high coast
+  const falls = [];
+  {
+    const W0 = -2.8, rimR = N * 2 * .93, isl = st.theme === 'snow' ? 'kn_stone_tall' : st.theme === 'volcano' ? 'kn_stone_tall' : 'kn_rock_tall';
+    const topSet = st.theme === 'grass' ? T.nf.tree.map(t => 'nf_' + t) : st.theme === 'snow' ? ['kn_tree_pineRoundA', 'kn_tree_pineTallA', 'kn_tree_pineRoundC'] : st.theme === 'desert' ? ['kn_tree_palmTall', 'kn_tree_palmBend', 'kn_tree_palmShort'] : ['nf_Tree_Bare_1_A', 'nf_Tree_Bare_2_A', 'nf_Tree_Bare_1_B'];
+    const nIs = 9 + ri(0, 3);
+    for (let k = 0; k < nIs; k++) {
+      const a = k / nIs * Math.PI * 2 + R() * .4, d = rimR + 7 + R() * 9, x = Math.cos(a) * d, z = Math.sin(a) * d, big = k === 0 ? 5.5 : 2.6 + R() * 2.6;
+      const v = R() < .5 ? ['A', 1] : ['B', .88]; put(decor, isl + v[0], x, W0, z, ri(0, 359), big);
+      const top = W0 + big * v[1];
+      if (k === 0) put(decor, 'building_tower_A_blue', x, top - .05, z, ri(0, 5) * 60, 1.9);
+      else { const nt = 1 + ri(0, 2); for (let i = 0; i < nt; i++) { const aa = R() * 6.28, rr = R() * big * .18; const m = pick(topSet); put(decor, m, x + Math.cos(aa) * rr, top - .05, z + Math.sin(aa) * rr, ri(0, 359), /^nf_/.test(m) ? .3 + R() * .12 : 1.6 + R() * .6); } }
+      if (R() < .5) { const aa = R() * 6.28; put(decor, isl + pick(['C', 'E']), x + Math.cos(aa) * big * .45, W0, z + Math.sin(aa) * big * .45, ri(0, 359), big * .5); }
+    }
+    if (T.water === 'sea') for (let k = 0; k < 6; k++) { const a = R() * 6.28, d = rimR + 2.5 + R() * 4; put(decor, 'kn_canoe', Math.cos(a) * d, -1.47, Math.sin(a) * d, ri(0, 359), 2.4); }
+    if (T.water !== 'lava') {
+      const sw = o => nbrs(o).filter(n => (n.t === 'water' || n.t === 'sea') && n.r > o.r), cands = all.filter(o => (o.t === 'land' || o.t === 'forest') && o.h >= 1 && hd(o.q, o.r) >= N - 3 && sw(o).length);
+      for (let k = 0; k < 3 && cands.length; k++) { const o = cands.splice(ri(0, cands.length - 1), 1)[0], n = sw(o)[0], [x, z] = wxz(o.q, o.r), [nx, nz] = wxz(n.q, n.r); falls.push([+(x + (nx - x) * .5).toFixed(2), o.h, +(z + (nz - z) * .5).toFixed(2), +Math.atan2(nx - x, nz - z).toFixed(3)]); }
+    }
+  }
   const ring = all.filter(o => hd(o.q, o.r) === 2).sort((A, B) => A.q - B.q || A.r - B.r);
   put(town, 'building_castle_blue', 0, 1, -.15, 0, 3.6);
   const TB = ['building_church_blue', 'building_home_A_blue', 'building_tavern_blue', 'building_home_B_blue', 'building_market_blue', 'building_windmill_blue', 'building_home_A_blue', 'building_blacksmith_blue', 'building_home_B_blue', 'building_well_blue', 'building_barracks_blue', 'building_tower_A_blue'];
@@ -133,6 +153,6 @@ function genMap(stage) {
   const sv = zs.map(z => (z - cz) * SN), vtop = Math.min(...sv) - 2.4, vbot = Math.max(...sv) + 1.4;
   cz += (vtop + vbot) / 2 / SN; const vh = vbot - vtop, W_UNITS = Math.max(...xs) - Math.min(...xs) + 1;
   const hexes = all.filter(o => hd(o.q, o.r) <= N + 5).map(o => o.t === 'ramp' ? [o.q, o.r, o.h, o.t, [o.to.q, o.to.r]] : [o.q, o.r, o.h, o.t]);
-  return { kind: 'hex', stage: st.id, theme: st.theme, N, WR, lh: 1, el: 50, ppu: PPU, w: W_UNITS * PPU, h: vh * PPU, cx, cz, cy: 0, hexes, portals: portals.map(p => [p.q, p.r]), decor, town };
+  return { kind: 'hex', stage: st.id, theme: st.theme, N, WR, lh: 1, el: 50, ppu: PPU, w: W_UNITS * PPU, h: vh * PPU, cx, cz, cy: 0, hexes, portals: portals.map(p => [p.q, p.r]), decor, town, falls };
 }
 if (typeof module !== 'undefined') module.exports = { genMap, STAGES, THEMES };

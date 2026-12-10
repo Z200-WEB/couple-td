@@ -176,6 +176,43 @@ const KINDS = {
   hit: o => { qq('hit', o.x, o.y, { col: o.col, h: o.h ?? .7, s: o.s || 1 }); if (o.big) qq('hitstar', o.x, o.y, { col: o.col, h: o.h ?? .7 }); },
   smoke: o => { qq('smoke', o.x, o.y, { col: o.col || 0x8a7aa8, bright: 1, s: .7 }); KINDS.smoke0(o); }, smoke0: o => burst(o.x, o.y, o.col || 0x8a7aa8, 22, { spd: 1.5, up: 1, grav: -.6, life: 1.2, size: 1, k: .7, drag: 2 }),
 };
+
+// ---------- 3D tower projectiles ----------
+let PJ = null;
+function projKit() {
+  if (PJ) return PJ;
+  const std = (c, e = 0, k = .6) => new THREE.MeshStandardMaterial({ color: c, emissive: e ? c : 0, emissiveIntensity: e, roughness: k, metalness: .1 });
+  const arrow = new THREE.Group(); { const sh = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, .7, 5), std(0x8d5a3b)); sh.rotation.x = Math.PI / 2; arrow.add(sh); const tip = new THREE.Mesh(new THREE.ConeGeometry(.06, .16, 5), std(0xd0d6dc, 0, .3)); tip.rotation.x = Math.PI / 2; tip.position.z = .42; arrow.add(tip); const f = new THREE.Mesh(new THREE.BoxGeometry(.12, .01, .14), std(0xffffff)); f.position.z = -.3; arrow.add(f); }
+  PJ = {
+    arrow, ball: new THREE.Mesh(new THREE.SphereGeometry(.17, 10, 8), std(0x2b2b33, 0, .4)),
+    rock: new THREE.Mesh(new THREE.DodecahedronGeometry(.26, 0), std(0x8a7a6a, 0, .9)),
+    bullet: new THREE.Mesh(new THREE.CapsuleGeometry(.05, .22, 3, 6), std(0xffe9a0, 1.6)),
+    ice: new THREE.Mesh(new THREE.ConeGeometry(.09, .42, 6), std(0x9fe8ff, 1.2, .2)),
+    fire: new THREE.Mesh(new THREE.SphereGeometry(.16, 10, 8), new THREE.MeshBasicMaterial({ color: hot(0xff7a2a, 2.2) })),
+    orb: new THREE.Mesh(new THREE.SphereGeometry(.14, 10, 8), new THREE.MeshBasicMaterial({ color: hot(0xb197fc, 2) })),
+  };
+  PJ.ice.rotation.x = Math.PI / 2; const iceG = new THREE.Group(); iceG.add(PJ.ice); PJ.ice = iceG;
+  PJ.bullet.rotation.x = Math.PI / 2; const bG = new THREE.Group(); bG.add(PJ.bullet); PJ.bullet = bG;
+  return PJ;
+}
+const PTYPE = { 0: ['arrow', .35], 1: ['ball', .9], 2: ['rock', 2.4], 3: ['bullet', .05], 4: ['ice', .25], 6: ['fire', .4], 9: ['orb', .6] };
+KINDS.proj = o => {
+  const P0 = PTYPE[o.t]; if (!P0) return; const K = projKit(), m = K[P0[0]].clone(); m.traverse(c => { if (c.isMesh) c.castShadow = true; });
+  const [ax, az] = W(o.x1, o.y1), [bx, bz] = W(o.x2, o.y2), ay = o.h1, by = o.h2, dist = Math.hypot(bx - ax, bz - az), arc = P0[1] * (1 + dist * .08), dur = o.dur || .25;
+  scene.add(m); let t = 0; const prev = new THREE.Vector3(ax, ay, az), cur = new THREE.Vector3();
+  const trail = o.t === 6 || o.t === 9 || o.t === 4;
+  list.push(dt => {
+    t += dt; const u = Math.min(1, t / dur);
+    cur.set(ax + (bx - ax) * u, ay + (by - ay) * u + Math.sin(u * Math.PI) * arc, az + (bz - az) * u);
+    m.position.copy(cur); if (cur.distanceToSquared(prev) > 1e-6) m.lookAt(cur.x * 2 - prev.x, cur.y * 2 - prev.y, cur.z * 2 - prev.z);
+    if (o.t === 2 || o.t === 1) m.rotation.x += dt * 10;
+    if (trail && P) P.add(cur.x, cur.y, cur.z, 0, .3, 0, hot(o.t === 6 ? 0xff9a3d : o.t === 4 ? 0xbfefff : 0xc7b2ff, 1.6), .28, .35, 0, 0);
+    prev.copy(cur);
+    if (u >= 1) { scene.remove(m); if (o.t === 1 || o.t === 2) { qq('flare', o.x2, o.y2, { col: 0xffb060, s: .6, h: .5 }); qq('smoke', o.x2, o.y2, { col: 0xb0a49c, bright: 1, s: .45 }); } else qq('hit', o.x2, o.y2, { col: o.t === 4 ? 0xbfefff : o.t === 6 ? 0xff9a3d : 0xfff0c0, h: .5 }); return false; }
+    return true;
+  });
+};
+
 let QF = null; const qq = (k, x, y, o) => { if (QF) QF.qfx(k, x, y, o); };
 export function vfxInit(s, cam, r) { scene = s; camera = cam; renderer = r; makeTextures(); P = new Particles(2400); import('./qfx.js?v=12').then(m => { QF = m; m.qInit(scene, ground); }).catch(e => console.warn('quarks off', e)); }
 export function vfxGround(fn) { ground = fn; if (QF) QF.qGround(fn); }

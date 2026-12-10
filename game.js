@@ -1127,12 +1127,15 @@ class Main extends Phaser.Scene {
   pathOf(o) { const pts = []; let n = 0; while (o && n < 80) { pts.push(o); const d = FLOW.get(o.k); if (!d) break; let best = null, bd = d; for (const m of o.nb) { if (!canmove(o, m)) continue; const v = FLOW.get(m.k); if (v !== undefined && v < bd) { bd = v; best = m; } } o = best; n++; } return pts; }
   drawPaths(time) {
     const g = this.pathG || (this.pathG = this.add.graphics().setDepth(2.5)); g.clear();
-    if (!S || S.status !== 'build') return;
-    const n = PORTN(S.wave + 1), ph = (time / 400) % 1;
+    const r3 = window.W3D && W3D.setRoutes && !W3D.lost && U3() && U3().towersOK();
+    if (!S || (S.status !== 'build' && !r3)) { if (r3) W3D.setRoutes([], 0); return; }
+    const bld = S.status === 'build', n = bld ? PORTN(S.wave + 1) : (S.np || 1), ph = (time / 400) % 1;
+    if (r3) W3D.setRoutes(Array.from({ length: n }, (_, i) => PORTALS[PORD[i]]).filter(Boolean).map(p => this.pathOf(p).map(o => [o.x, o.y, o.t === 'ramp' ? (o.h + .5) * LH() : Math.max(0, o.h * LH())])), bld ? 1 : .35);
+    if (!bld) return;
     for (let i = 0; i < n; i++) {
       const p = PORTALS[PORD[i]]; if (!p) continue;
       const po = this.pathOf(p), pts = po.map(o => { const h = o.t === 'ramp' ? (o.h + .5) * LH() : o.h * LH(); return [sx(o.x), sy(o.x, o.y, h)]; });
-      for (let k = 1; k < pts.length; k++) {
+      if (!r3) for (let k = 1; k < pts.length; k++) {
         const [a, b] = pts[k - 1], [c, d] = pts[k], oc = OCC.get(po[k].k);
         for (let t = ph * .5; t < 1; t += .5) { const x = a + (c - a) * t, y = b + (d - b) * t; g.fillStyle(0x2b2238, .6).fillCircle(x, y + 1.5, 5.2); g.fillStyle(oc && oc.k !== 'p' ? 0xff6b6b : 0xffe08a, .95).fillCircle(x, y, 4); }
       }
@@ -1289,7 +1292,7 @@ class Main extends Phaser.Scene {
       v.spr.setFlipX(!!h.fl);
       v.ring.rotation = now / 600;
       v.tag.setText(`${HEROES[h.k].e}Lv${h.lv}`);
-      H3.push({ id: i, k: h.k, x, y, f: h.f, fl: h.fl, atk: h.atkT, spell: h.atkT > .4, moving, cheer: S.status === 'win' });
+      H3.push({ id: i, k: h.k, x, y, f: h.f, fl: h.fl, atk: h.atkT, spell: h.atkT > .4, moving, cheer: S.status === 'win', mine: i === me });
       v.ghy = sy(x, y, Math.max(0, hAt(x, y)) + 1.45) - Y;
     });
     S.clones.forEach((c, i) => H3.push({ id: 100 + i, k: c.k, x: c.x, y: c.y, f: c.f, fl: c.fl, atk: c.atkT, ghost: 1 }));
@@ -1467,7 +1470,7 @@ class Main extends Phaser.Scene {
         const [tex, tint, sc] = HSHOT[f.h], [x1, y1, x2, y2] = f.a, X1 = sx(x1), Y1 = sy(x1, y1) - 24, X2 = sx(x2), Y2 = sy(x2, y2) - 14;
         if (window.W3D && W3D.vfx) this.time.delayedCall(f.h === 'taro' ? 0 : 160, () => W3D.vfx('hit', { x: x2, y: y2, col: tint, big: !f.c, s: f.h === 'taro' ? 1.6 : 1 }));
         if (!f.c || Math.random() < .5) this.time.delayedCall(f.h === 'taro' ? 0 : 150, () => this.efx(f.h === 'taro' ? 'swordhit' : 'h_' + f.h, X2, Y2, f.h === 'taro' ? 70 : 52));
-        if (f.h === 'taro') { const s = this.add.image(X2, Y2, tex).setTint(tint).setBlendMode(this.BL).setScale(sc * .5).setDepth(6000); s.rotation = Math.random() * 6; this.tweens.add({ targets: s, scale: sc, alpha: 0, angle: s.angle + 90, duration: 220, onComplete: () => s.destroy() }); Snd.play('thud'); }
+        if (f.h === 'taro') { const s = this.add.image(X2, Y2, tex).setTint(tint).setBlendMode(this.BL).setScale(sc * .5).setDepth(6000); s.rotation = Math.random() * 6; this.tweens.add({ targets: s, scale: sc, alpha: 0, angle: s.angle + 90, duration: 220, onComplete: () => s.destroy() }); Snd.play('slash'); Snd.play('thud'); }
         else this.proj(X1, Y1, X2, Y2, tex, tint, sc, 160, () => this.burst(X2, Y2, 'fx_spark_01', tint, 4, 70, 250, .12), f.h !== 'shino', f.h === 'shino');
         if (!f.c) Snd.play(f.h === 'shiro' ? 'ice' : 'pew');
         break;
@@ -1475,7 +1478,9 @@ class Main extends Phaser.Scene {
       case 'shot': {
         const cfg = TSHOT[f.t] || ['fx_spark_01', 0xffffff, .2], [x1, y1, x2, y2] = f.a, X1 = sx(x1), Y1 = U3() && U3().towersOK() ? sy(x1, y1, hAt(x1, y1) + U3().towerTop(f.tid)) : sy(x1, y1) - 115, X2 = sx(x2), Y2 = sy(x2, y2) - 14;
         this.recoil(f.tid);
-        this.proj(X1, Y1, X2, Y2, cfg[0], cfg[1], cfg[2], Math.min(260, 90 + Math.hypot(X2 - X1, Y2 - Y1) * .6), () => { if (f.t === 0 || f.t === 3) this.efx('t_arrow', X2, Y2, 40); if (f.boom) { this.efx('t_boom', X2, Y2 - 6, f.boom * CW * 2.6); this.shock(X2, Y2, f.boom, cfg[1]); if (window.W3D && Math.random() < .5) W3D.flash(x2, y2, 0xffa040, 4, 300); this.burst(X2, Y2, 'fx_smoke_04', 0xcccccc, 5, 60, 500, .25); Snd.play('boom'); } }, f.t !== 0, f.t === 6);
+        const pdur = Math.min(260, 90 + Math.hypot(X2 - X1, Y2 - Y1) * .6) * (f.t === 2 ? 2.2 : f.t === 1 ? 1.4 : 1), p3 = window.W3D && W3D.vfx && U3() && U3().towersOK() && [0, 1, 2, 3, 4, 6, 9].includes(f.t);
+        if (p3) W3D.vfx('proj', { t: f.t, x1, y1, x2, y2, h1: Math.max(0, hAt(x1, y1)) + U3().towerTop(f.tid), h2: Math.max(0, hAt(x2, y2)) + .45, dur: pdur / 1000 });
+        (p3 ? (a, b, c, d, e, f2, g2, h2, cb) => this.time.delayedCall(h2, cb) : this.proj.bind(this))(X1, Y1, X2, Y2, cfg[0], cfg[1], cfg[2], pdur, () => { if (f.t === 0 || f.t === 3) this.efx('t_arrow', X2, Y2, 40); if (f.boom) { this.efx('t_boom', X2, Y2 - 6, f.boom * CW * 2.6); this.shock(X2, Y2, f.boom, cfg[1]); if (window.W3D && Math.random() < .5) W3D.flash(x2, y2, 0xffa040, 4, 300); this.burst(X2, Y2, 'fx_smoke_04', 0xcccccc, 5, 60, 500, .25); Snd.play('boom'); } }, f.t !== 0, f.t === 6);
         Snd.play(f.t === 1 || f.t === 2 ? 'thud' : f.t === 4 ? 'ice' : 'pew');
         break;
       }

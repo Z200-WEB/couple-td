@@ -11,8 +11,15 @@ const Snd = (() => {
       master = ac.createGain(); master.gain.value = muted ? 0 : 1; master.connect(ac.destination);
       sfxBus = ac.createGain(); sfxBus.gain.value = .55; sfxBus.connect(master);
       musBus = ac.createGain(); musBus.gain.value = .2; musBus.connect(master);
-      bgm();
+      bgm(); loadSamples();
     } catch (e) { ac = null; }
+  }
+  // ---- real recorded SFX (Kenney RPG Audio, CC0) layered over the synth ----
+  const SMP = {}, SFILES = ['metalLatch','drawKnife2','handleCoins','handleCoins2','chop','dropLeather','doorClose_2','bookFlip2','cloth1','knifeSlice','metalClick','creak1'];
+  function loadSamples() { SFILES.forEach(n => fetch('sfx/' + n + '.mp3').then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(buf => { SMP[n] = buf; }).catch(() => {})); }
+  function smp(n, v = .5, rate = 1, delay = 0) {
+    if (!ac || !SMP[n]) return; const s = ac.createBufferSource(), g = ac.createGain();
+    s.buffer = SMP[n]; s.playbackRate.value = rate * (.94 + Math.random() * .12); g.gain.value = v; s.connect(g); g.connect(sfxBus); s.start(ac.currentTime + delay);
   }
   function tone(f, d, type = 'sine', v = .2, slide = 1, delay = 0, bus = sfxBus) {
     if (!ac) return;
@@ -32,23 +39,25 @@ const Snd = (() => {
   }
   const arp = (fs, gap, d, type = 'triangle', v = .12) => fs.forEach((f, i) => tone(f, d, type, v, 1, i * gap));
   const FX = {
+    slash: () => smp('knifeSlice', .45),
+    page: () => smp('bookFlip2', .4),
     pew: () => tone(900 + Math.random() * 200, .07, 'triangle', .05, 1.7),
     ice: () => tone(1400, .12, 'sine', .05, .6),
     zap: () => { noise(.12, .1, 4000); tone(1800, .08, 'square', .02, .5); },
-    boom: () => { noise(.3, .22, 600); tone(110, .3, 'sine', .2, .5); },
-    thud: () => tone(160, .12, 'sine', .12, .6),
+    boom: () => { smp('doorClose_2', .5, .6); noise(.3, .22, 600); tone(110, .3, 'sine', .2, .5); },
+    thud: () => { smp('dropLeather', .45); tone(160, .12, 'sine', .08, .6); },
     pop: () => tone(520 + Math.random() * 380, .09, 'sine', .09, 2.2),
-    coin: () => { tone(988, .05, 'square', .035); tone(1319, .12, 'square', .035, 1, .05); },
-    build: () => { tone(523, .08, 'triangle', .12); tone(784, .14, 'triangle', .12, 1, .07); },
-    up: () => arp([523, 659, 784, 1046], .06, .14),
-    sell: () => arp([784, 523], .07, .12),
-    hurt: () => { tone(220, .22, 'sawtooth', .07, .5); noise(.1, .08, 900); },
-    wave: () => arp([392, 523, 659, 784], .09, .16),
+    coin: () => { smp('handleCoins2', .35, 1.15); tone(988, .05, 'square', .035); tone(1319, .12, 'square', .035, 1, .05); },
+    build: () => { smp('metalLatch', .7); smp('dropLeather', .5, .8, .05); tone(523, .08, 'triangle', .12); tone(784, .14, 'triangle', .12, 1, .07); },
+    up: () => { smp('drawKnife2', .55); arp([523, 659, 784, 1046], .06, .14); },
+    sell: () => { smp('handleCoins', .6); arp([784, 523], .07, .12); },
+    hurt: () => { smp('chop', .6, .8); tone(220, .22, 'sawtooth', .07, .5); noise(.1, .08, 900); },
+    wave: () => { smp('drawKnife2', .4, .8); FX.wave0(); }, wave0: () => arp([392, 523, 659, 784], .09, .16),
     win: () => arp([523, 659, 784, 1046, 784, 1046, 1319], .12, .25),
     lose: () => arp([392, 349, 311, 262], .22, .35, 'triangle', .1),
     love: () => arp([659, 784, 988, 1319, 1568], .08, .3, 'sine', .14),
     freeze: () => { tone(2000, .6, 'sine', .05, .3); noise(.4, .05, 6000); },
-    tap: () => tone(700, .04, 'sine', .05, 1.3),
+    tap: () => { smp('metalClick', .3, 1.3); tone(700, .04, 'sine', .03, 1.3); },
     emo: () => arp([880, 1175], .07, .1, 'sine', .08),
   };
   function play(n) {

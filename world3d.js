@@ -7,15 +7,16 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { vfxInit, vfx, vfxUpdate, vfxGround } from './vfx3d.js?v=12';
-import * as U from './units3d.js?v=17';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { vfxInit, vfx, vfxUpdate, vfxGround } from './vfx3d.js?v=18';
+import * as U from './units3d.js?v=18';
 
-const V = '?v=17';
+const V = '?v=19';
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map();
 const S3 = Math.sqrt(3);
 const EL = 50 * Math.PI / 180, SN = Math.sin(EL), CS = Math.cos(EL);
-let renderer, scene, camera, composer, bloom, tilt, grade, sun, hemi, lights = [], water = null, holder = null, MAP = null, T = null;
+let gtao = null, renderer, scene, camera, composer, bloom, tilt, grade, sun, hemi, lights = [], water = null, holder = null, MAP = null, T = null;
 let lost = false, lastMap = null, lastTheme = null, mountEl = null;
 let atlas = null, matStd = null, matTree = null, quality = 2, slowFrames = 0, lastT = 0, uTime = { value: 0 };
 const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
@@ -178,10 +179,92 @@ function makeTerrain(map, theme) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .92, metalness: 0 }); patch(m, false);
   const mesh = new THREE.Mesh(g, m); mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
-  mesh.userData.land = (x, z) => f(x, z) > WATER_Y + .05;
+  mesh.userData.land = (x, z) => f(x, z) > WATER_Y + .05; mesh.userData.f = f;
   return mesh;
 }
+
+// ---------- waterfalls + birds ----------
+let birds = [];
+function makeFalls(map, grp) {
+  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uTime },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: `uniform float uTime; uniform float uA; varying vec2 vUv; ${CLOUD}
+      void main(){ float t = uTime; float n = vn(vec2(vUv.x * 9., vUv.y * 2.5 + t * 2.6)) * .6 + vn(vec2(vUv.x * 21., vUv.y * 5. + t * 3.4)) * .4;
+        vec3 c = mix(vec3(.45,.78,.95), vec3(1.), smoothstep(.45, .8, n)); c = mix(c, vec3(1.), smoothstep(.2, 0., vUv.y) * .8);
+        float a = smoothstep(0., .18, vUv.x) * smoothstep(1., .82, vUv.x) * (.75 + n * .25) * smoothstep(1., .93, vUv.y);
+        gl_FragColor = vec4(c, a); }` });
+  const foam = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: `uniform float uTime; uniform float uA; varying vec2 vUv; ${CLOUD}
+      void main(){ vec2 p = vUv - .5; float r = length(p) * 2.; float n = vn(p * 9. + vec2(0., -uTime * 1.5)) ; float a = smoothstep(1., .3, r) * smoothstep(.25, .6, n + (1. - r) * .4); gl_FragColor = vec4(vec3(1.), a * .9); }` });
+  for (const [x, h, z, ang] of map.falls || []) {
+    const H = h - WATER_Y + .15, pl = new THREE.Mesh(new THREE.PlaneGeometry(1.7, H, 1, 1), mat);
+    pl.position.set(x + Math.sin(ang) * .35, WATER_Y + H / 2 - .05, z + Math.cos(ang) * .35); pl.rotation.y = ang; pl.rotateX(-.12); pl.renderOrder = 6; grp.add(pl);
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), foam); f.rotation.x = -Math.PI / 2; f.position.set(x + Math.sin(ang) * 1.1, WATER_Y + .03, z + Math.cos(ang) * 1.1); f.renderOrder = 6; grp.add(f);
+  }
+}
+function makeBirds(map, grp) {
+  birds = []; if (map.theme === 'volcano') return;
+  const m = new THREE.MeshStandardMaterial({ color: map.theme === 'desert' ? 0x6b4a3a : 0xffffff, side: THREE.DoubleSide, roughness: .8 }), wg = new THREE.BufferGeometry();
+  wg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -.12, .55, 0, .05, 0, 0, .14], 3)); wg.computeVertexNormals();
+  const flocks = 3, R0 = map.N * 2 * .7;
+  for (let f = 0; f < flocks; f++) for (let i = 0; i < 5; i++) {
+    const b = new THREE.Group(), L = new THREE.Mesh(wg, m), Rw = new THREE.Mesh(wg, m); Rw.scale.x = -1; b.add(L, Rw); L.castShadow = Rw.castShadow = true; grp.add(b);
+    birds.push({ b, L, Rw, f, i, r: R0 * (.5 + f * .35), y: 9 + f * 2.5 + Math.random(), sp: (.06 + f * .02) * (f % 2 ? -1 : 1), ph: Math.random() * 6, off: [(i % 2 ? 1 : -1) * Math.ceil(i / 2) * .9, -Math.ceil(i / 2) * .9] });
+  }
+}
+function updateBirds(t) {
+  for (const B of birds) {
+    const a = t * B.sp + B.f * 2.1, cx = Math.cos(a) * B.r, cz = Math.sin(a) * B.r, dir = Math.sign(B.sp), tx = -Math.sin(a) * dir, tz = Math.cos(a) * dir;
+    B.b.position.set(cx + tx * B.off[1] - tz * B.off[0], B.y + Math.sin(t * .7 + B.ph) * .4, cz + tz * B.off[1] + tx * B.off[0]); B.b.rotation.y = Math.atan2(tx, tz);
+    const fl = Math.sin(t * 9 + B.ph) * .7; B.L.rotation.z = fl; B.Rw.rotation.z = -fl;
+  }
+}
 // ---------- build ----------
+
+// ---- enemy route ribbons: animated chevrons that flow from each portal to the castle ----
+let routeGrp = null, routeSig = '', terrainMesh = null;
+function groundY(x, z, fb) { const f = terrainMesh && terrainMesh.userData.f; if (!f) return fb; const y = f(x, z); return Math.abs(y - fb) < 2.5 ? Math.max(y, fb - .3) : fb; }
+function setRoutes(paths, alpha = 1) {
+  routeMat().uniforms.uA.value += (alpha - routeMat().uniforms.uA.value) * .08;
+  const sig = paths.map(p => p.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(';')).join('|');
+  if (sig === routeSig || !holder) return; routeSig = sig;
+  if (routeGrp) { routeGrp.parent?.remove(routeGrp); routeGrp.traverse(o => o.geometry?.dispose()); }
+  routeGrp = new THREE.Group(); holder.add(routeGrp);
+  const mat = routeMat();
+  for (const pts of paths) {
+    if (pts.length < 2) continue;
+    const curve = new THREE.CatmullRomCurve3(pts.map(([x, y, h]) => new THREE.Vector3(2 * x, h, 2 * y)), false, 'centripetal', .5);
+    const L = curve.getLength(), n = Math.max(8, Math.ceil(L / .35)), W = .55, pos = [], uv = [], idx = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, p = curve.getPointAt(t), tg = curve.getTangentAt(t); const nx = -tg.z, nz = tg.x, nl = Math.hypot(nx, nz) || 1;
+      for (const sd of [-1, 1]) { const X = p.x + nx / nl * W * sd, Z = p.z + nz / nl * W * sd; pos.push(X, groundY(X, Z, p.y) + .1, Z); uv.push(t * L, (sd + 1) / 2); }
+      if (i < n) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    const m = new THREE.Mesh(g, mat); m.userData.len = L; m.renderOrder = 7; m.frustumCulled = false; routeGrp.add(m);
+  }
+}
+let _routeMat = null;
+function routeMat() {
+  if (_routeMat) return _routeMat;
+  return _routeMat = new THREE.ShaderMaterial({
+    uniforms: { uTime, uA: { value: 1 } }, side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: `uniform float uTime; uniform float uA; varying vec2 vUv;
+      void main(){
+        float s = vUv.x * .9 - uTime * 1.1; float c = fract(s);
+        float y = abs(vUv.y - .5) * 2.;           // 0 centre → 1 edge
+        float chev = 1. - smoothstep(.04, .16, abs(c - .5 + y * .28 - .14));
+        float edge = 1. - smoothstep(.82, 1., y);
+        float fade = smoothstep(0., 2.5, vUv.x);
+        float rim = 1. - smoothstep(.04, .1, abs(y - .9));
+        float a = max(chev * .95, rim * .5) * edge * fade + .1 * edge * fade;
+        vec3 col = mix(vec3(.55, .01, .06), vec3(1., .22, .03), chev);
+        gl_FragColor = vec4(col, min(1., a) * uA);
+      }`,
+  });
+}
 async function build(map, theme) {
   MAP = map; T = theme; lastMap = map; lastTheme = theme;
   if (holder) { scene.remove(holder); holder.traverse(o => { if (o.isMesh) { o.geometry.dispose?.(); } }); }
@@ -197,7 +280,7 @@ async function build(map, theme) {
   const natMat = (src, sway) => { const k = src.uuid + (sway ? 's' : 'r'); if (natMats[k]) return natMats[k]; const m = src.clone(); m.roughness = .9; m.metalness = 0; m.side = sway ? THREE.DoubleSide : THREE.FrontSide; m.normalMap = null; patch(m, sway); const ob = m.onBeforeCompile; m.onBeforeCompile = sh => { ob(sh); sh.uniforms.uNT = { value: new THREE.Vector3(...nt[0]) }; sh.uniforms.uNA = { value: nt[1] }; sh.fragmentShader = 'uniform vec3 uNT; uniform float uNA;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, uNT * (.55 + .45 * dot(diffuseColor.rgb, vec3(.6))), uNA);'); }; m.customProgramCacheKey = () => 'nat' + (sway ? 's' : 'r') + (m.alphaTest > 0 ? 'a' : '') + map.theme; return natMats[k] = m; };
   // gather instances
   const inst = new Map(), add = (name, x, y, z, rot, s) => { if (!inst.has(name)) inst.set(name, []); inst.get(name).push([x, y, z, rot, s]); };
-  const terrain = makeTerrain(map, theme); holder.add(terrain);
+  const terrain = makeTerrain(map, theme); holder.add(terrain); terrainMesh = terrain; routeSig = ''; routeGrp = null;
   for (const [m, x, y, z, rot, s] of map.decor) add(m, x, y, z, rot, s);
   for (const [m, x, y, z, rot, s] of map.town) add(m, x, y, z, rot, s);
   const names = [...inst.keys()];
@@ -216,7 +299,7 @@ async function build(map, theme) {
       im.frustumCulled = false; holder.add(im);
     });
   });
-  water = makeWater(map, theme, terrain.userData.land); holder.add(water);
+  water = makeWater(map, theme, terrain.userData.land); holder.add(water); makeFalls(map, holder); makeBirds(map, holder);
   U.unitsMaterial(matStd); U.towersClear(); U.monsterClear(); U.heroesClear(); U.preloadTowers(); U.preloadHero();
   const lavaGlow = theme.water === 'lava';
   bloom.strength = lavaGlow ? .55 : .32; bloom.threshold = lavaGlow ? .7 : .86;
@@ -234,7 +317,7 @@ function init(el) {
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; console.warn('3D context lost'); }, false);
   cv.addEventListener('webglcontextrestored', () => { lost = false; holder = null; if (lastMap) build(lastMap, lastTheme).catch(() => {}); }, false);
   scene = new THREE.Scene();
-  camera = new THREE.OrthographicCamera(-10, 10, 10, -10, .1, 400);
+  camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 8, 170);
   hemi = new THREE.HemisphereLight(0xffffff, 0x445533, .9); scene.add(hemi);
   sun = new THREE.DirectionalLight(0xfff1d6, 2.6); sun.castShadow = true;
   sun.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .02;
@@ -243,6 +326,13 @@ function init(el) {
   vfxInit(scene, camera, renderer); U.unitsInit(scene);
   composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
+  try {
+    gtao = new GTAOPass(scene, camera, 512, 512);
+    gtao.output = GTAOPass.OUTPUT.Default; gtao.blendIntensity = 1;
+    gtao.updateGtaoMaterial({ radius: 2.6, distanceExponent: 1.2, thickness: 4, scale: 2.4, samples: isMobile ? 8 : 16, distanceFallOff: 1 });
+    gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: isMobile ? 4 : 6, rings: 2, samples: isMobile ? 8 : 16 });
+    composer.addPass(gtao); if (/[?&]noao/.test(location.search)) gtao.enabled = false; if (/[?&]aodbg/.test(location.search)) gtao.output = GTAOPass.OUTPUT.Denoise;
+  } catch (e) { console.warn('gtao off', e); gtao = null; }
   bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .32, .45, .86); composer.addPass(bloom);
   composer.addPass(new OutputPass());
   tilt = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uAmt: { value: 1 } },
@@ -281,14 +371,14 @@ function render(view, dt) {
   const now = performance.now();
   for (const l of lights) { if (l.intensity > 0) { const k = Math.max(0, (l.userData.until - now) / l.userData.dur); l.intensity = l.userData.max * k * k; if (k <= 0) l.intensity = 0; } }
   tilt.uniforms.uAmt.value = Math.min(1, Math.max(0, (hw - 3) / 5));
-  vfxUpdate(Math.min(dt, .05), view);
+  vfxUpdate(Math.min(dt, .05), view); updateBirds(uTime.value);
   composer.render();
   // adaptive quality
   if (lastT) { const f = now - lastT; if (f > 34) slowFrames++; else slowFrames = Math.max(0, slowFrames - 1); if (slowFrames > 90 && quality > 0) { quality--; slowFrames = 0; applyQuality(); } }
   lastT = now;
 }
 function applyQuality() {
-  if (quality <= 1) { bloom.enabled = false; tilt.enabled = false; }
+  if (quality <= 1) { bloom.enabled = false; tilt.enabled = false; if (gtao) gtao.enabled = false; }
   if (quality <= 0) { renderer.setPixelRatio(1); renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); const el = renderer.domElement.parentElement; resize(el); }
 }
 // coloured light flash at logic coords
@@ -297,6 +387,6 @@ function flash(x, y, col, power = 6, dur = 600, h = 1.6) {
   const l = lights.reduce((a, b) => (a.userData.until < b.userData.until ? a : b));
   l.color.set(col); l.position.set(2 * x, h + 1.2, 2 * y); power = Math.min(power, 9); l.userData.max = power; l.userData.dur = dur; l.userData.until = now + dur; l.intensity = power; l.distance = 7 + power;
 }
-const W3D = { _sc: () => scene, stats: () => ({ children: scene.children.length, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, calls: renderer.info.render.calls }), init, build, render, resize, flash, vfx, setGround: f => { vfxGround(f); U.unitsGround(f); }, U: { ...U, MON_H: U.MON_H }, get lost() { return lost; }, get quality() { return quality; } };
+const W3D = { _sc: () => scene, stats: () => ({ children: scene.children.length, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, calls: renderer.info.render.calls }), init, build, render, resize, flash, vfx, setRoutes, setGround: f => { vfxGround(f); U.unitsGround(f); }, U: { ...U, MON_H: U.MON_H }, get lost() { return lost; }, get quality() { return quality; } };
 window.W3D = W3D;
 window.dispatchEvent(new Event('w3d-ready'));
