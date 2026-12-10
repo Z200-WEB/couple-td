@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#141a33">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="おうちまもろう">
+<link rel="apple-touch-icon" href="icon180.png"><link rel="manifest" href="app.webmanifest">
 <title>おうちをまもろう ⚔️ ふたりのタワーディフェンス</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏰</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -344,6 +347,7 @@ button:active:not(:disabled){transform:translateY(2px) scale(.9);transition-dura
 #lobby #diffRow{background:#efe7ff;border-radius:999px;padding:4px;gap:4px;box-shadow:inset 0 2px 4px #8a5cd822}
 #lobby #diffRow button{background:transparent!important;box-shadow:none!important;color:#9a7cc9!important;padding:7px 2px!important}
 #lobby #diffRow button.on{background:linear-gradient(#ffc2dc,#ff79b0)!important;color:#fff!important;box-shadow:0 3px 0 #d64f8d!important}
+#a2hs{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:#3b245a88;padding:20px}#a2hs.hide{display:none}.a2box{background:#fff;color:#5b3d8a;border-radius:26px;padding:18px 18px 14px;max-width:360px;box-shadow:0 0 0 3px #fff,0 8px 0 #d9c6ff,0 18px 34px #0005;text-align:left;font-size:14px;line-height:1.6}.a2t{font-size:18px;font-weight:900;text-align:center;margin-bottom:8px;color:#ff5a9e}.a2box ol{padding-left:22px}.a2box li{margin:4px 0}.a2box b{color:#ff5a9e}.a2box .sh{display:inline-block;padding:0 6px;border-radius:6px;background:#e8f1ff;color:#2f7bf0}.a2box p{font-size:12px;color:#8a6cba;margin:8px 0}.a2box button{width:100%;padding:11px;border-radius:999px}
 </style>
 </head>
 <body>
@@ -434,17 +438,17 @@ button:active:not(:disabled){transform:translateY(2px) scale(.9);transition-dura
 <div id="toast"></div>
 <div id="combo"></div>
 <div id="finger">👆</div>
-<div id="eltint"></div><div id="cutin"><div class="band"></div><div class="lines"></div><img alt=""><div class="nm"></div></div>
+<div id="a2hs" class="hide"><div class="a2box"><div class="a2t">📱 フルスクリーンで あそぶ</div><ol><li>Safari の <b>きょうゆう</b> ボタン <span class="sh">⬆︎</span> をタップ</li><li><b>「ホーム画面に追加」</b> をえらぶ</li><li>ホーム画面の <b>おうちまもろう</b> アイコンから ひらく</li></ol><p>タブやアドレスバーが きえて がめんいっぱいに なるよ ✨</p><button id="a2ok" class="gold">OK！</button></div></div><div id="eltint"></div><div id="cutin"><div class="band"></div><div class="lines"></div><img alt=""><div class="nm"></div></div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three.quarks":"https://cdn.jsdelivr.net/npm/three.quarks@0.15.7/dist/three.quarks.esm.min.js","quarks.core":"https://cdn.jsdelivr.net/npm/quarks.core@0.15.7/dist/quarks.core.esm.js"}}</script>
-<script type="module" src="world3d.js?v=34"></script>
+<script type="module" src="world3d.js?v=35"></script>
 <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js"></script>
 <script src="mapgen.js?v=28"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script src="icons.js?v=12"></script>
 <script src="spglyph.js?v=2"></script>
-<script src="sound.js?v=13"></script>
-<script src="game.js?v=34"></script>
+<script src="sound.js?v=14"></script>
+<script src="game.js?v=35"></script>
 <script>
 document.getElementById('bSpeed').innerHTML = gi('fast');
 document.getElementById('bGift').innerHTML = gi('gift');

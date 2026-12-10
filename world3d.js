@@ -19,7 +19,7 @@ const EL = 50 * Math.PI / 180, SN = Math.sin(EL), CS = Math.cos(EL);
 let gtao = null, renderer, scene, camera, composer, bloom, tilt, grade, sun, hemi, lights = [], water = null, holder = null, MAP = null, T = null;
 let lost = false, lastMap = null, lastTheme = null, mountEl = null;
 let atlas = null, matStd = null, matTree = null, quality = 3, slowFrames = 0, lastT = 0, qWin = [], qHold = 0, qLock = /[?&]qlock/.test(location.search), qSlow = 0, qFast = 0, fpsEl = null, uTime = { value: 0 };
-const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
 
 const natureP = {};
 const NTINT = { grass: [[1, 1, 1], 0], snow: [[.92, .96, 1.04], .5], desert: [[.9, .74, .48], .38], volcano: [[.3, .22, .22], .55] };
@@ -354,13 +354,13 @@ function init(el) {
   composer.addPass(grade);
   // start at the level this device settled on last time (or ?q=0..3 to force)
   let q0 = isMobile ? 2 : 3; try { const v = localStorage.getItem('ctd-q'); if (v !== null) q0 = +v; } catch (e) {}
-  const qm = location.search.match(/[?&]q=(\d)/); if (qm) q0 = +qm[1];
+  if (isMobile) q0 = Math.min(q0, 2); const qm = location.search.match(/[?&]q=(\d)/); if (qm) q0 = +qm[1];
   if (q0 < 3) { quality = q0; applyQuality(); }
   if (/[?&]fps/.test(location.search)) { fpsEl = document.createElement('div'); fpsEl.style.cssText = 'position:fixed;left:50%;top:4px;transform:translateX(-50%);z-index:99;font:700 11px monospace;color:#9f9;background:#000a;padding:2px 8px;border-radius:8px;pointer-events:none'; document.body.appendChild(fpsEl); }
   resize(el);
 }
 // pixel budget per quality level: big desktop monitors render a little under native, phones stay sharp
-const PXB = [0.9e6, 1.3e6, 1.9e6, 2.4e6];
+const PXB = isMobile ? [0.6e6, 0.9e6, 1.2e6, 1.5e6] : [0.9e6, 1.3e6, 1.9e6, 2.4e6];
 function targetPR(w, h) { const dev = Math.min(devicePixelRatio || 1, isMobile ? 1.25 : 2), want = quality >= 2 ? dev : 1; return Math.max(.6, Math.min(want, Math.sqrt(PXB[quality] / (w * h)))); }
 function resize(el) {
   if (!renderer) return; const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
@@ -393,7 +393,7 @@ function render(view, dt) {
         qSlow = avg > 30 ? qSlow + 1 : 0; qFast = avg < 19 ? qFast + 1 : 0;
         if (qLock) qSlow = qFast = 0;
         if (qSlow >= 2 && quality > 0) { quality--; applyQuality(); qSlow = 0; qHold = now + 3000; saveQ(); }
-        else if (qFast >= 4 && quality < 3) { quality++; applyQuality(); qFast = 0; qHold = now + 3000; saveQ(); } // recovers if a drop was just a hitch
+        else if (qFast >= 4 && quality < (isMobile ? 2 : 3)) { quality++; applyQuality(); qFast = 0; qHold = now + 3000; saveQ(); } // recovers if a drop was just a hitch
         if (fpsEl) fpsEl.textContent = `${Math.round(1000 / avg)} fps · Q${quality}`;
       }
     }

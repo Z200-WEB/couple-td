@@ -3,7 +3,8 @@
 const Snd = (() => {
   let ac = null, master = null, sfxBus = null, musBus = null, timer = null, step = 0, next = 0;
   let muted = false; try { muted = localStorage.getItem('ctd-mute') === '1'; } catch (e) {}
-  const last = {};
+  const last = {}, recent = [];
+  const GAP = { pew: 160, ice: 180, tshot: 160, thud: 200, zap: 180, pop: 90, boom: 220, slash: 120, coin: 120 }, IMPORTANT = { wave: 1, win: 1, lose: 1, love: 1, up: 1, build: 1, hurt: 1, sell: 1, tap: 1, freeze: 1 };
   function init() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
     try {
@@ -41,12 +42,13 @@ const Snd = (() => {
   const FX = {
     slash: () => smp('knifeSlice', .45),
     page: () => smp('bookFlip2', .4),
-    pew: () => tone(900 + Math.random() * 200, .07, 'triangle', .05, 1.7),
-    ice: () => tone(1400, .12, 'sine', .05, .6),
-    zap: () => { noise(.12, .1, 4000); tone(1800, .08, 'square', .02, .5); },
+    pew: () => tone(420 + Math.random() * 60, .05, 'sine', .022, .75),
+    ice: () => tone(1100, .08, 'sine', .018, .7),
+    tshot: () => tone(300 + Math.random() * 40, .045, 'sine', .018, .7),
+    zap: () => { noise(.08, .05, 2500); tone(1200, .06, 'sine', .015, .5); },
     boom: () => { smp('doorClose_2', .5, .6); noise(.3, .22, 600); tone(110, .3, 'sine', .2, .5); },
-    thud: () => { smp('dropLeather', .45); tone(160, .12, 'sine', .08, .6); },
-    pop: () => tone(520 + Math.random() * 380, .09, 'sine', .09, 2.2),
+    thud: () => { smp('dropLeather', .3); tone(150, .1, 'sine', .05, .6); },
+    pop: () => tone(520 + Math.random() * 380, .07, 'sine', .05, 2.2),
     coin: () => { smp('handleCoins2', .35, 1.15); tone(988, .05, 'square', .035); tone(1319, .12, 'square', .035, 1, .05); },
     build: () => { smp('metalLatch', .7); smp('dropLeather', .5, .8, .05); tone(523, .08, 'triangle', .12); tone(784, .14, 'triangle', .12, 1, .07); },
     up: () => { smp('drawKnife2', .55); arp([523, 659, 784, 1046], .06, .14); },
@@ -62,7 +64,9 @@ const Snd = (() => {
   };
   function play(n) {
     if (!ac || muted || !FX[n]) return;
-    const now = performance.now(); if (last[n] && now - last[n] < 55) return; last[n] = now;
+    const now = performance.now(), gap = GAP[n] || 55; if (last[n] && now - last[n] < gap) return; last[n] = now;
+    // global limiter: never more than ~12 short sfx per 250ms, and duck repeated shots when the battle is busy
+    while (recent.length && now - recent[0] > 250) recent.shift(); if (recent.length >= 12 && !IMPORTANT[n]) return; recent.push(now);
     FX[n]();
   }
   // BGM: bouncy pentatonic loop (melody + bass + soft chord pad)

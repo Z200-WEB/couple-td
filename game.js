@@ -563,7 +563,7 @@ function step(dt) {
   S.time += dt;
   S.shieldT = Math.max(0, S.shieldT - dt); S.buffT = Math.max(0, S.buffT - dt);
   for (const h of S.heroes) for (let i = 0; i < 5; i++) h.cds[i] = Math.max(0, h.cds[i] - dt);
-  if (S.spawn.length) { S.spawnT -= dt; while (S.spawn.length && S.spawnT <= 0) { const [g, ty, pi] = S.spawn.shift(); spawnEnemy(ty, PORTALS[pi] || PORTALS[0]); S.spawnT += g; } }
+  if (S.spawn.length && S.enemies.length < MAXE) { S.spawnT -= dt; while (S.spawn.length && S.spawnT <= 0 && S.enemies.length < MAXE) { const [g, ty, pi] = S.spawn.shift(); spawnEnemy(ty, PORTALS[pi] || PORTALS[0]); S.spawnT += g; } }
   // damaged structures change path costs → refresh flow a few times per second
   S.flowT = (S.flowT || 0) - dt; if (S.flowT <= 0) { S.flowT = .5; computeFlow(); }
   const leaks = [];
@@ -1201,6 +1201,8 @@ const SPFX = {
 const HSHOT = { mike: ['fx_star_04', 0x63e6be, .32], shiro: ['fx_spark_04', 0x74c0fc, .3], momo: ['fx_star_01', 0xffd43b, .3], kuro: ['fx_spark_01', 0xb197fc, .26], taro: ['fx_slash_02', 0xffc078, .55], shino: ['fx_flame_02', 0xff7a2b, .34] };
 const TSHOT = [['fx_spark_01', 0xffd8a8, .18], ['fx_circle_05', 0x343a40, .18], ['fx_circle_05', 0x5c3d2e, .26], ['fx_spark_06', 0xffe066, .12], ['fx_spark_04', 0x9fe8ff, .22], null, ['fx_flame_02', 0xff6b3d, .26], null, null, ['fx_star_06', 0xb197fc, .22]];
 const P = (x, y) => [sx(x), sy(x, y)];
+const IS_MOB = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+const MAXE = IS_MOB ? 240 : 380; // concurrent enemy cap (phones run out of memory beyond this)
 const unP = (X, Y) => [((X - MAPW / 2) / PPU + MAP.cx) / 2, (((Y - MAPH / 2) / PPU - (MAP.cy || 0) * CS) / SN + MAP.cz) / 2];
 const on3 = () => !!(window.W3D && W3D.vfx && !W3D.lost && U3() && U3().towersOK());
 
@@ -1688,7 +1690,7 @@ class Main extends Phaser.Scene {
         const pdur = Math.min(260, 90 + Math.hypot(X2 - X1, Y2 - Y1) * .6) * (f.t === 2 ? 2.2 : f.t === 1 ? 1.4 : 1), p3 = window.W3D && W3D.vfx && U3() && U3().towersOK() && [0, 1, 2, 3, 4, 6, 9].includes(f.t);
         if (p3) W3D.vfx('proj', { t: f.t, x1, y1, x2, y2, h1: Math.max(0, hAt(x1, y1)) + U3().towerTop(f.tid), h2: Math.max(0, hAt(x2, y2)) + .45, dur: pdur / 1000 });
         (p3 ? (a, b, c, d, e, f2, g2, h2, cb) => this.time.delayedCall(h2, cb) : this.proj.bind(this))(X1, Y1, X2, Y2, cfg[0], cfg[1], cfg[2], pdur, () => { if (p3) { if (f.boom) { if (f.t !== 1 && f.t !== 2) W3D.vfx('boom', { x: x2, y: y2, r: f.boom * .8 }); if (Math.random() < .5) W3D.flash(x2, y2, 0xffa040, 4, 300); Snd.play('boom'); } return; } if (f.t === 0 || f.t === 3) this.efx('t_arrow', X2, Y2, 40); if (f.boom) { this.efx('t_boom', X2, Y2 - 6, f.boom * CW * 2.6); this.shock(X2, Y2, f.boom, cfg[1]); if (window.W3D && Math.random() < .5) W3D.flash(x2, y2, 0xffa040, 4, 300); this.burst(X2, Y2, 'fx_smoke_04', 0xcccccc, 5, 60, 500, .25); Snd.play('boom'); } }, f.t !== 0, f.t === 6);
-        Snd.play(f.t === 1 || f.t === 2 ? 'thud' : f.t === 4 ? 'ice' : 'pew');
+        if (this.cameras.main.worldView.contains(X1, Y1 + 60)) Snd.play(f.t === 1 || f.t === 2 ? 'thud' : f.t === 4 ? 'ice' : 'tshot');
         break;
       }
       case 'ring': { this.recoil(f.tid); const [X, Y] = P(f.x, f.y); this.shock(X, Y, f.r, f.c); Snd.play('ice'); break; }
@@ -1871,12 +1873,16 @@ $('bSolo').onclick = solo;
 $('bBack').onclick = () => { if (peer) peer.destroy(); peer = null; conn = null; showLobby('lHome'); };
 $('bCredits').onclick = () => showLobby('credits');
 $('bRotate').onclick = async () => {
+  const iOS = /iPhone|iPod/.test(navigator.userAgent) || (/iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), standalone = navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+  if (iOS && !standalone) { $('a2hs').classList.remove('hide'); return; }
   try { const el = document.documentElement; if (!document.fullscreenElement) await (el.requestFullscreen || el.webkitRequestFullscreen).call(el); } catch (e) {}
   try { await screen.orientation.lock('landscape'); toast('よこむきに なったよ 📱'); } catch (e) { toast(/iPhone|iPad/.test(navigator.userAgent) ? '📱 iPhoneは スマホを よこにしてね（がめんロックをオフ）' : '📱 スマホを よこにしてね'); }
   setTimeout(() => scene && scene.layout(), 300);
 };
 window.addEventListener('orientationchange', () => setTimeout(() => scene && scene.layout(), 350));
 $('bCredBack').onclick = () => showLobby('lHome');
+$('a2ok').onclick = () => $('a2hs').classList.add('hide');
+if (navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches) $('bRotate').classList.add('hide');
 $('bShare').onclick = () => {
   const code = $('codeBig').textContent; if (!code) return;
   const url = location.href.split(/[?#]/)[0] + '?r=' + code, text = '⚔️ いっしょに おしろをまもろう！💞';
