@@ -9,7 +9,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { vfxInit, vfx, vfxUpdate, vfxGround } from './vfx3d.js?v=18';
-import * as U from './units3d.js?v=18';
+import * as U from './units3d.js?v=21';
 
 const V = '?v=19';
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
@@ -300,7 +300,7 @@ async function build(map, theme) {
     });
   });
   water = makeWater(map, theme, terrain.userData.land); holder.add(water); makeFalls(map, holder); makeBirds(map, holder);
-  U.unitsMaterial(matStd); U.towersClear(); U.monsterClear(); U.heroesClear(); U.preloadTowers(); U.preloadHero();
+  U.unitsMaterial(matStd); U.towersClear(); U.wallsClear(); U.monsterClear(); U.heroesClear(); U.preloadTowers(); U.preloadHero();
   const lavaGlow = theme.water === 'lava';
   bloom.strength = lavaGlow ? .55 : .32; bloom.threshold = lavaGlow ? .7 : .86;
   grade.uniforms.uTint.value.set(...(lavaGlow ? [1.06, .96, .92] : theme.water === 'ice' ? [.97, 1, 1.05] : [1.02, 1.01, .97]));

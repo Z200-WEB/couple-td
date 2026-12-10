@@ -230,6 +230,36 @@ img{-webkit-user-drag:none;pointer-events:none}
 }
 @media (orientation:landscape) and (max-height:430px){.sp small{display:none}.sp{height:46px;padding-bottom:0}#port{width:46px}#dock{width:min(380px,50vw)}#joy{width:108px;height:108px}#bReady{bottom:calc(66px + env(safe-area-inset-bottom));padding:9px 16px;font-size:14px}.pill{font-size:13px}#hWave b{font-size:14px}}
 #bRotate{margin-top:6px!important;font-size:13px!important;padding:9px!important}
+
+/* ---------- juicy UI v20 ---------- */
+button{transition:transform .28s cubic-bezier(.34,1.8,.5,1),filter .12s}
+button:active:not(:disabled){transform:translateY(2px) scale(.9);transition-duration:.06s}
+@media (hover:hover){button:hover:not(:disabled){transform:translateY(-2px) scale(1.04);filter:brightness(1.08)}}
+.box>*{animation:rise .55s cubic-bezier(.34,1.6,.5,1) backwards}
+.box>*:nth-child(2){animation-delay:.05s}.box>*:nth-child(3){animation-delay:.1s}.box>*:nth-child(4){animation-delay:.15s}.box>*:nth-child(5){animation-delay:.2s}.box>*:nth-child(6){animation-delay:.25s}.box>*:nth-child(7){animation-delay:.3s}.box>*:nth-child(8){animation-delay:.35s}
+@keyframes rise{from{opacity:0;transform:translateY(18px) scale(.9)}}
+#bReady.enter{animation:readyIn .6s cubic-bezier(.34,1.9,.5,1),bob 1.6s ease-in-out .6s infinite}
+@keyframes readyIn{from{transform:scale(0) rotate(-12deg);opacity:0}}
+.sp{animation:spIn .5s cubic-bezier(.34,1.8,.5,1) backwards}
+.sp:nth-child(2){animation-delay:.04s}.sp:nth-child(3){animation-delay:.08s}.sp:nth-child(4){animation-delay:.12s}.sp:nth-child(5){animation-delay:.16s}.sp:nth-child(6){animation-delay:.2s}
+@keyframes spIn{from{transform:translateY(30px) scale(.5);opacity:0}}
+.sp.ping{animation:ping .5s cubic-bezier(.34,1.9,.5,1)}
+@keyframes ping{40%{transform:scale(1.18) rotate(-4deg);filter:brightness(1.6)}}
+.pill b{display:inline-block}.pill.bump b{animation:numb .35s cubic-bezier(.34,2,.5,1)}
+@keyframes numb{40%{transform:scale(1.45) translateY(-2px);color:#fff}}
+#combo{position:fixed;left:50%;top:21%;z-index:8;pointer-events:none;text-align:center;transform:translateX(-50%);opacity:0;font-weight:900;white-space:nowrap}
+#combo .n{display:block;font-size:52px;line-height:.95;letter-spacing:-1px;background:linear-gradient(#fffbe6,#ffe08a 40%,#f0a830 75%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #7a3d00) drop-shadow(0 0 10px #ffb34799)}
+#combo .n small{font-size:22px;margin-left:4px}
+#combo .w{display:inline-block;margin-top:2px;padding:2px 12px;border-radius:99px;font-size:15px;color:#fff;background:linear-gradient(90deg,#ff7aa8,#9b7bff);box-shadow:0 2px 0 #5a2a6a;text-shadow:0 1px 2px #0008}
+#combo.t2 .n{background-image:linear-gradient(#fff0f6,#ff9cc0 40%,#e0457b 80%);filter:drop-shadow(0 3px 0 #6a1035) drop-shadow(0 0 12px #ff7aa8aa)}
+#combo.t3 .n{background-image:linear-gradient(90deg,#ff6b6b,#ffd43b,#69db7c,#4dabf7,#cc5de8);background-size:200% 100%;animation:rainbow 1s linear infinite;filter:drop-shadow(0 3px 0 #2b2238) drop-shadow(0 0 14px #fff8)}
+@keyframes rainbow{to{background-position:200% 0}}
+#combo.on{animation:cmb 1.5s forwards}
+#combo.on .n{animation:cmbN .45s cubic-bezier(.34,2.2,.5,1)}
+#combo.t3.on .n{animation:cmbN .45s cubic-bezier(.34,2.2,.5,1),rainbow 1s linear infinite}
+@keyframes cmb{0%{opacity:1}75%{opacity:1;transform:translateX(-50%) translateY(0)}100%{opacity:0;transform:translateX(-50%) translateY(-24px)}}
+@keyframes cmbN{0%{transform:scale(2.2) rotate(-8deg);opacity:.2}60%{transform:scale(.88) rotate(2deg)}100%{transform:scale(1)}}
+@media (orientation:landscape) and (max-height:430px){#combo{top:14%}#combo .n{font-size:40px}}
 </style>
 </head>
 <body>
@@ -315,16 +345,17 @@ img{-webkit-user-drag:none;pointer-events:none}
 <div id="over" class="hide"><div class="box panel" id="overBox"></div></div>
 <div id="cards" class="hide"><div class="ch">🃏 カードを 1まい えらんでね</div><div id="cardRow"></div><div id="cardWait" class="hide"></div></div>
 <div id="toast"></div>
+<div id="combo"></div>
 <div id="cutin"><div class="band"></div><div class="lines"></div><img alt=""><div class="nm"></div></div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three.quarks":"https://cdn.jsdelivr.net/npm/three.quarks@0.15.7/dist/three.quarks.esm.min.js","quarks.core":"https://cdn.jsdelivr.net/npm/quarks.core@0.15.7/dist/quarks.core.esm.js"}}</script>
-<script type="module" src="world3d.js?v=20"></script>
+<script type="module" src="world3d.js?v=21"></script>
 <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js"></script>
 <script src="mapgen.js?v=19"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script src="icons.js?v=12"></script>
 <script src="sound.js?v=13"></script>
-<script src="game.js?v=19"></script>
+<script src="game.js?v=20"></script>
 <script>
 document.getElementById('bSpeed').innerHTML = gi('fast');
 document.getElementById('bGift').innerHTML = gi('gift');

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const V = '?v=17';
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 let scene, ground = () => 0, atlasMat = null;
@@ -114,6 +115,91 @@ export function syncTowers(list, dt) {
   for (const [id, I] of tlive) if (!seen.has(id)) { scene.remove(I.grp); tlive.delete(id); }
   return true;
 }
+
+// ---------- walls: procedural castle walls that join up with their neighbours ----------
+// lv1 wooden palisade, lv2 stone bricks + crenellations, lv3 white stone with blue roof + heart banner
+const WMAT = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .88, metalness: 0 });
+const _wm = new THREE.Matrix4(), _wq = new THREE.Quaternion(), _wv = new THREE.Vector3(), _ws = new THREE.Vector3(), _wc = new THREE.Color();
+let wseed = 1; const wr = () => (wseed = (wseed * 16807) % 2147483647) / 2147483647;
+function part(geo, x, y, z, col, jit = .06, ry = 0, rz = 0) {
+  const g = geo.index ? geo.toNonIndexed() : geo.clone();
+  _wq.setFromEuler(new THREE.Euler(0, ry, rz)); _wm.compose(_wv.set(x, y, z), _wq, _ws.set(1, 1, 1)); g.applyMatrix4(_wm);
+  _wc.set(col); const k = 1 + (wr() - .5) * 2 * jit; const n = g.attributes.position.count, c = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { c[i * 3] = _wc.r * k; c[i * 3 + 1] = _wc.g * k; c[i * 3 + 2] = _wc.b * k; }
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3)); for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(a)) g.deleteAttribute(a);
+  return g;
+}
+const BOX = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const WCOL = [
+  { wood: 0x9a6a3f, wood2: 0x7a5230, top: 0xc49a5c },
+  { st: 0x9aa0a8, st2: 0x7d838d, mortar: 0x4c4f57, cap: 0xb4b9c0 },
+  { st: 0xe8e2d6, st2: 0xcfc6b6, mortar: 0x8d8374, cap: 0xf6f1e6, roof: 0x4a7fd8, trim: 0xffcf5a },
+];
+// segment along +x from 0..L, centred on z=0
+function wallSeg(lv, L) {
+  wseed = 7 + lv * 31 + Math.round(L * 10); const P = [], C = WCOL[lv - 1];
+  if (lv === 1) {
+    const n = Math.max(2, Math.round(L / .19));
+    for (let i = 0; i < n; i++) { const x = (i + .5) * L / n, h = .95 + wr() * .18; P.push(part(new THREE.CylinderGeometry(.095, .1, h + .6, 6), x, (h - .6) / 2, (wr() - .5) * .04, i % 2 ? C.wood : C.wood2, .1)); P.push(part(new THREE.ConeGeometry(.095, .2, 6), x, h + .1, 0, C.top, .08)); }
+    P.push(part(BOX(L, .09, .26), L / 2, .3, 0, C.wood2, .04)); P.push(part(BOX(L, .09, .26), L / 2, .72, 0, C.wood2, .04));
+    return mergeGeometries(P);
+  }
+  const H = lv === 3 ? 1.05 : .95, T = .44, rows = 4, rh = H / rows;
+  P.push(part(BOX(L, H + .6, T - .05), L / 2, (H - .6) / 2, 0, C.mortar, 0));
+  for (let r = 0; r < rows; r++) { const off = r % 2 ? .17 : 0; for (let x = -off; x < L; x += .34) { const x0 = Math.max(0, x), x1 = Math.min(L, x + .34); if (x1 - x0 < .05) continue; P.push(part(BOX(x1 - x0 - .03, rh - .03, T), (x0 + x1) / 2, r * rh + rh / 2, 0, wr() < .5 ? C.st : C.st2, .07)); } }
+  P.push(part(BOX(L, .08, T + .1), L / 2, H + .04, 0, C.cap, .03));
+  const m = Math.max(1, Math.round(L / .34)); for (let i = 0; i < m; i++) if (i % 2 === 0) P.push(part(BOX(L / m * .9, .2, T * .9), (i + .5) * L / m, H + .18, 0, C.st, .07));
+  if (lv === 3) P.push(part(BOX(L, .06, T + .14), L / 2, .06, 0, C.trim, 0));
+  return mergeGeometries(P);
+}
+function wallPost(lv, alone) {
+  wseed = 99 + lv; const P = [], C = WCOL[lv - 1];
+  if (lv === 1) {
+    P.push(part(new THREE.CylinderGeometry(.17, .19, 1.85, 7), 0, .33, 0, C.wood2, .05)); P.push(part(new THREE.ConeGeometry(.19, .3, 7), 0, 1.4, 0, C.top));
+    if (alone) for (let a = 0; a < 6; a++) P.push(part(new THREE.CylinderGeometry(.08, .09, 1.4, 6), Math.cos(a * 1.05) * .32, .2, Math.sin(a * 1.05) * .32, a % 2 ? C.wood : C.wood2, .1, 0, Math.cos(a) * .12));
+    return mergeGeometries(P);
+  }
+  const W = alone ? .78 : .62, H = lv === 3 ? 1.45 : 1.3, rows = 5, rh = H / rows;
+  P.push(part(BOX(W - .04, H + .6, W - .04), 0, (H - .6) / 2, 0, C.mortar, 0));
+  for (let r = 0; r < rows; r++) for (const [dx, dz, w, d] of [[0, W / 2 - .02, W, .06], [0, -W / 2 + .02, W, .06], [W / 2 - .02, 0, .06, W], [-W / 2 + .02, 0, .06, W]]) {
+    const k = r % 2 ? .5 : 1; P.push(part(BOX(w === W ? W * k - .03 : w, rh - .03, d === W ? W * k - .03 : d), dx + (w === W && k < 1 ? (wr() < .5 ? -1 : 1) * W / 4 : 0), r * rh + rh / 2, dz + (d === W && k < 1 ? (wr() < .5 ? -1 : 1) * W / 4 : 0), wr() < .5 ? C.st : C.st2, .07));
+  }
+  P.push(part(BOX(W + .12, .1, W + .12), 0, H + .05, 0, C.cap, .03));
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) P.push(part(BOX(.2, .22, .2), x * (W / 2 - .04), H + .21, z * (W / 2 - .04), C.st, .06));
+  if (lv === 3) {
+    P.push(part(new THREE.ConeGeometry(W * .62, .62, 4), 0, H + .45, 0, C.roof, .04, Math.PI / 4));
+    P.push(part(new THREE.CylinderGeometry(.02, .02, .5, 4), 0, H + 1, 0, 0x6b4a2a, 0));
+    P.push(part(BOX(.3, .2, .02), .16, H + 1.13, 0, 0xff7ab8, 0));
+    P.push(part(BOX(W + .16, .07, W + .16), 0, .07, 0, C.trim, 0));
+  }
+  return mergeGeometries(P);
+}
+const WG = new Map(); const wgeo = (k, f) => { if (!WG.has(k)) WG.set(k, f()); return WG.get(k); };
+const wlive = new Map();
+// list: [{id, lv, x, y, dirs:[angle,...], hp}]   (angles in world xz, atan2(dz, dx))
+export function syncWalls(list, dt) {
+  if (!scene) return false;
+  const seen = new Set();
+  for (const w of list) {
+    seen.add(w.id); const key = w.lv + ':' + w.dirs.map(a => a.toFixed(2)).join(','); let I = wlive.get(w.id);
+    if (I && I.key !== key) { scene.remove(I.grp); I = null; }
+    if (!I) {
+      const grp = new THREE.Group(), alone = !w.dirs.length, body = new THREE.Group(); grp.add(body);
+      const post = new THREE.Mesh(wgeo('p' + w.lv + alone, () => wallPost(w.lv, alone)), WMAT); body.add(post);
+      for (const a of w.dirs) { const m = new THREE.Mesh(wgeo('s' + w.lv, () => wallSeg(w.lv, 1.02)), WMAT); m.rotation.y = -a; m.scale.x = 1 / 1.25; body.add(m); }
+      body.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      scene.add(grp); I = { grp, body, key, pop: wlive.has(w.id) ? .6 : 0, sh: 0 }; wlive.set(w.id, I);
+    }
+    I.pop = Math.min(1, I.pop + dt * 2.6); const k = I.pop < 1 ? 1 - Math.pow(1 - I.pop, 3) * (1 - .35 * Math.sin(I.pop * 10)) : 1;
+    if (w.hit) I.sh = 1; I.sh = Math.max(0, I.sh - dt * 5);
+    I.grp.position.set(2 * w.x, ground(w.x, w.y), 2 * w.y); I.body.scale.set(1.25, 1.3 * k, 1.25);
+    I.body.position.set(Math.sin(performance.now() * .09) * .05 * I.sh, 0, 0);
+    const dmg = w.hp < .5 ? (.5 - w.hp) * .16 : 0; I.body.rotation.z = dmg * Math.sin(w.id * 3.1); I.body.rotation.x = dmg * Math.cos(w.id * 1.7);
+  }
+  for (const [id, I] of wlive) if (!seen.has(id)) { scene.remove(I.grp); wlive.delete(id); }
+  return true;
+}
+export function wallsClear() { for (const I of wlive.values()) scene.remove(I.grp); wlive.clear(); }
 export function towerRecoil(id) { const I = tlive.get(id); if (I) I.rec = 1; }
 export function towerTop(id) { const I = tlive.get(id); return I ? I.top : 2.4; }
 export function towersClear() { for (const I of tlive.values()) scene.remove(I.grp); tlive.clear(); }
