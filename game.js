@@ -881,6 +881,22 @@ function onMapTap(X, Y) {
   closeSheet();
 }
 
+// tiny colour helper (Phaser's colour object is clumsy for HSL)
+class THREE_C { constructor(h) { this.r = ((h >> 16) & 255) / 255; this.g = ((h >> 8) & 255) / 255; this.b = (h & 255) / 255; }
+  getHSL(o) { const { r, g, b } = this, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let h = 0, s = 0; if (mx !== mn) { const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6; } o.h = h; o.s = s; o.l = l; return o; }
+  setHSL(h, s, l) { const f = n => { const k = (n + h * 12) % 12, a = s * Math.min(l, 1 - l); return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); }; this.r = f(0); this.g = f(8); this.b = f(4); } }
+// glossy skill badge: element-coloured gem + white game-icons glyph (falls back to the emoji)
+function spIcon(key, col, emo, ult) {
+  const g = typeof SPG !== 'undefined' && SPG[key]; if (!g) return emo;
+  // normalise the element colour into a rich gem tone (light pastels would wash out the white glyph)
+  const C3 = new THREE_C(col), hsl = {}; C3.getHSL(hsl); if (hsl.s < .12) { hsl.h = .6; hsl.s = .3; } else hsl.s = Math.max(hsl.s, .72); hsl.l = Math.min(.56, Math.max(.44, hsl.l * .8)); C3.setHSL(hsl.h, hsl.s, hsl.l);
+  const base = [C3.r * 255, C3.g * 255, C3.b * 255], hex = a => '#' + a.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
+  const lt = hex(base.map(v => v + (255 - v) * .5)), md = hex(base), dk = hex(base.map(v => v * .42)), id = 'sg' + key;
+  return `<svg class="spi" viewBox="0 0 64 64"><defs><radialGradient id="${id}" cx="34%" cy="26%" r="85%"><stop offset="0" stop-color="${lt}"/><stop offset=".55" stop-color="${md}"/><stop offset="1" stop-color="${dk}"/></radialGradient></defs>`
+    + `<rect x="2" y="2" width="60" height="60" rx="16" fill="url(#${id})"/><rect x="3.5" y="3.5" width="57" height="57" rx="14.5" fill="none" stroke="${ult ? '#ffd36b' : '#fff'}" stroke-opacity="${ult ? 1 : .5}" stroke-width="${ult ? 3.2 : 2}"/>`
+    + `<g transform="translate(11 12.5) scale(.0820)"><path d="${g}" fill="${dk}" opacity=".85" transform="translate(0 28)"/><path d="${g}" fill="#fff"/></g>`
+    + `<path d="M5 22 Q32 6 59 22 V16 Q59 5 48 5 H16 Q5 5 5 16Z" fill="#fff" opacity=".28"/></svg>`;
+}
 let spBtns = [];
 function buildSpellBar() {
   const box = $('spells'); box.innerHTML = '';
@@ -888,7 +904,7 @@ function buildSpellBar() {
   $('portImg').src = `p_${myHero}.webp${V}`;
   spBtns = [...H.sp, LOVE].map((sp, i) => {
     const b = document.createElement('button'); b.className = 'sp' + (i === 5 ? ' love' : i === 4 ? ' ult' : '');
-    b.innerHTML = `<span class="e">${sp.e}</span><small>${sp.n}</small><div class="cd"></div><div class="cdt"></div>`;
+    b.innerHTML = `<span class="e">${spIcon(i === 5 ? 'love0' : myHero + i, i === 5 ? 0xff6fae : sp.col, sp.e, i === 4)}</span><small>${sp.n}</small><div class="cd"></div><div class="cdt"></div>`;
     b.onclick = () => {
       if (!S) return;
       const h = S.heroes[me];
@@ -1603,7 +1619,7 @@ function tutTick() {
 }
 // big friendly 👆 that taps on whatever the current tutorial step wants
 function fingerAt(t) {
-  const f = $('finger'); if (!t) { f.className = ''; return; }
+  const f = $('finger'); if (!t || !$('sheet').classList.contains('hide')) { f.className = ''; return; }
   let x, y;
   if (t === 'hex') { const o = scene && scene.tutHex; if (!o) { f.className = ''; return; } const c = scene.cameras.main, wv = c.worldView, rc = scene.game.canvas.getBoundingClientRect(); x = rc.left + (sx(o.x) - wv.x) / wv.width * rc.width; y = rc.top + (sy(o.x, o.y) - wv.y) / wv.height * rc.height; }
   else { if (t.classList.contains('hide')) { f.className = ''; return; } const r = t.getBoundingClientRect(); if (!r.width) { f.className = ''; return; } x = r.left + r.width / 2; y = r.top + r.height / 2; }

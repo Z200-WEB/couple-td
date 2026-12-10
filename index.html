@@ -267,6 +267,9 @@ button:active:not(:disabled){transform:translateY(2px) scale(.9);transition-dura
 @keyframes tapr{0%,40%{opacity:0;transform:scale(.3)}50%{opacity:.9}100%{opacity:0;transform:scale(1.6)}}
 #app .panel,#app .glass,#app .pill,#app button,#dock,#sheet,#emoBox,#cards{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 #app .panel,#dock,#sheet{background:linear-gradient(160deg,rgba(40,46,90,.95),rgba(20,24,50,.96))}
+.sp .e .spi{width:44px;height:44px;display:block;filter:drop-shadow(0 2px 2px #0007)}
+.sp{background:radial-gradient(circle at 50% 30%,#3d4685,#1e2350)}
+@media (orientation:landscape) and (max-height:430px){.sp .e .spi{width:36px;height:36px}}
 </style>
 </head>
 <body>
@@ -310,6 +313,8 @@ button:active:not(:disabled){transform:translateY(2px) scale(.9);transition-dura
     <div class="logo" style="font-size:24px">クレジット</div>
     <div class="card panel">
       <b>キャラクター</b><br>SD ユニティちゃん © Unity Technologies Japan / UCL — <i>© UTJ/UCL</i><br>
+      <b>スキルアイコン</b><br>game-icons.net (Lorc, Delapouite, Zeromancer, Skoll, Willdabeast) — CC BY 3.0<br>
+      <b>へいし・ガイコツ</b><br>KayKit Adventurers / Skeletons — Kay Lousberg (CC0)<br>
       <b>マップ・たてもの</b><br>KayKit Medieval Hexagon Pack — Kay Lousberg (CC0)<br>
       <b>スキルエフェクト</b><br>Effekseer サンプルエフェクト — Effekseer Project &amp; contributors (CC0)<br>
       <b>パーティクル</b><br>Kenney Particle Pack (CC0)<br>
@@ -362,8 +367,9 @@ button:active:not(:disabled){transform:translateY(2px) scale(.9);transition-dura
 <script src="mapgen.js?v=19"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script src="icons.js?v=12"></script>
+<script src="spglyph.js?v=1"></script>
 <script src="sound.js?v=13"></script>
-<script src="game.js?v=21"></script>
+<script src="game.js?v=22"></script>
 <script>
 document.getElementById('bSpeed').innerHTML = gi('fast');
 document.getElementById('bGift').innerHTML = gi('gift');
