@@ -88,7 +88,7 @@ function genMap(stage) {
       for (let i = 0; i < k; i++) { const a = R() * 6.28, r = i ? .35 + R() * .45 : R() * .25; put(decor, nf(F.tree), x + Math.cos(a) * r, top, z + Math.sin(a) * r, ri(0, 359), (i ? .28 : .38) + R() * .1); }
       if (R() < .7) { const a = R() * 6.28; put(decor, nf(F.bush), x + Math.cos(a) * .7, top, z + Math.sin(a) * .7, ri(0, 359), .5 + R() * .3); }
     }
-    else if (o.t === 'mtn') { put(decor, pick(T.mtn), x, top, z, ri(0, 5) * 60, 1.3 + R() * .3); if (R() < .35) { const a = R() * 6.28; put(decor, nf(F.big), x + Math.cos(a) * .75, top, z + Math.sin(a) * .75, ri(0, 359), .32 + R() * .12); } }
+    else if (o.t === 'mtn') { const k = 1 + ri(0, 2); for (let i = 0; i < k; i++) { const a = R() * 6.28, r = R() * .6; put(decor, nf(R() < .75 ? F.tree : F.big), x + Math.cos(a) * r, top + 2, z + Math.sin(a) * r, ri(0, 359), .3 + R() * .12); } if (R() < .35) { const a = R() * 6.28; put(decor, nf(F.big), x + Math.cos(a) * 1.1, top, z + Math.sin(a) * 1.1, ri(0, 359), .32 + R() * .12); } }
     else if (o.t === 'land') {
       if (R() < .05) put(decor, pick(T.small), x + R() * 1.1 - .55, top, z + R() * 1.1 - .55, ri(0, 5) * 60, 1.1);
       if (R() < F.grassP) { const k = 1 + ri(0, 1); for (let i = 0; i < k; i++) put(decor, nf(F.grass), x + R() * 1.5 - .75, top, z + R() * 1.5 - .75, ri(0, 359), .32 + R() * .18); }
@@ -98,7 +98,7 @@ function genMap(stage) {
         else if (n.t === 'land' && n.h < o.h && R() < .1) { const [ex, ez] = edge(n, .72); put(decor, nf(F.rock), ex, top, ez, ri(0, 359), .3 + R() * .2); }
       }
     }
-    else if (o.t === 'water' && R() < .06 && T.water === 'sea' && nbrs(o).some(n => n.t !== 'water' && n.t !== 'sea')) put(decor, pick(['waterlily_A', 'waterlily_B', 'waterplant_A']), x + R() * .8 - .4, -.45, z + R() * .8 - .4, ri(0, 359), .8);
+    else if (o.t === 'water' && R() < .06 && T.water === 'sea' && nbrs(o).some(n => n.t !== 'water' && n.t !== 'sea')) put(decor, pick(['waterlily_A', 'waterlily_B', 'waterplant_A']), x + R() * .8 - .4, -1.45, z + R() * .8 - .4, ri(0, 359), .8);
   }
   // second nature layer: Kenney Nature Kit + Quaternius MegaKit (CC0)
   const KN = {
@@ -116,8 +116,8 @@ function genMap(stage) {
       if (R() < KN.ruinP && nbrs(o).some(n => n.t === 'mtn' || n.t === 'forest')) { const n = nbrs(o).find(n => n.t === 'mtn' || n.t === 'forest'), [nx, nz] = wxz(n.q, n.r); put(decor, pick(KN.ruins), x + (nx - x) * .55, top, z + (nz - z) * .55, ri(0, 359), 1.6 + R() * .4); }
     }
     else if ((o.t === 'water' || o.t === 'sea') && hd(o.q, o.r) <= N + 3 && nbrs(o).some(n => n.t !== 'water' && n.t !== 'sea')) {
-      if (R() < .07) put(decor, pick(KN.stack), x + R() * .8 - .4, -.75, z + R() * .8 - .4, ri(0, 359), 1.6 + R() * 1.1);
-      else if (KN.lily && R() < .05) put(decor, 'kn_lily_large', x + R() * .8 - .4, -.4, z + R() * .8 - .4, ri(0, 359), 1.6);
+      if (R() < .07) put(decor, pick(KN.stack), x + R() * .8 - .4, -2.3, z + R() * .8 - .4, ri(0, 359), 2.2 + R() * 1.2);
+      else if (KN.lily && R() < .05) put(decor, 'kn_lily_large', x + R() * .8 - .4, -1.4, z + R() * .8 - .4, ri(0, 359), 1.6);
     }
   }
   const ring = all.filter(o => hd(o.q, o.r) === 2).sort((A, B) => A.q - B.q || A.r - B.r);

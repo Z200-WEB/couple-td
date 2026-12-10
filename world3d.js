@@ -72,12 +72,13 @@ function makeAtlas(img, theme) {
   return t;
 }
 // ---------- water / lava ----------
-function shoreTexture(map) {
+function shoreTexture(map, landFn) {
   // top-down mask of land (white) blurred → used for foam & shallow colour
   const R = 512, ext = (map.N + 8) * 2 * 1.05, cv = document.createElement('canvas'); cv.width = cv.height = R;
   const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, R, R); g.fillStyle = '#fff';
   const toPx = v => (v / ext * .5 + .5) * R, rad = 1.18 / ext * .5 * R;
-  for (const [q, r, h, t] of map.hexes) { if (t === 'water' || t === 'sea') continue; const x = 2 * (q + r / 2), z = S3 * r; g.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; g[i ? 'lineTo' : 'moveTo'](toPx(x) + Math.cos(a) * rad, toPx(z) + Math.sin(a) * rad); } g.fill(); }
+  if (landFn) { const id = g.getImageData(0, 0, R, R); for (let py = 0; py < R; py++) for (let px = 0; px < R; px++) { const x = ((px + .5) / R * 2 - 1) * ext, z = ((py + .5) / R * 2 - 1) * ext; if (landFn(x, z)) { const o = (py * R + px) * 4; id.data[o] = id.data[o + 1] = id.data[o + 2] = 255; } } g.putImageData(id, 0, 0); }
+  else for (const [q, r, h, t] of map.hexes) { if (t === 'water' || t === 'sea') continue; const x = 2 * (q + r / 2), z = S3 * r; g.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; g[i ? 'lineTo' : 'moveTo'](toPx(x) + Math.cos(a) * rad, toPx(z) + Math.sin(a) * rad); } g.fill(); }
   // separable box blur ×3
   let d = g.getImageData(0, 0, R, R), a = new Float32Array(R * R); for (let i = 0; i < R * R; i++) a[i] = d.data[i * 4] / 255;
   const b = new Float32Array(R * R), rr = 6;
@@ -89,8 +90,8 @@ function shoreTexture(map) {
   g.putImageData(d, 0, 0);
   const t = new THREE.CanvasTexture(cv); t.needsUpdate = true; return { tex: t, ext };
 }
-function makeWater(map, theme) {
-  const { tex, ext } = shoreTexture(map);
+function makeWater(map, theme, landFn) {
+  const { tex, ext } = shoreTexture(map, landFn);
   const kind = theme.water === 'lava' ? 2 : theme.water === 'ice' ? 1 : 0;
   const mat = new THREE.ShaderMaterial({
     uniforms: { uTime, uShore: { value: tex }, uExt: { value: ext }, uKind: { value: kind }, uSun: { value: new THREE.Vector3(-3, 6, 4).normalize() } },
@@ -126,8 +127,59 @@ function makeWater(map, theme) {
         #include <colorspace_fragment>
       }`,
   });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(600, 600, 1, 1), mat); m.rotation.x = -Math.PI / 2; m.position.y = -.38;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(600, 600, 1, 1), mat); m.rotation.x = -Math.PI / 2; m.position.y = WATER_Y;
   return m;
+}
+// ---------- organic terrain (hex logic stays, visuals are a smooth terraced cliff island) ----------
+const WATER_Y = -1.45, SEA_FLOOR = -2.8;
+const TCOL = {
+  grass: { top: [0x7fcf5a, 0x74c452, 0x8ad663], cliff: [0xc98a58, 0xb47448, 0xd9a06a, 0xa86a42], lip: 0x5fae45 },
+  snow: { top: [0xf4f8ff, 0xe8f0fb, 0xffffff], cliff: [0x9fb2c9, 0x8ba0ba, 0xb4c5d8, 0x7f95b0], lip: 0xdfe9f7 },
+  desert: { top: [0xefd08f, 0xe6c47f, 0xf3d89c], cliff: [0xd39a5c, 0xc0864a, 0xe2ad72, 0xb07440], lip: 0xe0bb78 },
+  volcano: { top: [0x6e5c54, 0x655249, 0x77655c], cliff: [0x3e302b, 0x4b3a33, 0x332724, 0x55413a], lip: 0x5a4a43 },
+};
+function hh(x, y) { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }
+function vnoise(x, y) { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return (hh(i, j) * (1 - u) + hh(i + 1, j) * u) * (1 - v) + (hh(i, j + 1) * (1 - u) + hh(i + 1, j + 1) * u) * v; }
+function terrainField(map) {
+  const N = map.N + 8, W = 2 * N + 1, cell = new Int8Array(W * W).fill(-1), hgt = new Float32Array(W * W);
+  for (const [q, r, h, t] of map.hexes) { if (Math.abs(q) > N || Math.abs(r) > N) continue; const i = (r + N) * W + (q + N); if (t === 'water' || t === 'sea') { cell[i] = 0; continue; } cell[i] = t === 'ramp' ? 2 : 1; hgt[i] = t === 'mtn' ? h + 2.2 : t === 'ramp' ? h + .5 : h; }
+  const SG = 2 * .8 * .8, S3_ = Math.sqrt(3);
+  return (x, z) => {
+    const wx = x + (vnoise(x * .35, z * .35) - .5) * .9, wz = z + (vnoise(x * .35 + 17, z * .35 + 9) - .5) * .9;
+    const rf = wz / S3_, qf = wx / 2 - rf / 2, q0 = Math.round(qf), r0 = Math.round(rf);
+    let sw = 0, lw = 0, hs = 0, rw = 0;
+    for (let dr = -2; dr <= 2; dr++) for (let dq = -2; dq <= 2; dq++) {
+      const q = q0 + dq, r = r0 + dr, cx = 2 * (q + r / 2), cz = S3_ * r, d2 = (cx - wx) ** 2 + (cz - wz) ** 2; if (d2 > 9) continue;
+      const w = Math.exp(-d2 / SG), inb = q + N >= 0 && q + N < W && r + N >= 0 && r + N < W, i = (r + N) * W + (q + N), c = inb ? cell[i] : -1;
+      sw += w; if (c > 0) { lw += w; hs += w * hgt[i]; if (c === 2) rw += w; }
+    }
+    const land = sw ? lw / sw : 0; if (land < .02) return SEA_FLOOR;
+    const H = hs / lw, i = Math.floor(H), t = H - i, ss = Math.min(1, Math.max(0, (t - .32) / .36)), ter = i + ss * ss * (3 - 2 * ss);
+    const rk = Math.min(1, Math.max(0, (rw / lw - .25) / .35)), top = ter + (H - ter) * rk;
+    const k = Math.min(1, Math.max(0, (land - .36) / .16)), kk = k * k * (3 - 2 * k);
+    return SEA_FLOOR + (top - SEA_FLOOR) * kk;
+  };
+}
+function makeTerrain(map, theme) {
+  const f = terrainField(map), C = TCOL[map.theme] || TCOL.grass, ext = (map.N + 5) * 2 * 1.05, step = isMobile ? .62 : .5, n = Math.ceil(2 * ext / step);
+  const NV = (n + 1) * (n + 1), vx = new Float32Array(NV), vz = new Float32Array(NV), vy = new Float32Array(NV);
+  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const k = j * (n + 1) + i, x = -ext + i * step + (hh(i, j) - .5) * step * .45, z = -ext + j * step + (hh(j + 7, i) - .5) * step * .45; vx[k] = x; vz[k] = z; vy[k] = f(x, z); }
+  const pos = [], col = [], c = new THREE.Color(), tops = C.top.map(h => new THREE.Color(h)), cl = C.cliff.map(h => new THREE.Color(h)), lip = new THREE.Color(C.lip), a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3();
+  const tri = (p, q, r) => {
+    if (vy[p] <= SEA_FLOOR + .01 && vy[q] <= SEA_FLOOR + .01 && vy[r] <= SEA_FLOOR + .01) return;
+    a.set(vx[q] - vx[p], vy[q] - vy[p], vz[q] - vz[p]); b.set(vx[r] - vx[p], vy[r] - vy[p], vz[r] - vz[p]); d.crossVectors(b, a).normalize(); if (d.y < 0) d.negate();
+    const cy = (vy[p] + vy[q] + vy[r]) / 3, cx = (vx[p] + vx[q] + vx[r]) / 3, cz = (vz[p] + vz[q] + vz[r]) / 3, hz = hh(cx * 3.1, cz * 2.7);
+    if (d.y > .86) { const nn = vnoise(cx * .18, cz * .18); c.copy(tops[0]).lerp(tops[nn > .5 ? 2 : 1], Math.abs(nn - .5) * 1.6).multiplyScalar(.97 + hz * .025); }
+    else if (d.y > .62) c.copy(lip).lerp(cl[0], (.86 - d.y) / .24 * .7);
+    else { const band = Math.floor((cy - SEA_FLOOR) * 2.4 + vnoise(cx * .5, cz * .5) * 1.4); c.copy(cl[((band % cl.length) + cl.length) % cl.length]).multiplyScalar(.72 + .28 * Math.min(1, Math.max(0, (cy - SEA_FLOOR) / 3.5)) + (hz - .5) * .06); }
+    for (const v of [p, q, r]) { pos.push(vx[v], vy[v], vz[v]); col.push(c.r, c.g, c.b); }
+  };
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * (n + 1) + i, k1 = k + 1, k2 = k + n + 1, k3 = k2 + 1; if ((i + j) & 1) { tri(k, k2, k1); tri(k1, k2, k3); } else { tri(k, k2, k3); tri(k, k3, k1); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .92, metalness: 0 }); patch(m, false);
+  const mesh = new THREE.Mesh(g, m); mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
+  mesh.userData.land = (x, z) => f(x, z) > WATER_Y + .05;
+  return mesh;
 }
 // ---------- build ----------
 async function build(map, theme) {
@@ -145,13 +197,7 @@ async function build(map, theme) {
   const natMat = (src, sway) => { const k = src.uuid + (sway ? 's' : 'r'); if (natMats[k]) return natMats[k]; const m = src.clone(); m.roughness = .9; m.metalness = 0; m.side = sway ? THREE.DoubleSide : THREE.FrontSide; m.normalMap = null; patch(m, sway); const ob = m.onBeforeCompile; m.onBeforeCompile = sh => { ob(sh); sh.uniforms.uNT = { value: new THREE.Vector3(...nt[0]) }; sh.uniforms.uNA = { value: nt[1] }; sh.fragmentShader = 'uniform vec3 uNT; uniform float uNA;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, uNT * (.55 + .45 * dot(diffuseColor.rgb, vec3(.6))), uNA);'); }; m.customProgramCacheKey = () => 'nat' + (sway ? 's' : 'r') + (m.alphaTest > 0 ? 'a' : '') + map.theme; return natMats[k] = m; };
   // gather instances
   const inst = new Map(), add = (name, x, y, z, rot, s) => { if (!inst.has(name)) inst.set(name, []); inst.get(name).push([x, y, z, rot, s]); };
-  for (const [q, r, h, t, to] of map.hexes) {
-    if (t === 'water' || t === 'sea') continue;
-    const x = 2 * (q + r / 2), z = S3 * r;
-    if (t === 'ramp') { const tx = 2 * (to[0] + to[1] / 2), tz = S3 * to[1]; add('hex_grass_sloped_high', x, h, z, Math.atan2(-(tz - z), tx - x) * 180 / Math.PI, 1); }
-    else add('hex_grass', x, h, z, 0, 1);
-    for (let y = h - 1; y > -1.6; y -= 1) add('hex_grass_bottom', x, y, z, 0, 1);
-  }
+  const terrain = makeTerrain(map, theme); holder.add(terrain);
   for (const [m, x, y, z, rot, s] of map.decor) add(m, x, y, z, rot, s);
   for (const [m, x, y, z, rot, s] of map.town) add(m, x, y, z, rot, s);
   const names = [...inst.keys()];
@@ -170,7 +216,7 @@ async function build(map, theme) {
       im.frustumCulled = false; holder.add(im);
     });
   });
-  water = makeWater(map, theme); holder.add(water);
+  water = makeWater(map, theme, terrain.userData.land); holder.add(water);
   U.unitsMaterial(matStd); U.towersClear(); U.monsterClear(); U.heroesClear(); U.preloadTowers(); U.preloadHero();
   const lavaGlow = theme.water === 'lava';
   bloom.strength = lavaGlow ? .55 : .32; bloom.threshold = lavaGlow ? .7 : .86;
