@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Crowd } from './crowd.js?v=5';
+import { Crowd } from './crowd.js?v=6';
 const V = '?v=29';
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 let scene, ground = () => 0, atlasMat = null;
@@ -37,7 +37,7 @@ const CROWD_T = { sk_minion: 1, sk_rogue: 1, sk_warrior: 1, sk_mage: 1, zq_basic
 let crowd = null, crowdP = null; const clive = new Map(), cdying = [];
 let crowdFailT = 0;
 function crowdLoad() { if (!crowdP && scene && performance.now() - crowdFailT > 6000) crowdP = new Crowd(scene).load('units/', [...Object.keys(CROWD_T), ...TROOPS], n => TROOPS.includes(n) ? 48 : 900).then(c => { crowd = c; }).catch(e => { console.warn('crowd', e); window.__err && window.__err('crowd: ' + (e && e.message || e)); crowdFailT = performance.now(); crowdP = null; }); return crowdP; }
-export function monReady(ty) { return CROWD_T[ty] ? !!crowd : MON.has(ty); }
+export function monReady(ty) { return CROWD_T[ty] ? !!(crowd && crowd.types[ty]) : MON.has(ty); }
 export function preloadMonsters(types) {
   if (types.some(t => CROWD_T[t])) crowdLoad();
   for (const ty of types) if (!CROWD_T[ty] && !MON.has(ty) && !cache.has('mon_' + ty)) {

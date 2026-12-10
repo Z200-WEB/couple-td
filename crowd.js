@@ -36,7 +36,7 @@ export class Crowd {
     const A0 = await anim(idx[names[0]].anim); this.clips = A0.clips; this.fps = A0.fps;
     const TL = new THREE.TextureLoader();
     const capAll = cap;
-    await Promise.all(names.map(async name => {
+    await Promise.all(names.map(async name => { try {
       const cap = typeof capAll === 'function' ? capAll(name) : capAll;
       const h = idx[name], A = await anim(h.anim), tex = A.tex, buf = await (await fetch(base + name + '.bin?v=4')).arrayBuffer(), n = h.v, o = h.offs;
       const qp = new Uint16Array(buf, o[0], n * 3), qn = new Int8Array(buf, o[1], n * 4), qu = new Uint16Array(buf, o[2], n * 2), qi = new Uint8Array(buf, o[3], n * 4), qw = new Uint8Array(buf, o[4], n * 4), ind = new Uint16Array(buf, o[5], h.i);
@@ -60,11 +60,11 @@ export class Crowd {
       const mesh = new THREE.InstancedMesh(g, mat, cap); mesh.count = 0; mesh.frustumCulled = false; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       this.scene.add(mesh);
       this.types[name] = { mesh, aAnim, aTint, ids: [], h: h.h, cap, clips: A.clips };
-    }));
+    } catch (e) { console.warn('crowd type', name, e); window.__err && window.__err('crowd ' + name + ': ' + (e && e.message)); } }));
     return this;
   }
   // returns slot handle {t, i}
-  add(type) { const T = this.types[type]; if (T.mesh.count >= T.cap) return null; const i = T.mesh.count++; const hd = { t: T, i }; T.ids[i] = hd; this.play(hd, 'Idle', true); this.tint(hd, 0, 0, 0, 0); return hd; }
+  add(type) { const T = this.types[type]; if (!T || T.mesh.count >= T.cap) return null; const i = T.mesh.count++; const hd = { t: T, i }; T.ids[i] = hd; this.play(hd, 'Idle', true); this.tint(hd, 0, 0, 0, 0); return hd; }
   remove(hd) { const T = hd.t, last = T.mesh.count - 1, i = hd.i; if (i !== last) { const lh = T.ids[last]; T.mesh.instanceMatrix.array.copyWithin(i * 16, last * 16, last * 16 + 16); T.aAnim.array.copyWithin(i * 4, last * 4, last * 4 + 4); T.aTint.array.copyWithin(i * 4, last * 4, last * 4 + 4); T.ids[i] = lh; lh.i = i; } T.ids[last] = null; T.mesh.count--; hd.i = -1; T.aAnim.needsUpdate = T.aTint.needsUpdate = true; }
   place(hd, x, y, z, rot, s = 1) { const e = hd.t.mesh.instanceMatrix.array, o = hd.i * 16, c = Math.cos(rot) * s, sn = Math.sin(rot) * s;
     e[o] = c; e[o + 1] = 0; e[o + 2] = -sn; e[o + 3] = 0; e[o + 4] = 0; e[o + 5] = s; e[o + 6] = 0; e[o + 7] = 0; e[o + 8] = sn; e[o + 9] = 0; e[o + 10] = c; e[o + 11] = 0; e[o + 12] = x; e[o + 13] = y; e[o + 14] = z; e[o + 15] = 1; }
