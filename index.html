@@ -265,6 +265,8 @@ button:active:not(:disabled){transform:translateY(2px) scale(.9);transition-dura
 #finger.on:after{content:"";position:absolute;left:30%;top:-10%;width:34px;height:34px;margin:-17px;border-radius:50%;border:3px solid #fff;animation:tapr 1.1s ease-out infinite}
 @keyframes tapf{0%,100%{transform:translate(-30%,22%) scale(1)}45%{transform:translate(-30%,6%) scale(.9)}}
 @keyframes tapr{0%,40%{opacity:0;transform:scale(.3)}50%{opacity:.9}100%{opacity:0;transform:scale(1.6)}}
+#app .panel,#app .glass,#app .pill,#app button,#dock,#sheet,#emoBox,#cards{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+#app .panel,#dock,#sheet{background:linear-gradient(160deg,rgba(40,46,90,.95),rgba(20,24,50,.96))}
 </style>
 </head>
 <body>
@@ -355,7 +357,7 @@ button:active:not(:disabled){transform:translateY(2px) scale(.9);transition-dura
 <div id="cutin"><div class="band"></div><div class="lines"></div><img alt=""><div class="nm"></div></div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three.quarks":"https://cdn.jsdelivr.net/npm/three.quarks@0.15.7/dist/three.quarks.esm.min.js","quarks.core":"https://cdn.jsdelivr.net/npm/quarks.core@0.15.7/dist/quarks.core.esm.js"}}</script>
-<script type="module" src="world3d.js?v=25"></script>
+<script type="module" src="world3d.js?v=26"></script>
 <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js"></script>
 <script src="mapgen.js?v=19"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>

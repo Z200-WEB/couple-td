@@ -331,6 +331,7 @@ function init(el) {
     gtao.output = GTAOPass.OUTPUT.Default; gtao.blendIntensity = 1;
     gtao.updateGtaoMaterial({ radius: 2.6, distanceExponent: 1.2, thickness: 4, scale: 2.4, samples: isMobile ? 8 : 16, distanceFallOff: 1 });
     gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: isMobile ? 4 : 6, rings: 2, samples: isMobile ? 8 : 16 });
+    { const ss = gtao.setSize.bind(gtao); gtao.setSize = (w, h) => ss(Math.max(1, w >> 1), Math.max(1, h >> 1)); } // AO at half res: ~4x cheaper, looks the same after denoise
     composer.addPass(gtao); if (/[?&]noao/.test(location.search)) gtao.enabled = false; if (/[?&]aodbg/.test(location.search)) gtao.output = GTAOPass.OUTPUT.Denoise;
   } catch (e) { console.warn('gtao off', e); gtao = null; }
   bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .32, .45, .86); composer.addPass(bloom);
@@ -350,7 +351,7 @@ function init(el) {
         float v = 1. - smoothstep(.35, .95, length((vUv - .5) * vec2(1.1, 1.))); g *= mix(.78, 1., v); gl_FragColor = vec4(g, 1.); }` });
   composer.addPass(grade);
   // start at the level this device settled on last time (or ?q=0..3 to force)
-  let q0 = 3; try { const v = localStorage.getItem('ctd-q'); if (v !== null) q0 = +v; } catch (e) {}
+  let q0 = isMobile ? 2 : 3; try { const v = localStorage.getItem('ctd-q'); if (v !== null) q0 = +v; } catch (e) {}
   const qm = location.search.match(/[?&]q=(\d)/); if (qm) q0 = +qm[1];
   if (q0 < 3) { quality = q0; applyQuality(); }
   if (/[?&]fps/.test(location.search)) { fpsEl = document.createElement('div'); fpsEl.style.cssText = 'position:fixed;left:50%;top:4px;transform:translateX(-50%);z-index:99;font:700 11px monospace;color:#9f9;background:#000a;padding:2px 8px;border-radius:8px;pointer-events:none'; document.body.appendChild(fpsEl); }
