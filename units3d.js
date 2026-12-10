@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-const V = '?v=23';
+const V = '?v=28';
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 let scene, ground = () => 0, atlasMat = null;
 // target world height per monster (≈ old sprite px / 38)
@@ -249,7 +249,7 @@ function heroMat(src, rc, ghost) {
 const OUT = new THREE.MeshBasicMaterial({ color: 0x2b2238, side: THREE.BackSide });
 // x-ray silhouette: drawn as an *opaque-pass* object right before the hero itself (renderOrder 39 < 40),
 // so the depth buffer holds only the scenery — the hero never x-rays through its own arms/hair.
-const XRAY = [0xff7ab8, 0x9b7bff].map(c => new THREE.MeshBasicMaterial({ color: c, transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, opacity: .55, depthFunc: THREE.GreaterDepth, depthWrite: false }));
+const XRAY = [0xff7ab8, 0x9b7bff].map(c => new THREE.MeshBasicMaterial({ color: c, transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, opacity: .32, depthFunc: THREE.GreaterDepth, depthWrite: false }));
 OUT.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n transformed += normalize(objectNormal) * 0.9;'); };
 const toon = c => new THREE.MeshToonMaterial({ color: c, gradientMap: TOON, emissive: new THREE.Color(c).multiplyScalar(.18) });
 function earMesh(kind, col, inner) {

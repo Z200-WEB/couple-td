@@ -9,7 +9,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { vfxInit, vfx, vfxUpdate, vfxGround } from './vfx3d.js?v=18';
-import * as U from './units3d.js?v=23';
+import * as U from './units3d.js?v=28';
 
 const V = '?v=22';
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
@@ -134,10 +134,10 @@ function makeWater(map, theme, landFn) {
 // ---------- organic terrain (hex logic stays, visuals are a smooth terraced cliff island) ----------
 const WATER_Y = -1.45, SEA_FLOOR = -2.8;
 const TCOL = {
-  grass: { top: [0x7fcf5a, 0x74c452, 0x8ad663], cliff: [0xc98a58, 0xb47448, 0xd9a06a, 0xa86a42], lip: 0x5fae45 },
-  snow: { top: [0xf4f8ff, 0xe8f0fb, 0xffffff], cliff: [0x9fb2c9, 0x8ba0ba, 0xb4c5d8, 0x7f95b0], lip: 0xdfe9f7 },
-  desert: { top: [0xefd08f, 0xe6c47f, 0xf3d89c], cliff: [0xd39a5c, 0xc0864a, 0xe2ad72, 0xb07440], lip: 0xe0bb78 },
-  volcano: { top: [0x6e5c54, 0x655249, 0x77655c], cliff: [0x3e302b, 0x4b3a33, 0x332724, 0x55413a], lip: 0x5a4a43 },
+  grass: { sand: [0xf3e0a6, 0xd9be82], top: [0x7fcf5a, 0x74c452, 0x8ad663], cliff: [0xc98a58, 0xb47448, 0xd9a06a, 0xa86a42], lip: 0x5fae45 },
+  snow: { sand: [0xe9eef5, 0xc7d3e2], top: [0xf4f8ff, 0xe8f0fb, 0xffffff], cliff: [0x9fb2c9, 0x8ba0ba, 0xb4c5d8, 0x7f95b0], lip: 0xdfe9f7 },
+  desert: { sand: [0xf6e2b0, 0xdcc08a], top: [0xefd08f, 0xe6c47f, 0xf3d89c], cliff: [0xd39a5c, 0xc0864a, 0xe2ad72, 0xb07440], lip: 0xe0bb78 },
+  volcano: { sand: [0x4a3f3a, 0x2e2724], top: [0x6e5c54, 0x655249, 0x77655c], cliff: [0x3e302b, 0x4b3a33, 0x332724, 0x55413a], lip: 0x5a4a43 },
 };
 function hh(x, y) { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }
 function vnoise(x, y) { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return (hh(i, j) * (1 - u) + hh(i + 1, j) * u) * (1 - v) + (hh(i, j + 1) * (1 - u) + hh(i + 1, j + 1) * u) * v; }
@@ -157,10 +157,11 @@ function terrainField(map) {
     const land = sw ? lw / sw : 0; if (land < .02) return SEA_FLOOR;
     const H = hs / lw, i = Math.floor(H), t = H - i, ss = Math.min(1, Math.max(0, (t - .32) / .36)), ter = i + ss * ss * (3 - 2 * ss);
     const rk = Math.min(1, Math.max(0, (rw / lw - .25) / .35)), top = ter + (H - ter) * rk;
-    const k = Math.min(1, Math.max(0, (land - .36) / .16)), kk = k * k * (3 - 2 * k);
+    const k = Math.min(1, Math.max(0, (land - .14) / .5)), kk = Math.pow(k, .55); // long gentle beach
     return SEA_FLOOR + (top - SEA_FLOOR) * kk;
   };
 }
+const SAND1 = new THREE.Color();
 function makeTerrain(map, theme) {
   const f = terrainField(map), C = TCOL[map.theme] || TCOL.grass, ext = (map.N + 5) * 2 * 1.05, step = isMobile ? .62 : .5, n = Math.ceil(2 * ext / step);
   const NV = (n + 1) * (n + 1), vx = new Float32Array(NV), vz = new Float32Array(NV), vy = new Float32Array(NV);
@@ -170,7 +171,8 @@ function makeTerrain(map, theme) {
     if (vy[p] <= SEA_FLOOR + .01 && vy[q] <= SEA_FLOOR + .01 && vy[r] <= SEA_FLOOR + .01) return;
     a.set(vx[q] - vx[p], vy[q] - vy[p], vz[q] - vz[p]); b.set(vx[r] - vx[p], vy[r] - vy[p], vz[r] - vz[p]); d.crossVectors(b, a).normalize(); if (d.y < 0) d.negate();
     const cy = (vy[p] + vy[q] + vy[r]) / 3, cx = (vx[p] + vx[q] + vx[r]) / 3, cz = (vz[p] + vz[q] + vz[r]) / 3, hz = hh(cx * 3.1, cz * 2.7);
-    if (d.y > .86) { const nn = vnoise(cx * .18, cz * .18); c.copy(tops[0]).lerp(tops[nn > .5 ? 2 : 1], Math.abs(nn - .5) * 1.6).multiplyScalar(.97 + hz * .025); }
+    if (cy < -.12 && cy > SEA_FLOOR + .2 && C.sand) { const t = Math.min(1, (-.12 - cy) / 1.6); c.set(C.sand[0]).lerp(SAND1.set(C.sand[1]), t).multiplyScalar(.97 + hz * .04); }
+    else if (d.y > .86) { const nn = vnoise(cx * .18, cz * .18); c.copy(tops[0]).lerp(tops[nn > .5 ? 2 : 1], Math.abs(nn - .5) * 1.6).multiplyScalar(.97 + hz * .025); }
     else if (d.y > .62) c.copy(lip).lerp(cl[0], (.86 - d.y) / .24 * .7);
     else { const band = Math.floor((cy - SEA_FLOOR) * 2.4 + vnoise(cx * .5, cz * .5) * 1.4); c.copy(cl[((band % cl.length) + cl.length) % cl.length]).multiplyScalar(.72 + .28 * Math.min(1, Math.max(0, (cy - SEA_FLOOR) / 3.5)) + (hz - .5) * .06); }
     for (const v of [p, q, r]) { pos.push(vx[v], vy[v], vz[v]); col.push(c.r, c.g, c.b); }
@@ -317,7 +319,7 @@ function init(el) {
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; console.warn('3D context lost'); }, false);
   cv.addEventListener('webglcontextrestored', () => { lost = false; holder = null; if (lastMap) build(lastMap, lastTheme).catch(() => {}); }, false);
   scene = new THREE.Scene();
-  camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 8, 170);
+  camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 6, 320);
   hemi = new THREE.HemisphereLight(0xffffff, 0x445533, .9); scene.add(hemi);
   sun = new THREE.DirectionalLight(0xfff1d6, 2.6); sun.castShadow = true;
   sun.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .02;
