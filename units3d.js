@@ -4,11 +4,12 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-const V = '?v=28';
+import { Crowd } from './crowd.js?v=2';
+const V = '?v=29';
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 let scene, ground = () => 0, atlasMat = null;
 // target world height per monster (≈ old sprite px / 38)
-export const MON_H = { blob: 0.54, pblob: 0.54, spiky: 0.57, mush: 0.57, mush2: 0.69, cact: 0.75, orc: 0.82, orc2: 0.85, tribal: 0.79, alien: 0.79, ninja: 0.79, fish: 0.76, ghost: 0.66, bee: 0.63, hywirl: 0.66, squid: 0.66, ghost2: 0.72, bee2: 0.76, frog: 1.1, monk: 1.14, demon: 1.17, birb: 1.1, gole: 1.1, king: 1.65, yeti: 1.71, glub: 1.65, bdemon: 1.77, dragon: 1.92 };
+export const MON_H = { sk_minion: .95, sk_rogue: .92, sk_warrior: 1.05, sk_mage: 1.02, blob: 0.54, pblob: 0.54, spiky: 0.57, mush: 0.57, mush2: 0.69, cact: 0.75, orc: 0.82, orc2: 0.85, tribal: 0.79, alien: 0.79, ninja: 0.79, fish: 0.76, ghost: 0.66, bee: 0.63, hywirl: 0.66, squid: 0.66, ghost2: 0.72, bee2: 0.76, frog: 1.1, monk: 1.14, demon: 1.17, birb: 1.1, gole: 1.1, king: 1.65, yeti: 1.71, glub: 1.65, bdemon: 1.77, dragon: 1.92 };
 export const TOWER3D = [
   { m: 'building_tower_A_green', b: 'building_tower_base_green', gem: 0x9be15d },
   { m: 'building_tower_B_red', b: 'building_tower_base_red', gem: 0x8a8f98 },
@@ -29,9 +30,14 @@ function load(url) { if (!cache.has(url)) cache.set(url, new Promise((res, rej) 
 const MON = new Map(); // ty -> { scene, clips, scale, yoff }
 const live = new Map(); // id -> inst
 const dying = [];
-export function monReady(ty) { return MON.has(ty); }
+// ---- GPU crowd (skeleton hordes) ----
+const CROWD_T = { sk_minion: 1, sk_rogue: 1, sk_warrior: 1, sk_mage: 1 };
+let crowd = null, crowdP = null; const clive = new Map(), cdying = [];
+function crowdLoad() { if (!crowdP && scene) crowdP = new Crowd(scene).load('units/', Object.keys(CROWD_T), 900).then(c => { crowd = c; }).catch(e => { console.warn('crowd', e); crowdP = null; }); return crowdP; }
+export function monReady(ty) { return CROWD_T[ty] ? !!crowd : MON.has(ty); }
 export function preloadMonsters(types) {
-  for (const ty of types) if (!MON.has(ty) && !cache.has('mon_' + ty)) {
+  if (types.some(t => CROWD_T[t])) crowdLoad();
+  for (const ty of types) if (!CROWD_T[ty] && !MON.has(ty) && !cache.has('mon_' + ty)) {
     cache.set('mon_' + ty, load('mon_' + ty + '.glb' + V).then(g => {
       const root = g.scene; root.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(root), h = Math.max(.01, box.max.y - Math.max(0, box.min.y));
@@ -56,6 +62,18 @@ function setAnim(I, k) { if (I.cur === k || !I.act[k]) return; const a = I.act[I
 export function syncMonsters(list, dt) {
   const seen = new Set();
   for (const e of list) {
+    if (CROWD_T[e.ty]) {
+      if (!crowd) continue; seen.add(e.id); let C = clive.get(e.id);
+      if (!C) { const hd = crowd.add(e.ty); if (!hd) continue; C = { hd, yaw: Math.atan2(-e.x, -e.y), anim: '', born: 0 }; clive.set(e.id, C); }
+      const sp = Math.hypot(e.vx, e.vy); if (sp > .02) { const yaw = Math.atan2(e.vx, e.vy); let d = yaw - C.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); C.yaw += d * Math.min(1, dt * 10); }
+      C.born = Math.min(1, C.born + dt * 3); C.x = 2 * e.x; C.z = 2 * e.y; C.y = ground(e.x, e.y) - (1 - C.born) * 1.2;
+      crowd.place(C.hd, C.x, C.y, C.z, C.yaw, MON_H[e.ty] / crowd.types[e.ty].h * (e.elite ? 1.35 : 1));
+      const an = e.at ? (e.ty === 'sk_mage' ? 'Spellcast_Shoot' : '1H_Melee_Attack_Chop') : sp > .02 ? (e.ty === 'sk_rogue' ? 'Running_A' : 'Walking_A') : 'Idle';
+      if (C.anim !== an) { crowd.play(C.hd, an, true, e.stun ? .001 : e.slow ? .5 : 1); C.anim = an; }
+      const tk = e.hit ? 'h' : e.stun ? 's' : e.burn ? 'b' : e.slow ? 'w' : e.elite ? 'e' : '';
+      if (C.tk !== tk) { C.tk = tk; const T = { h: [1, 1, 1, .6], s: [.5, .7, 1, .45], b: [1, .45, .15, .35], w: [.55, .8, 1, .35], e: [1, .85, .3, .25], '': [0, 0, 0, 0] }[tk]; crowd.tint(C.hd, ...T); }
+      continue;
+    }
     if (!MON.has(e.ty)) continue; seen.add(e.id);
     let I = live.get(e.id); if (!I) { I = makeInst(e.ty); live.set(e.id, I); I.grp.scale.setScalar(.01); I.born = 0; }
     I.born = Math.min(1, I.born + dt * 4); const sc = (e.elite ? 1.35 : 1) * I.born; I.grp.scale.setScalar(sc);
@@ -71,11 +89,14 @@ export function syncMonsters(list, dt) {
     if (I.em !== em) { I.em = em; for (const m of I.mats) m.emissive.setHex(em); }
     I.mixer.update(dt);
   }
+  for (const [id, C] of clive) if (!seen.has(id)) { clive.delete(id); if (C.dieReq) { crowd.play(C.hd, 'Death_A', false); crowd.tint(C.hd, 0, 0, 0, 0); C.t = 0; cdying.push(C); } else crowd.remove(C.hd); }
+  for (let i = cdying.length - 1; i >= 0; i--) { const C = cdying[i]; C.t += dt; if (C.t > .7) crowd.place(C.hd, C.x, C.y - (C.t - .7) * 1.5, C.z, C.yaw, MON_H.sk_minion / 2.3); if (C.t > 1.3) { crowd.remove(C.hd); cdying.splice(i, 1); } }
+  if (crowd) crowd.update(dt);
   for (const [id, I] of live) if (!seen.has(id)) { live.delete(id); if (I.dieReq && I.act.death) { setAnim(I, 'death'); I.t = 0; dying.push(I); } else { drop(I.grp); } }
   for (let i = dying.length - 1; i >= 0; i--) { const I = dying[i]; I.t += dt; I.mixer.update(dt); if (I.t > .8) { const k = Math.max(0, 1 - (I.t - .8) / .4); I.grp.scale.setScalar(k * I.grp.scale.x / Math.max(.01, I.lastK || 1)); I.lastK = k; } if (I.t > 1.2) { drop(I.grp); dying.splice(i, 1); } }
 }
-export function monsterDie(id) { const I = live.get(id); if (I) I.dieReq = 1; }
-export function monsterClear() { for (const I of live.values()) drop(I.grp); live.clear(); for (const I of dying) drop(I.grp); dying.length = 0; }
+export function monsterDie(id) { const I = live.get(id) || clive.get(id); if (I) I.dieReq = 1; }
+export function monsterClear() { if (crowd) { for (const C of clive.values()) crowd.remove(C.hd); for (const C of cdying) crowd.remove(C.hd); } clive.clear(); cdying.length = 0; shipsClear(); for (const I of live.values()) drop(I.grp); live.clear(); for (const I of dying) drop(I.grp); dying.length = 0; }
 // ---------- towers ----------
 const TWM = new Map(); let towersReady = false;
 const tlive = new Map();
@@ -200,6 +221,34 @@ export function syncWalls(list, dt) {
   return true;
 }
 export function wallsClear() { for (const I of wlive.values()) scene.remove(I.grp); wlive.clear(); }
+// ---------- landing ships (Kenney Pirate Kit, CC0) ----------
+const SHIPM = {}, ships = new Map();
+function shipModel(k) { if (!SHIPM[k]) SHIPM[k] = load('ships/' + k + '.glb' + V).then(g => { g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return g.scene; }); return SHIPM[k]; }
+const WATER = -1.45;
+// list: [{i, x, y, kind}] logic coords of the landing beach
+export function syncShips(list, dt) {
+  if (!scene) return; const now = performance.now() / 1000, seen = new Set();
+  for (const sp of list) {
+    seen.add(sp.i); let S = ships.get(sp.i);
+    if (S && S.kind !== sp.kind) { scene.remove(S.grp); S = null; ships.delete(sp.i); }
+    if (!S) {
+      const L = Math.hypot(sp.x, sp.y) || 1, dx = sp.x / L, dy = sp.y / L, grp = new THREE.Group(); scene.add(grp);
+      S = { grp, kind: sp.kind, dx, dy, ax: 2 * (sp.x + dx * 5.2), az: 2 * (sp.y + dy * 5.2), bx: 2 * (sp.x + dx * 1.1), bz: 2 * (sp.y + dy * 1.1), t: 0, ph: sp.i * 1.7 };
+      ships.set(sp.i, S);
+      shipModel(sp.kind).then(m => { if (!ships.has(sp.i) || ships.get(sp.i) !== S) return; const c = m.clone(); c.scale.setScalar(sp.kind === 'ship-pirate-large' ? .85 : .78); S.grp.add(c); });
+      shipModel('boat-row-small').then(m => { if (ships.get(sp.i) !== S) return; S.boat = m.clone(); S.boat.scale.setScalar(.9); scene.add(S.boat); });
+    }
+    S.t += dt; const k = Math.min(1, S.t / 4), e = 1 - Math.pow(1 - k, 3), far = (1 - e) * 26; // sail in from the horizon
+    S.grp.position.set(S.ax + S.dx * 2 * far, WATER - .55 + Math.sin(now * 1.2 + S.ph) * .12, S.az + S.dy * 2 * far);
+    S.grp.rotation.set(Math.sin(now * .9 + S.ph) * .035, Math.atan2(-S.dx, -S.dy), Math.cos(now * .7 + S.ph) * .04);
+    if (S.boat) { // rowboat shuttling troops to the beach
+      const u = ((now * .12 + S.ph) % 1), f = u < .5 ? u * 2 : 2 - u * 2, x = S.ax + (S.bx - S.ax) * f, z = S.az + (S.bz - S.az) * f;
+      S.boat.visible = k >= 1; S.boat.position.set(x - S.dy * 2.2, WATER - .05 + Math.sin(now * 2 + S.ph) * .05, z + S.dx * 2.2); S.boat.rotation.y = Math.atan2(-S.dx, -S.dy) + (u < .5 ? 0 : Math.PI);
+    }
+  }
+  for (const [i, S] of ships) if (!seen.has(i)) { scene.remove(S.grp); if (S.boat) scene.remove(S.boat); ships.delete(i); }
+}
+function shipsClear() { for (const S of ships.values()) { scene.remove(S.grp); if (S.boat) scene.remove(S.boat); } ships.clear(); }
 export function towerRecoil(id) { const I = tlive.get(id); if (I) I.rec = 1; }
 export function towerTop(id) { const I = tlive.get(id); return I ? I.top : 2.4; }
 export function towersClear() { for (const I of tlive.values()) scene.remove(I.grp); tlive.clear(); }
@@ -353,3 +402,4 @@ export function syncHeroes(list, dt) {
 }
 export function heroesClear() { for (const I of hlive.values()) drop(I.grp); hlive.clear(); }
 export function heroHandPos(id) { const I = hlive.get(id); if (!I || !I.weap) return null; const g = I.weap.userData.gem || I.weap; return g.getWorldPosition(new THREE.Vector3()); }
+export function _ships() { return [...ships.values()].map(S => [S.kind, S.grp.children.length, S.grp.children[0] && S.grp.children[0].children.length, S.grp.children[0] && S.grp.children[0].type]); }

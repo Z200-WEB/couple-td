@@ -78,7 +78,11 @@ const EN = {
   king: { hp: 4000, sp: .8, g: 250, boss: 2, lk: 5, fixed: 1, split: 'mush' }, yeti: { hp: 9000, sp: .8, g: 350, boss: 2, lk: 6, fixed: 1, armor: 1 },
   glub: { hp: 16000, sp: .8, g: 450, boss: 2, lk: 10, fixed: 1, fly: 1 }, bdemon: { hp: 28000, sp: .8, g: 600, boss: 2, lk: 12, fixed: 1, armor: 1 },
   dragon: { hp: 50000, sp: .75, g: 0, boss: 2, lk: 20, fixed: 1, fly: 1, phases: 1 },
+  // v29 skeleton hordes: cheap units drawn by the GPU crowd renderer, they come in big numbers
+  sk_minion: { hp: 22, sp: 1.5, g: 2, horde: 1, w: [1, 50] }, sk_rogue: { hp: 16, sp: 2.4, g: 2, horde: 1, w: [4, 50] },
+  sk_warrior: { hp: 60, sp: 1.15, g: 4, horde: 1, armor: 1, w: [8, 50] }, sk_mage: { hp: 34, sp: 1.35, g: 3, horde: 1, w: [12, 50] },
 };
+const SPRT = ty => EN[ty] && EN[ty].horde ? 'blob' : ty; // 2D fallback sprite for crowd-only units
 const BOSS = ['king', 'yeti', 'glub', 'bdemon', 'dragon'], MINI = ['frog', 'monk', 'demon', 'birb', 'gole'];
 const EMOS = ['😘', '❤️', '🥰', '😂', '😮', '😡', '👍', '🙏'];
 const MAXW = () => (S && S.maxw) || 50;
@@ -284,10 +288,13 @@ function relink() {
   computeFlow();
 }
 function makeWave(w) {
-  const pool = Object.entries(EN).filter(([k, E]) => E.w && w >= E.w[0] && w <= E.w[1]).map(([k]) => k);
+  const pool = Object.entries(EN).filter(([k, E]) => E.w && !E.horde && w >= E.w[0] && w <= E.w[1]).map(([k]) => k), hpool = Object.entries(EN).filter(([k, E]) => E.horde && w >= E.w[0]).map(([k]) => k);
   const np = PORTN(w);
   const n = Math.round((8 + w * 1.15) * D().cnt), gap = Math.max(.26, 1 - w * .015), list = [];
   for (let i = 0; i < n; i++) { const ty = pool[rnd(pool.length)]; list.push([gap * (EN[ty].hp > 100 ? 1.5 : 1) / (np > 1 ? 1.2 : 1), ty, PORD[Math.floor(i / 4) % np]]); }
+  // horde: a swarm of skeletons lands with every ship, growing each wave
+  const nh = Math.round((6 + w * 2.2) * D().cnt);
+  for (let i = 0; i < nh; i++) list.splice(Math.min(list.length, Math.floor(i * list.length / nh) + i), 0, [.1 + Math.random() * .12, hpool[rnd(Math.min(hpool.length, 1 + Math.floor(w / 4)))], PORD[i % np]]);
   if (w % 10 === 0) list.push([3, BOSS[w / 10 - 1], PORD[(w / 10) % np]]);
   else if (w % 5 === 0) list.push([2, MINI[(w - 5) / 10], PORD[(w / 5) % np]]);
   return list;
@@ -578,7 +585,7 @@ function step(dt) {
       continue;
     }
     if (e.leak) {
-      (S.lkLog = S.lkLog || {})[e.ty] = (S.lkLog[e.ty] || 0) + 1; if (S.shieldT > 0) fx({ k: 'bubble' }); else { S.hearts -= Math.max(1, Math.round(((E.lk || 1) + (e.af & 32 ? 2 : 0)) * D().lk)); fx({ k: 'hurt' }); }
+      (S.lkLog = S.lkLog || {})[e.ty] = (S.lkLog[e.ty] || 0) + 1; if (S.shieldT > 0) fx({ k: 'bubble' }); else if (E.horde && (S.hleak = (S.hleak || 0) + 1) % 4) fx({ k: 'hurt' }); else { S.hearts -= Math.max(1, Math.round(((E.lk || 1) + (e.af & 32 ? 2 : 0)) * D().lk)); fx({ k: 'hurt' }); }
       continue;
     }
     keep.push(e);
@@ -1211,6 +1218,14 @@ class Main extends Phaser.Scene {
     }
     for (const [id, s] of this.traps) if (!seen.has(id)) { s.destroy(); this.traps.delete(id); }
   }
+  syncShipsN(dt) {
+    const U = U3(); if (!U || !U.syncShips || !S) return;
+    if (!this.crowdPre) { this.crowdPre = 1; U.preloadMonsters(['sk_minion']); }
+    const bld = S.status === 'build', n = bld ? PORTN(S.wave + 1) : (S.np || 1), w = bld ? S.wave + 1 : S.wave;
+    const kind = w % 10 === 0 ? 'ship-ghost' : w >= 12 ? 'ship-pirate-large' : 'ship-pirate-medium', L = [];
+    for (let i = 0; i < n; i++) { const p = PORTALS[PORD[i]]; if (p) L.push({ i, x: p.x, y: p.y, kind }); }
+    U.syncShips(L, Math.min(dt, .1));
+  }
   syncPortals() {
     const n = S.status === 'build' ? PORTN(S.wave + 1) : (S.np || 1); if (n === this.portalN) return; this.portalN = n;
     for (const v of this.portalSpr) v.forEach(s => s.destroy()); this.portalSpr = [];
@@ -1223,6 +1238,7 @@ class Main extends Phaser.Scene {
       this.tweens.add({ targets: a, angle: 360, duration: 6000, repeat: -1 });
       this.tweens.add({ targets: b, angle: -360, duration: 2200, repeat: -1 });
       this.tweens.add({ targets: c, alpha: .2, scale: .65, duration: 900, yoyo: true, repeat: -1 });
+      a.setAlpha(.5).setScale(1.1, .85); b.setVisible(false); c.setVisible(false); // ships now mark the landing; keep a soft beach ring
       this.portalSpr.push([a, b, c, d]);
     }
   }
@@ -1231,13 +1247,13 @@ class Main extends Phaser.Scene {
     for (const e of S.enemies) {
       if (role === 'guest') { e.x += e.vx * dt; e.y += e.vy * dt; e.px += (e.x - e.px) * Math.min(1, dt * 10); e.py += (e.y - e.py) * Math.min(1, dt * 10); } else { e.px = e.x; e.py = e.y; }
       seen.add(e.id);
-      const M = MF.monsters[e.ty], E = EN[e.ty];
+      const M = MF.monsters[SPRT(e.ty)], E = EN[e.ty];
       let s = this.enemies.get(e.id);
-      if (!s) { s = this.add.sprite(0, 0, 'm_' + e.ty).setOrigin(M.origin[0], M.origin[1]).setScale(1 / 1.5).setAlpha(0); s.fading = 1; this.enemies.set(e.id, s); this.tweens.add({ targets: s, alpha: 1, duration: 300, onComplete: () => s.fading = 0 }); }
+      if (!s) { s = this.add.sprite(0, 0, 'm_' + SPRT(e.ty)).setOrigin(M.origin[0], M.origin[1]).setScale(1 / 1.5).setAlpha(0); s.fading = 1; this.enemies.set(e.id, s); this.tweens.add({ targets: s, alpha: 1, duration: 300, onComplete: () => s.fading = 0 }); }
       const svx = e.vx, svy = e.vy * SN; let dir = s.dir || 'down';
       if (Math.abs(svx) + Math.abs(svy) > .05) { dir = Math.abs(svx) > Math.abs(svy) * .8 ? 'right' : svy < 0 ? 'up' : 'down'; s.flip = svx < 0; }
       s.dir = dir;
-      const key = `m_${e.ty}_walk_${dir}`; if (s.anims.currentAnim?.key !== key) s.play(key, true);
+      const key = `m_${SPRT(e.ty)}_walk_${dir}`; if (s.anims.currentAnim?.key !== key) s.play(key, true);
       s.setFlipX(!!s.flip);
       s.anims.timeScale = e.stunT ? 0 : e.slowT ? .5 : 1;
       const gh = E.fly ? Math.max(0, hAt(e.px, e.py)) : hAt(e.px, e.py);
@@ -1515,7 +1531,7 @@ class Main extends Phaser.Scene {
       }
       case 'spell': { this.spellFx(f); const sp = HEROES[f.h].sp[f.s]; if (window.W3D) { const glob = sp.k === 'global' || f.g; W3D.flash(glob ? f.hx : f.x, glob ? f.hy : f.y, sp.col, glob ? 14 : 9, glob ? 1500 : 1000, glob ? 5 : 2); W3D.flash(f.hx, f.hy, sp.col, 4, 700); } break; }
       case 'pop': { if (U3() && f.id) U3().monsterDie(f.id); combo();
-        const [X, Y0] = P(f.x, f.y), Y = Y0 - 14, M = MF.monsters[f.ty], big = M.fw > 150 || f.el;
+        const [X, Y0] = P(f.x, f.y), Y = Y0 - 14, M = MF.monsters[SPRT(f.ty)], big = (M.fw > 150 || f.el) && !EN[f.ty].horde;
         this.burst(X, Y, 'fx_star_04', 0xffffff, big ? 24 : 8, big ? 220 : 110, 450, big ? .35 : .2); this.burst(X, Y, 'fx_smoke_04', 0xd8cfe8, big ? 10 : 4, 60, 700, big ? .6 : .3);
         Snd.play('pop');
         if (f.g && this.cameras.main.worldView.contains(X, Y)) { coinFly(this, X, Y); const t = this.text(X, Y - 10, `+${f.g}`, 12, '#ffe066', 4).setDepth(9500); this.tweens.add({ targets: t, y: Y - 40, alpha: 0, duration: 700, onComplete: () => t.destroy() }); }
@@ -1586,7 +1602,7 @@ class Main extends Phaser.Scene {
     if (role === 'host') { this.netT -= dt; if (this.netT <= 0) { this.netT = .1; send(snapshot()); } }
     else if (role === 'solo') fxq.length = 0;
     this.barG.clear();
-    this.drawPaths(time); this.syncPortals(); this.syncTowers(); this.syncWalls(); this.syncTraps(); this.syncEnemies(dt); this.syncHeroes(dt);
+    this.drawPaths(time); this.syncPortals(); this.syncShipsN(dt); this.syncTowers(); this.syncWalls(); this.syncTraps(); this.syncEnemies(dt); this.syncHeroes(dt);
     const zg = this.zoneG; zg.clear();
     for (const z of S.zones) { const [X, Y] = P(z.x, z.y); zg.fillStyle(z.c || 0xff8cc6, .16 + Math.sin(time / 120) * .05).fillEllipse(X, Y, z.r * CW * 2, z.r * CH * 2); }
     const sh = this.shieldG; sh.clear();
