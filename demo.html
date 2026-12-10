@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Crowd stress test</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#123;font-family:system-ui,sans-serif;touch-action:none}
+#hud{position:fixed;left:8px;top:8px;right:8px;z-index:2;color:#fff;font:700 13px system-ui;text-shadow:0 1px 2px #000;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#fps{background:#000a;padding:4px 10px;border-radius:10px;font:700 14px monospace;color:#9f9}
+button{font:800 13px system-ui;border:0;border-radius:10px;padding:7px 11px;background:#ffd36b;color:#5a2e00}
+button.b{background:#9bd1ff;color:#0b2a4a}
+</style></head><body>
+<div id="hud"><span id="fps">…</span>
+<button id="em">ရန်သူ −100</button><button id="ep">ရန်သူ +100</button>
+<button class="b" id="tm">စစ်သား −100</button><button class="b" id="tp">စစ်သား +100</button></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { Crowd } from './crowd.js?v=1';
+const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+const R = new THREE.WebGLRenderer({ antialias: !isMobile }); R.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1.25 : 1.5));
+R.setSize(innerWidth, innerHeight); document.body.appendChild(R.domElement); R.toneMapping = THREE.ACESFilmicToneMapping;
+const S = new THREE.Scene(); S.background = new THREE.Color(0x8fd0ff);
+S.add(new THREE.HemisphereLight(0xffffff, 0x557744, 1.5)); const sun = new THREE.DirectionalLight(0xfff1d6, 2.2); sun.position.set(-5, 10, 6); S.add(sun);
+const ISL = 26; // island radius
+const sea = new THREE.Mesh(new THREE.CircleGeometry(200, 48), new THREE.MeshLambertMaterial({ color: 0x2f8fd0 })); sea.rotation.x = -Math.PI / 2; sea.position.y = -.25; S.add(sea);
+const sand = new THREE.Mesh(new THREE.CircleGeometry(ISL + 2.5, 64), new THREE.MeshLambertMaterial({ color: 0xf1dc9c })); sand.rotation.x = -Math.PI / 2; sand.position.y = -.05; S.add(sand);
+const grass = new THREE.Mesh(new THREE.CircleGeometry(ISL, 64), new THREE.MeshLambertMaterial({ color: 0x7ccd5a })); grass.rotation.x = -Math.PI / 2; S.add(grass);
+const keep = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.6, 4, 8), new THREE.MeshLambertMaterial({ color: 0x8a8f98 })); keep.position.y = 2; S.add(keep);
+const roof = new THREE.Mesh(new THREE.ConeGeometry(2.8, 2.4, 8), new THREE.MeshLambertMaterial({ color: 0x4a7fd8 })); roof.position.y = 5.2; S.add(roof);
+// camera like the game: orthographic, looking down at an angle
+const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 300); let zoom = isMobile ? 17 : 22;
+const setCam = () => { const a = innerWidth / innerHeight; cam.left = -zoom * a; cam.right = zoom * a; cam.top = zoom; cam.bottom = -zoom; cam.updateProjectionMatrix(); };
+cam.position.set(0, 60, 48); cam.lookAt(0, 0, 0); setCam();
+addEventListener('resize', () => { R.setSize(innerWidth, innerHeight); setCam(); });
+R.domElement.addEventListener('pointerdown', () => { zoom = zoom > 16 ? 11 : isMobile ? 17 : 22; setCam(); });
+// blob shadows (one instanced draw)
+const shTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false }), 2000); blobs.count = 0; blobs.frustumCulled = false; S.add(blobs);
+
+const ENEMY = ['sk_minion', 'sk_warrior', 'sk_rogue', 'sk_mage'], ALLY = ['knight', 'barbarian', 'rogue', 'mage'];
+const C = await new Crowd(S).load('units/', [...ENEMY, ...ALLY], 700);
+// ---- simulation: struct-of-arrays + spatial grid ----
+const MAX = 2000, X = new Float32Array(MAX), Z = new Float32Array(MAX), RO = new Float32Array(MAX), HP = new Float32Array(MAX), TEAM = new Int8Array(MAX), ST = new Int8Array(MAX), TT = new Float32Array(MAX), H = new Array(MAX), alive = []; // ST 0 walk 1 fight 2 dead
+const free = []; for (let i = MAX - 1; i >= 0; i--) free.push(i);
+const CELL = 2, GW = 40, grid = new Map();
+function spawn(team) {
+  const i = free.pop(); if (i === undefined) return; const kinds = team ? ENEMY : ALLY, k = kinds[(Math.random() * kinds.length) | 0];
+  const hd = C.add(k); if (!hd) { free.push(i); return; } H[i] = hd; TEAM[i] = team; HP[i] = team ? 3 : 5; ST[i] = 0; TT[i] = 0;
+  const a = Math.random() * Math.PI * 2, r = team ? ISL + 1 : 4 + Math.random() * 12; X[i] = Math.cos(a) * r; Z[i] = Math.sin(a) * r; RO[i] = a;
+  C.play(hd, team ? 'Walking_A' : 'Idle', true); alive.push(i);
+}
+const want = [isMobile ? 300 : 300, 200]; // [enemies, troops]
+const cnt = [0, 0];
+function kill(i) { ST[i] = 2; TT[i] = 1.4; C.play(H[i], 'Death_A', false); }
+function despawn(k) { const i = alive[k]; C.remove(H[i]); H[i] = null; alive[k] = alive[alive.length - 1]; alive.pop(); free.push(i); }
+function step(dt) {
+  grid.clear(); cnt[0] = cnt[1] = 0;
+  for (const i of alive) { if (ST[i] === 2) continue; cnt[TEAM[i]]++; const key = ((X[i] / CELL + GW) | 0) * 1000 + ((Z[i] / CELL + GW) | 0); let b = grid.get(key); if (!b) grid.set(key, b = []); b.push(i); }
+  for (let k = alive.length - 1; k >= 0; k--) {
+    const i = alive[k];
+    if (ST[i] === 2) { TT[i] -= dt; if (TT[i] <= 0) despawn(k); continue; }
+    // nearest foe within 3 cells
+    const cx = (X[i] / CELL + GW) | 0, cz = (Z[i] / CELL + GW) | 0; let best = -1, bd = 1e9;
+    for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) { const b = grid.get((cx + dx) * 1000 + cz + dz); if (!b) continue; for (const j of b) { if (TEAM[j] === TEAM[i] || ST[j] === 2) continue; const d = (X[j] - X[i]) ** 2 + (Z[j] - Z[i]) ** 2; if (d < bd) { bd = d; best = j; } } }
+    let tx, tz, spd = TEAM[i] ? 1.6 : 2.4;
+    if (best >= 0) { tx = X[best]; tz = Z[best]; } else if (TEAM[i]) { tx = 0; tz = 0; } else { tx = X[i]; tz = Z[i]; }
+    const dx = tx - X[i], dz = tz - Z[i], d = Math.hypot(dx, dz);
+    if (best >= 0 && d < .9) { // fight
+      if (ST[i] !== 1) { ST[i] = 1; C.play(H[i], H[i].t === C.types.mage || H[i].t === C.types.sk_mage ? 'Spellcast_Shoot' : '1H_Melee_Attack_Chop', true, 1); TT[i] = .5 + Math.random() * .5; }
+      RO[i] = Math.atan2(dx, dz); TT[i] -= dt; if (TT[i] <= 0) { TT[i] = 1; if ((HP[best] -= 1) <= 0) kill(best); }
+    } else if (d > .5 && !(TEAM[i] && d < 3 && best < 0)) {
+      if (ST[i] !== 0 || H[i].clip !== (TEAM[i] ? 'Walking_A' : 'Running_A')) { ST[i] = 0; C.play(H[i], TEAM[i] ? 'Walking_A' : 'Running_A', true); }
+      X[i] += dx / d * spd * dt; Z[i] += dz / d * spd * dt; RO[i] = Math.atan2(dx, dz);
+    } else if (H[i].clip !== 'Idle' && best < 0) { ST[i] = 0; C.play(H[i], 'Idle', true); }
+    // separation
+    const b = grid.get(cx * 1000 + cz); if (b) for (const j of b) { if (j === i) continue; const ex = X[i] - X[j], ez = Z[i] - Z[j], e2 = ex * ex + ez * ez; if (e2 < .36 && e2 > 1e-6) { const f = (.6 - Math.sqrt(e2)) * .5; X[i] += ex * f; Z[i] += ez * f; } }
+    const rr = Math.hypot(X[i], Z[i]); if (rr < 2.8) { X[i] *= 2.8 / rr; Z[i] *= 2.8 / rr; }
+  }
+  for (let t = 0; t < 2; t++) for (let n = cnt[t]; n < want[t === 0 ? 1 : 0] && alive.length < MAX; n++) spawn(t);
+}
+for (const id of ['em', 'ep', 'tm', 'tp']) document.getElementById(id).onclick = e => { e.stopPropagation(); const t = id[0] === 'e' ? 0 : 1, d = id[1] === 'p' ? 100 : -100; want[t] = Math.max(0, Math.min(t === 0 ? 1200 : 600, want[t] + d)); if (d < 0) { let r = -d; for (let k = alive.length - 1; k >= 0 && r > 0; k--) { const i = alive[k]; if (TEAM[i] === (t === 0 ? 1 : 0) && ST[i] !== 2) { despawn(k); r--; } } } };
+// main loop
+let last = performance.now(), acc = 0, frames = 0, fpsT = 0;
+const fpsEl = document.getElementById('fps');
+function loop(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  step(dt); C.update(dt);
+  let nb = 0; const m = blobs.instanceMatrix.array;
+  for (const i of alive) { const hd = H[i]; C.place(hd, X[i], 0, Z[i], RO[i], 1); if (ST[i] !== 2 && nb < 2000) { const o = nb * 16; m.fill(0, o, o + 16); m[o] = m[o + 5] = m[o + 10] = 1; m[o + 12] = X[i]; m[o + 13] = .02; m[o + 14] = Z[i]; m[o + 15] = 1; nb++; } }
+  blobs.count = nb; blobs.instanceMatrix.needsUpdate = true;
+  R.render(S, cam);
+  frames++; fpsT += dt; if (fpsT > 1) { fpsEl.textContent = `${Math.round(frames / fpsT)} fps · ရန်သူ ${cnt[1]} · စစ်သား ${cnt[0]} · ${(R.info.render.triangles / 1e6).toFixed(2)}M tris`; frames = 0; fpsT = 0; }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+window.DEMO = { C, alive, want, cnt };
+</script></body></html>
