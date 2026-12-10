@@ -81,12 +81,119 @@ function pillar(x, y, c, r, h, dur, o = {}) {
     m.scale.set(rr, h * (u < .15 ? u / .15 : 1), rr); core.scale.set(rr * .35, m.scale.y, rr * .35); m.material.opacity = op * .9; core.material.opacity = op; m.rotation.y += dt * 2; return true; });
 }
 function burst(x, y, c, n, o = {}) {
+  if (TP) { const sz = o.size ?? .35; if (sz >= .9) return tPuff(x, y, c, Math.max(2, Math.round(n * .45)), { size: sz * .2, spd: (o.spd ?? 1.5) * .6, up: Math.max(.6, o.up ?? 1), rise: .8, life: 1.3, k: Math.min(1, o.k ?? .8) }); return tSparks(x, y, c, Math.max(2, Math.round(n * .5)), { spd: (o.spd ?? 3) * 1.1, up: (o.up ?? 2) * 1.4, size: Math.min(.12, sz * .28), life: Math.min(1.4, (o.life ?? .9) * 1.1), r: o.r, hr: o.hr, h: (o.y0 ?? .4) + (o.h !== undefined ? o.h - ground(x, y) : 0), grav: Math.max(4, o.grav ?? 5) }); }
   const [wx, wz] = W(x, y), g = (o.h ?? ground(x, y)) + (o.y0 ?? .4), C = hot(c, o.k ?? 1.7), spd = o.spd ?? 3, up = o.up ?? 2;
   for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = spd * (.3 + Math.random() * .7), r = (o.r || 0) * Math.sqrt(Math.random());
     P.add(wx + Math.cos(a) * r, g + Math.random() * (o.hr || 0), wz + Math.sin(a) * r, Math.cos(a) * s, up * (.4 + Math.random()), Math.sin(a) * s, Math.random() < .25 ? hot(0xffffff, 1.4) : C, (o.size ?? .35) * (.6 + Math.random() * .8), (o.life ?? .9) * (.6 + Math.random() * .6), o.grav ?? 5, o.drag ?? 1.5); }
 }
 function emitter(dur, rate, fn) { let t = 0, acc = 0; list.push(dt => { t += dt; acc += rate * dt; while (acc >= 1) { acc--; fn(t / dur); } return t < dur; }); }
 function light(x, y, c, power, dur, h = 2) { if (window.W3D) window.W3D.flash(x, y, c, power, dur * 1000, h); }
+// ===== Toon GPU particles: solid stylized shapes (puffs, shards, stars, rings), animated fully in the vertex shader =====
+const TOON_VS = `
+attribute vec4 aP; attribute vec4 aV; attribute vec4 aC; attribute vec4 aT;
+uniform float uTime; varying vec3 vN; varying vec3 vC; varying float vA; varying vec2 vUv;
+vec3 rotA(vec3 p, vec3 ax, float a){ float c=cos(a), s=sin(a); return p*c + cross(ax,p)*s + ax*dot(ax,p)*(1.-c); }
+void main(){
+  float age = uTime - aT.x, t = age / aT.y; vUv = uv;
+  if (t < 0. || t > 1.) { gl_Position = vec4(2.,2.,2.,1.); return; }
+  float sd = aT.w, sc = aT.z; vec3 c = aP.xyz; vA = 1.; vC = aC.rgb;
+#if K == 0
+  // puff: eased drift out + rise, pop in then shrink away
+  float k = 5.; c += aV.xyz * (1. - exp(-k * age)) / k; c.y += aV.w * age;
+  float g = t < .18 ? 1. - pow(1. - t / .18, 3.) : 1. - pow((t - .18) / .82, 1.6);
+  sc *= max(g, 0.);
+  vec3 p = position * sc; vN = normal; vec4 mv = modelViewMatrix * vec4(c + p, 1.);
+#elif K == 1
+  // shard: ballistic with bounce, spinning, shrink at end
+  c += aV.xyz * age; c.y -= .5 * aV.w * age * age; float gy = aP.w;
+  if (c.y < gy) c.y = gy + abs(c.y - gy) * .15;
+  vec3 ax = normalize(vec3(sin(sd*7.), cos(sd*3.), sin(sd*5.+1.)) + 1e-3); float a = sd * 6. + age * (8. + sd * 6.);
+  sc *= t > .7 ? 1. - (t - .7) / .3 : 1.;
+  vec3 p = rotA(position * sc, ax, a); vN = rotA(normal, ax, a); vec4 mv = modelViewMatrix * vec4(c + p, 1.);
+#elif K == 2
+  // star: camera-facing, pop with overshoot then shrink, slow spin
+  c += aV.xyz * age; c.y -= .5 * aV.w * age * age;
+  float g = t < .25 ? 1. + 2.7 * pow(t / .25 - 1., 3.) + 1.7 * pow(t / .25 - 1., 2.) : 1. - pow((t - .25) / .75, 2.);
+  float a = sd * 6.28 + age * (sd > .5 ? 3. : -3.); mat2 R = mat2(cos(a), sin(a), -sin(a), cos(a));
+  vec4 mv = modelViewMatrix * vec4(c, 1.); mv.xy += R * position.xy * sc * max(g, 0.); vN = vec3(0., 0., 1.);
+#else
+  // ring: flat on ground, expands fast, thins out
+  float g = 1. - pow(1. - t, 3.); vA = 1. - t; vec3 p = vec3(position.x, 0., -position.y) * sc * mix(.15, 1., g);
+  vN = vec3(0., 1., 0.); vec4 mv = modelViewMatrix * vec4(c + p, 1.);
+#endif
+  gl_Position = projectionMatrix * mv;
+}`;
+const TOON_FS = `
+varying vec3 vN; varying vec3 vC; varying float vA; varying vec2 vUv;
+void main(){
+#if K == 2
+  gl_FragColor = vec4(vC, 1.);
+#elif K == 3
+  gl_FragColor = vec4(vC, vA * vA);
+#else
+  vec3 n = normalize(vN); float d = dot(n, normalize(vec3(.45, .85, .3)));
+  float sh = d > .4 ? 1. : d > -.1 ? .8 : .62; float rim = pow(1. - abs(n.z), 3.) * .0;
+  gl_FragColor = vec4(vC * sh + rim, 1.);
+#endif
+}`;
+class Toon {
+  constructor(base, cap, K) {
+    const g = new THREE.InstancedBufferGeometry(); g.index = base.index; for (const k in base.attributes) g.setAttribute(k, base.attributes[k]);
+    this.cap = cap; this.i = 0; this.A = {};
+    for (const n of ['aP', 'aV', 'aC', 'aT']) { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); this.A[n] = a; }
+    for (let i = 0; i < cap; i++) this.A.aT.array[i * 4] = -1e4;
+    g.instanceCount = cap; this.u = { uTime: { value: 0 } };
+    const tr = K === 3;
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ defines: { K }, uniforms: this.u, vertexShader: TOON_VS, fragmentShader: TOON_FS, transparent: tr, depthWrite: !tr, side: K === 3 ? THREE.DoubleSide : THREE.FrontSide }));
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = tr ? 6 : K === 2 ? 11 : 7; this.dirty = false;
+  }
+  add(x, y, z, gy, vx, vy, vz, w, c, life, size, seed = Math.random()) {
+    const i = this.i, A = this.A; this.i = (i + 1) % this.cap;
+    A.aP.array.set([x, y, z, gy], i * 4); A.aV.array.set([vx, vy, vz, w], i * 4); A.aC.array.set([c.r, c.g, c.b, 1], i * 4); A.aT.array.set([this.u.uTime.value, life, size, seed], i * 4); this.dirty = true;
+  }
+  update(t) { this.u.uTime.value = t; if (this.dirty) { for (const k in this.A) this.A[k].needsUpdate = true; this.dirty = false; } }
+}
+let TP = null, TS = null, TST = null, TR = null, tTime = 0;
+function starGeo(pts, r1, r2) { const s = new THREE.Shape(); for (let i = 0; i <= pts * 2; i++) { const a = i / (pts * 2) * Math.PI * 2 + Math.PI / 2, r = i % 2 ? r2 : r1; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } return new THREE.ShapeGeometry(s); }
+function toonInit() {
+  TP = new Toon(new THREE.IcosahedronGeometry(1, 1), 700, 0);
+  TS = new Toon(new THREE.TetrahedronGeometry(1, 0), 700, 1);
+  TST = new Toon(starGeo(4, 1, .32), 500, 2);
+  TR = new Toon(new THREE.RingGeometry(.86, 1, 40, 1), 120, 3);
+  for (const t of [TP, TS, TST, TR]) scene.add(t.mesh);
+}
+const _tc = new THREE.Color(), WHITE = new THREE.Color(1, 1, 1);
+const tcol = (c, k = 1) => new THREE.Color(c).multiplyScalar(k);
+const rand = (a, b) => a + Math.random() * (b - a);
+// puffs: solid toon smoke balls
+function tPuff(x, y, c, n, o = {}) {
+  const [wx, wz] = W(x, y), g = ground(x, y), C = tcol(c, o.k ?? 1), sp = o.spd ?? 2.2, r0 = o.r ?? .25;
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = sp * rand(.4, 1);
+    TP.add(wx + Math.cos(a) * r0, g + (o.y0 ?? .5) + rand(-.1, .3), wz + Math.sin(a) * r0, g, Math.cos(a) * s, rand(.2, 1) * (o.up ?? 1.4), Math.sin(a) * s, o.rise ?? .6, Math.random() < .3 ? C.clone().lerp(WHITE, .35) : C, rand(.45, .75) * (o.life ?? 1), rand(.6, 1) * (o.size ?? .42)); }
+}
+function tShard(x, y, c, n, o = {}) {
+  const [wx, wz] = W(x, y), g = ground(x, y), C = tcol(c, o.k ?? 1), sp = o.spd ?? 3.5;
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = sp * rand(.4, 1);
+    TS.add(wx, g + (o.y0 ?? .6), wz, g + .05, Math.cos(a) * s, rand(.6, 1) * (o.up ?? 5), Math.sin(a) * s, o.grav ?? 16, i % 3 === 0 ? C.clone().lerp(WHITE, .5) : C, rand(.5, .8) * (o.life ?? 1), rand(.6, 1.2) * (o.size ?? .14)); }
+}
+function tStar(x, y, c, size, o = {}) {
+  const [wx, wz] = W(x, y), g = ground(x, y) + (o.h ?? .7);
+  TST.add(wx, g, wz, 0, 0, 0, 0, 0, tcol(c, o.k ?? 1.25), o.life ?? .22, size, o.seed ?? Math.random());
+}
+function tSparks(x, y, c, n, o = {}) {
+  const [wx, wz] = W(x, y), g = ground(x, y) + (o.h ?? .6), C = tcol(c, 1.3), sp = o.spd ?? 4;
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = sp * rand(.35, 1), r = (o.r || 0) * Math.sqrt(Math.random());
+    TST.add(wx + Math.cos(a) * r, g + rand(0, o.hr || 0), wz + Math.sin(a) * r, 0, Math.cos(a) * s, rand(.5, 1) * (o.up ?? 3.5), Math.sin(a) * s, o.grav ?? 9, Math.random() < .3 ? WHITE : C, rand(.35, .6) * (o.life ?? 1), rand(.6, 1) * (o.size ?? .16)); }
+}
+function tRing(x, y, c, r, o = {}) { const [wx, wz] = W(x, y); TR.add(wx, ground(x, y) + .08, wz, 0, 0, 0, 0, 0, tcol(c, o.k ?? 1.3), o.life ?? .35, r * 2); }
+const TOON = {
+  hit: o => { const s = o.s || 1, c = o.col ?? 0xffffff; tStar(o.x, o.y, c, .34 * s * (o.big ? 1.3 : 1), { h: o.h ?? .7, life: .18 }); tStar(o.x, o.y, 0xffffff, .2 * s * (o.big ? 1.3 : 1), { h: (o.h ?? .7) + .02, life: .14, k: 1.4 }); tSparks(o.x, o.y, c, o.big ? 5 : 3, { spd: 3, up: 2.5, size: .065, h: o.h ?? .7, life: .7 }); if (o.big) tRing(o.x, o.y, c, .35 * s, { life: .22 }); },
+  die: o => { const s = o.s || 1; tStar(o.x, o.y, 0xffffff, .42 * s, { h: .5, life: .16, k: 1.4 }); tPuff(o.x, o.y, 0xe9e2f2, Math.round(6 * Math.sqrt(s)), { size: .2 * s, spd: 1.6 * s, r: .12 * s, y0: .35, up: 1.1 }); tShard(o.x, o.y, o.col ?? 0xb197fc, Math.round(5 * Math.sqrt(s)), { size: .07 * s, spd: 2.6, up: 4.5 }); tSparks(o.x, o.y, 0xffd43b, 3, { spd: 2, up: 4, size: .08 }); tRing(o.x, o.y, 0xffffff, .5 * s, { life: .28, k: 1 }); },
+  boom: o => { const r = o.r || 1, c = o.col ?? 0xff8a30; tStar(o.x, o.y, 0xfff3b0, .8 * r, { h: .5, life: .18, k: 1.5 }); tPuff(o.x, o.y, c, Math.round(5 + r * 4), { size: .26 * r, spd: 2.2 * r, k: 1.25, y0: .35 }); tPuff(o.x, o.y, 0x6f6874, Math.round(3 + r * 3), { size: .3 * r, spd: 1.4 * r, up: 1.8, rise: 1, life: 1.4, k: .9, y0: .4 }); tShard(o.x, o.y, 0x5c4a3e, Math.round(4 + r * 3), { spd: 3.5 * r, up: 6, size: .08 }); tSparks(o.x, o.y, 0xffc94d, 6, { spd: 4.5 * r, up: 4, size: .08 }); tRing(o.x, o.y, c, .9 * r, { life: .35 }); },
+  puff: o => tPuff(o.x, o.y, o.col ?? 0xffffff, o.n || 6, o),
+  sparks: o => tSparks(o.x, o.y, o.col ?? 0xffe066, o.n || 8, o),
+  tring: o => tRing(o.x, o.y, o.col ?? 0xffffff, o.r || 1, o),
+};
 // ---------- spell-level effects ----------
 const KINDS = {
   circle: o => decal(o.x, o.y, TX.magic, o.col, o.r * 2.4, o.dur || 1.2, { spin: o.spin ?? 1.4, grow: .3, alpha: .75 }),
@@ -173,10 +280,37 @@ const KINDS = {
   shock: o => { qq('spark', o.x, o.y, { col: o.col, s: Math.max(.8, o.r * .5) }); qq('smoke', o.x, o.y, { col: 0xb0a49c, bright: 1, s: .8 }); for (let i = 0; i < 3; i++) setTimeout(() => KINDS.ring({ x: o.x, y: o.y, col: i ? 0xffffff : o.col, r: o.r * (1 + i * .3), dur: .5 }), i * 90); burst(o.x, o.y, o.col, 36, { spd: 6, up: 2.5, life: .7, size: .35, r: .4 }); if (o.crack) decal(o.x, o.y, TX.crack, o.col, o.r * 2.4, 1.6, { spin: 0, grow: .95, k: 1.1 }); light(o.x, o.y, o.col, 8, .45); },
   global: o => { const c2 = o.col2 || 0xffb000; qq('flare', o.x, o.y, { col: c2, s: 2.2, h: 1 }); qq('star', o.x, o.y, { col: c2, s: 2, h: 1 }); qq('rise', o.x, o.y, { col: c2, s: 1.6, dur: 1.2, h: .1 }); pillar(o.x, o.y, c2, 1.6, 14, 1.8); decal(o.x, o.y, TX.magic, c2, 9, 2, { spin: 1, grow: .2, alpha: .8 }); KINDS.ring({ x: o.x, y: o.y, col: c2, r: 4.5, dur: .8 }); light(o.x, o.y, c2, 9, 1.4, 5);
     if (o.view) emitter(1.6, 140, () => { const x = o.view.x + (Math.random() - .5) * o.view.w, y = o.view.y + (Math.random() - .5) * o.view.h, [tx, tz] = W(x, y); P.add(tx, ground(x, y) + 8, tz, 0, -9, 0, hot(Math.random() < .6 ? (o.col2 || 0xffb000) : o.col, 1.3), .4, .9, 0, 0); }); },
-  hit: o => { qq('hit', o.x, o.y, { col: o.col, h: o.h ?? .7, s: o.s || 1 }); if (o.big) qq('hitstar', o.x, o.y, { col: o.col, h: o.h ?? .7 }); },
+
   smoke: o => { qq('smoke', o.x, o.y, { col: o.col || 0x8a7aa8, bright: 1, s: .7 }); KINDS.smoke0(o); }, smoke0: o => burst(o.x, o.y, o.col || 0x8a7aa8, 22, { spd: 1.5, up: 1, grav: -.6, life: 1.2, size: 1, k: .7, drag: 2 }),
 };
 
+TOON.hproj = o => {
+  const [ax, az] = W(o.x1, o.y1), [bx, bz] = W(o.x2, o.y2), ay = ground(o.x1, o.y1) + 1.05, by = ground(o.x2, o.y2) + .6, dur = o.dur || .16, C = tcol(o.col, 1.6);
+  const m = new THREE.Mesh(new THREE.SphereGeometry(.16, 10, 8), new THREE.MeshBasicMaterial({ color: C })); const core = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6), new THREE.MeshBasicMaterial({ color: tcol(0xffffff, 1.8) })); core.renderOrder = 9; m.add(core); m.renderOrder = 8; scene.add(m);
+  let t = 0, acc = 0; m.position.set(ax, ay, az);
+  list.push(dt => { t += dt; const u = Math.min(1, t / dur); m.position.set(ax + (bx - ax) * u, ay + (by - ay) * u + Math.sin(u * Math.PI) * .25, az + (bz - az) * u);
+    acc += dt; while (acc > .012) { acc -= .012; TST.add(m.position.x, m.position.y, m.position.z, 0, 0, 0, 0, 0, C, .16, .2); }
+    if (u >= 1) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); core.geometry.dispose(); core.material.dispose(); if (!o.noHit) TOON.hit({ x: o.x2, y: o.y2, col: o.col, h: .6, big: o.big }); return false; } return true; });
+};
+TOON.slash = o => {
+  // melee: flat crescent swoosh around the hero toward the target
+  const [ax, az] = W(o.x1, o.y1), [bx, bz] = W(o.x2, o.y2), a0 = Math.atan2(bz - az, bx - ax), g = ground(o.x1, o.y1) + .7;
+  const geo = new THREE.RingGeometry(.9, 1.5, 24, 1, -1.1, 2.2), mat = new THREE.MeshBasicMaterial({ color: tcol(o.col ?? 0xffffff, 1.5), transparent: true, side: THREE.DoubleSide, depthWrite: false });
+  const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.rotation.z = -a0; m.position.set(ax, g, az); m.renderOrder = 9; scene.add(m);
+  let t = 0; list.push(dt => { t += dt; const u = t / .2; m.rotation.z = -a0 + (u - .5) * 1.6; m.scale.setScalar(.8 + u * .4); mat.opacity = 1 - u * u; if (u >= 1) { scene.remove(m); geo.dispose(); mat.dispose(); return false; } return true; });
+};
+TOON.arc = o => {
+  const pts = []; o.pts.forEach(([x, y], i) => { const [wx, wz] = W(x, y), g = ground(x, y) + (i ? .7 : (o.h0 || 2)); const v = new THREE.Vector3(wx, g, wz);
+    if (i) { const a = pts[pts.length - 1]; for (let k = 1; k < 4; k++) pts.push(a.clone().lerp(v, k / 4).add(new THREE.Vector3((Math.random() - .5) * .5, (Math.random() - .5) * .4, (Math.random() - .5) * .5))); TOON.hit({ x, y, col: 0xffe066, h: .7 }); }
+    pts.push(v); });
+  if (pts.length < 2) return;
+  for (let pass = 0; pass < 2; pass++) {
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0), pts.length * 3, pass ? .035 : .09, 4), new THREE.MeshBasicMaterial({ color: pass ? tcol(0xffffff, 2) : tcol(0xffd43b, 1.8), transparent: true, depthWrite: false }));
+    tube.renderOrder = 8 + pass; scene.add(tube); let t = 0;
+    list.push(dt => { t += dt; tube.material.opacity = t < .06 ? 1 : Math.max(0, 1 - (t - .06) / .16); if (t > .22) { scene.remove(tube); tube.geometry.dispose(); tube.material.dispose(); return false; } return true; });
+  }
+};
+Object.assign(KINDS, TOON);
 // ---------- 3D tower projectiles ----------
 let PJ = null;
 function projKit() {
@@ -208,17 +342,18 @@ KINDS.proj = o => {
     if (o.t === 2 || o.t === 1) m.rotation.x += dt * 10;
     if (trail && P) P.add(cur.x, cur.y, cur.z, 0, .3, 0, hot(o.t === 6 ? 0xff9a3d : o.t === 4 ? 0xbfefff : 0xc7b2ff, 1.6), .28, .35, 0, 0);
     prev.copy(cur);
-    if (u >= 1) { scene.remove(m); if (o.t === 1 || o.t === 2) { qq('flare', o.x2, o.y2, { col: 0xffb060, s: .6, h: .5 }); qq('smoke', o.x2, o.y2, { col: 0xb0a49c, bright: 1, s: .45 }); } else qq('hit', o.x2, o.y2, { col: o.t === 4 ? 0xbfefff : o.t === 6 ? 0xff9a3d : 0xfff0c0, h: .5 }); return false; }
+    if (u >= 1) { scene.remove(m); if (o.t === 1 || o.t === 2) TOON.boom({ x: o.x2, y: o.y2, r: o.t === 2 ? .6 : .42, col: 0xff9a3d }); else TOON.hit({ x: o.x2, y: o.y2, col: o.t === 4 ? 0x9fe8ff : o.t === 6 ? 0xff8a3d : o.t === 9 ? 0xb197fc : 0xffe9a0, h: .5, big: o.t === 6 || o.t === 9 }); return false; }
     return true;
   });
 };
 
 let QF = null; const qq = (k, x, y, o) => { if (QF) QF.qfx(k, x, y, o); };
-export function vfxInit(s, cam, r) { scene = s; camera = cam; renderer = r; makeTextures(); P = new Particles(2400); import('./qfx.js?v=12').then(m => { QF = m; m.qInit(scene, ground); }).catch(e => console.warn('quarks off', e)); }
+export function vfxInit(s, cam, r) { scene = s; camera = cam; renderer = r; makeTextures(); toonInit(); P = new Particles(2400); import('./qfx.js?v=12').then(m => { QF = m; m.qInit(scene, ground); }).catch(e => console.warn('quarks off', e)); }
 export function vfxGround(fn) { ground = fn; if (QF) QF.qGround(fn); }
 export function vfx(kind, o) { try { KINDS[kind] && KINDS[kind](o); } catch (e) { console.warn('vfx', kind, e); } }
 export function vfxUpdate(dt, view) {
   if (QF) QF.qUpdate(dt);
+  tTime += dt; for (const T of [TP, TS, TST, TR]) T && T.update(tTime);
   const cur = list; list = []; const keep = cur.filter(f => f(dt)); list = keep.concat(list);
   const pxPerUnit = renderer.domElement.height / Math.max(.001, camera.top - camera.bottom);
   P.update(dt, pxPerUnit);
