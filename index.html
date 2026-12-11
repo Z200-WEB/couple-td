@@ -374,6 +374,22 @@ button:active:not(:disabled){transform:translateY(2px) scale(.9);transition-dura
   #lobby .fport{width:80px;height:86px}
   #lobby .fname{font-size:18px}
 }
+
+/* v40 shop */
+.shopg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:7px;padding:4px}
+.shi{display:grid;grid-template-columns:34px 1fr auto;grid-template-rows:auto auto auto;align-items:center;text-align:left;gap:0 6px;padding:8px;border-radius:14px;background:#ffffff14;min-height:62px}
+.shi .se{grid-row:1/span 3;font-size:24px}.shi b{font-size:12.5px;color:#fff}.shi small{grid-column:2/span 2;font-size:10px;color:#d9d3ff;line-height:1.25}
+.shi .pips{grid-column:2;font-style:normal;font-size:9px;color:#ffd36b;letter-spacing:1px}.shi em{grid-column:3;grid-row:1;font-style:normal;font-size:11px;color:#ffe08a}
+.shi.mx{opacity:.55}.shi.poor em{color:#ff8a8a}
+/* v40 spell cards */
+#portPick{position:absolute;top:2px;right:2px;font-size:15px;font-weight:900;color:#fff;background:#ff5d8f;border-radius:10px;padding:1px 5px;-webkit-text-stroke:0;animation:pulse .5s infinite alternate;box-shadow:0 0 10px #ff5d8f}
+#port{cursor:pointer}
+.sp .slv{position:absolute;top:3px;right:4px;font-style:normal;font-size:9.5px;font-weight:900;color:#fff;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;z-index:2}
+.sp.empty{opacity:.55;background:radial-gradient(circle at 50% 30%,#2b3166,#161a3c)}.sp.empty .e{font-size:24px;color:#c9c3ff}
+.cardx.spc .ce .spi{width:58px;height:58px;display:block;margin:0 auto}
+.cardx.spc small{font-size:10.5px;line-height:1.35}
+.cardx.cult{box-shadow:0 0 0 3px #ffd36b,0 0 26px #ffbf47aa;animation:glow 1.2s infinite}
+.cardlater{margin-top:6px;padding:8px 18px;border-radius:14px;background:#ffffff22;color:#fff;font-size:13px;grid-column:1/-1}
 </style>
 </head>
 <body>
@@ -443,7 +459,7 @@ button:active:not(:disabled){transform:translateY(2px) scale(.9);transition-dura
     <div style="flex:1"></div>
     <div class="side">
       <canvas id="mini"></canvas>
-      <div class="ibs"><button class="ib" id="bSpeed"></button><button class="ib" id="bGift"></button><button class="ib" id="bEmo">😘</button><button class="ib" id="bMute"></button></div>
+      <div class="ibs"><button class="ib" id="bShop">🏪</button><button class="ib" id="bSpeed"></button><button class="ib" id="bGift"></button><button class="ib" id="bEmo">😘</button><button class="ib" id="bMute"></button></div>
       <div class="pill hide" id="hPart"></div>
     </div>
   </div>
@@ -453,14 +469,14 @@ button:active:not(:disabled){transform:translateY(2px) scale(.9);transition-dura
   <button id="follow"></button>
   <button id="bReady" class="gold">▶ スタート</button>
   <div id="dock" class="panel">
-    <div id="port"><img id="portImg"><b id="portLv">Lv1</b><i id="portXp"></i></div>
+    <div id="port"><img id="portImg"><b id="portLv">Lv1</b><i id="portXp"></i><span id="portPick" class="hide">🃏</span></div>
     <div id="spells"></div>
   </div>
 </div>
 <div id="sheet" class="hide panel"></div>
 <div id="emoBox" class="hide panel"></div>
 <div id="over" class="hide"><div class="box panel" id="overBox"></div></div>
-<div id="cards" class="hide"><div class="ch">🃏 カードを 1まい えらんでね</div><div id="cardRow"></div><div id="cardWait" class="hide"></div></div>
+<div id="cards" class="hide"><div class="ch">🃏 まほうを 1つ えらんでね</div><div id="cardRow"></div><div id="cardWait" class="hide"></div></div>
 <div id="toast"></div>
 <div id="combo"></div>
 <div id="finger">👆</div>
@@ -468,14 +484,14 @@ button:active:not(:disabled){transform:translateY(2px) scale(.9);transition-dura
 
 <script>(function(){var n=0;window.__err=function(m){try{if(n++>4)return;var d=document.getElementById('errbox');if(!d){d=document.createElement('div');d.id='errbox';d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:99999;max-width:70vw;background:rgba(40,20,40,.85);color:#ffd6e7;font:11px/1.3 monospace;padding:6px 8px;border-radius:8px;pointer-events:auto';d.onclick=function(){d.remove()};document.body.appendChild(d)}d.textContent='⚠ '+String(m).slice(0,160);localStorage.setItem('ctd-lasterr',String(m).slice(0,300));setTimeout(function(){d&&d.remove()},9000)}catch(e){}};window.addEventListener('error',function(e){window.__err((e.message||'error')+' @'+(e.filename||'').split('/').pop()+':'+e.lineno)});window.addEventListener('unhandledrejection',function(e){window.__err('promise: '+(e.reason&&e.reason.message||e.reason))})})();</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three.quarks":"https://cdn.jsdelivr.net/npm/three.quarks@0.15.7/dist/three.quarks.esm.min.js","quarks.core":"https://cdn.jsdelivr.net/npm/quarks.core@0.15.7/dist/quarks.core.esm.js"}}</script>
-<script type="module" src="world3d.js?v=39"></script>
+<script type="module" src="world3d.js?v=40"></script>
 <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js"></script>
 <script src="mapgen.js?v=28"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script src="icons.js?v=12"></script>
 <script src="spglyph.js?v=2"></script>
 <script src="sound.js?v=14"></script>
-<script src="game.js?v=37"></script>
+<script src="game.js?v=40"></script>
 <script>
 document.getElementById('bSpeed').innerHTML = gi('fast');
 document.getElementById('bGift').innerHTML = gi('gift');

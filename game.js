@@ -48,7 +48,46 @@ const HEROES = {
 const ELC = { fire: 0xff6b3d, ice: 0x74c0fc, wind: 0x38d9a9, stone: 0xc0895e, light: 0xffd43b, dark: 0x9775fa };
 const ELN = { fire: 'ほのお', ice: 'こおり', wind: 'かぜ', stone: 'いわ', light: 'ひかり', dark: 'やみ' };
 const HKEYS = Object.keys(HEROES);
+const EE = { fire: '🔥', ice: '❄️', wind: '🌪️', stone: '🪨', light: '✨', dark: '🌑' };
 const LOVE = { n: 'ラブパワー', e: '💞' };
+// ---- v40 spell cards: 18 basic spells (3 per element). Level-ups give a pick of 3 cards; the same spell 4 times = its ULTIMATE ----
+HEROES.shino.sp.push({ n: 'エクスプロージョン', e: '💥', lv: 99, cd: 60, k: 'nuke', dl: 1.9, r: 3.9, d: 2000, burn: 60, stun: 1.2, kb: 6, col: 0xff4422 });
+const SPL = { // id: [hero whose spell it is, slot, ultimate: a slot number = that hero's ★ ult, or [name, emoji] = a powered-up form]
+  f0: ['shino', 0, 5], f1: ['shino', 1, ['ほむらの大牙', '🐺']], f2: ['shino', 2, ['インフェルノ', '🔥']],
+  i0: ['shiro', 0, ['氷河の牙', '🧊']], i1: ['shiro', 1, 4], i2: ['shiro', 2, ['ダイヤモンドダスト', '💎']],
+  w0: ['mike', 0, ['千の風刃', '🌪️']], w1: ['mike', 1, 4], w2: ['mike', 2, ['神風', '💨']],
+  s0: ['taro', 0, ['大地割り', '⛰️']], s1: ['taro', 1, ['アースピラーズ', '🗿']], s2: ['taro', 2, 4],
+  l0: ['momo', 0, ['女神の祝福', '👼']], l1: ['momo', 1, ['聖域', '🛡️']], l2: ['momo', 3, 4],
+  d0: ['kuro', 0, ['影千本', '🗡️']], d1: ['kuro', 1, ['影の軍勢', '👥']], d2: ['kuro', 2, 4],
+};
+const SPIDS = Object.keys(SPL), MAXSL = 5, MAXLV = 25, START_SP = { shino: 'f0', shiro: 'i0', mike: 'w0', taro: 's0', momo: 'l2', kuro: 'd0' };
+const spEl = id => HEROES[SPL[id][0]].el;
+// what a slot casts at a level → { def (scaled numbers), h, s (whose VFX), u (ultimate), big (★), n, e, lv }
+function spAt(id, lv) {
+  const [hk, s, ult] = SPL[id], base = HEROES[hk].sp[s];
+  if (lv >= 4 && typeof ult === 'number') { const d = HEROES[hk].sp[ult]; return { def: { ...d, cd: Math.max(d.cd, 45) }, h: hk, s: ult, u: 1, big: 1, n: d.n, e: d.e, lv, col: d.col }; }
+  const k = [1, 1, 1.4, 1.85, 3][lv], g = [1, 1, 1.2, 1.4, 1.75][lv], def = { ...base };
+  for (const a of ['d', 'dps']) if (def[a]) def[a] = Math.round(def[a] * k);
+  for (const a of ['r', 'len', 'w']) if (def[a]) def[a] = +(def[a] * g).toFixed(2);
+  if (def.c) def.c = def.k === 'heal' ? def.c + (lv - 1) * 2 : def.k === 'clone' ? (lv >= 4 ? 10 : def.c) : Math.round(def.c * g * (lv >= 3 ? 1.2 : 1));
+  if (def.t) def.t = +(def.t * (1 + .25 * (lv - 1))).toFixed(1);
+  if (def.stun) def.stun = +(def.stun * (1 + .2 * (lv - 1))).toFixed(1);
+  if (lv >= 4) def.cd = Math.max(30, Math.round(def.cd * 1.8));
+  const u = lv >= 4 ? 1 : 0; return { def, h: hk, s, u, big: 0, n: u ? ult[0] : base.n, e: u ? ult[1] : base.e, lv, col: base.col };
+}
+// card codes: 'n:f1' new spell, 'u:f1' level up, 'g' gold (when nothing is left to take)
+function rollSpellCards(h) {
+  const el = HEROES[h.k].el, have = new Set(h.sl.map(o => o.id)), c = [];
+  for (const o of h.sl) if (o.lv < 4) c.push(['u:' + o.id, spEl(o.id) === el ? 2.2 : 1.5]);
+  if (h.sl.length < MAXSL) for (const id of SPIDS) if (!have.has(id)) c.push(['n:' + id, spEl(id) === el ? 1.6 : .8]);
+  const out = []; while (out.length < 3 && c.length) { let t = c.reduce((a, x) => a + x[1], 0) * Math.random(), i = 0; while (i < c.length - 1 && (t -= c[i][1]) > 0) i++; out.push(c.splice(i, 1)[0][0]); }
+  if (!out.length) out.push('g'); return out;
+}
+function cardInfo(card, h) { // for the UI: { id, lv (after taking), A }
+  if (card === 'g') return { g: 1 };
+  const [t, id] = card.split(':'), cur = h && h.sl.find(o => o.id === id), lv = t === 'u' ? (cur ? cur.lv + 1 : 2) : 1;
+  return { id, lv, t, A: spAt(id, lv) };
+}
 
 const TW = [
   { n: 'アローやぐら', cost: 50, r: 2.8, d: 9, rt: .55, air: 1, arrow: 1, col: 0xffd8a8, desc: 'はやうち・1たいずつ', b: ['3れんや', 'つらぬきや（よろいOK）'] },
@@ -98,7 +137,7 @@ const hpMul = w => HPK * D().hp * ((STAGES[STAGE] || {}).hp || 1) * (1 + .12 * (
 let INFL = .04;
 const twCost = t => Math.round(TW[t].cost * (1 + INFL * ((S && S.towers && S.towers.length) || 0)));
 const upCost = tw => Math.round(TW[tw.t].cost * .75 * tw.lv);
-const xpNeed = lv => Math.round(30 * Math.pow(lv, 1.55));
+const xpNeed = lv => Math.round(20 * Math.pow(lv, 1.2));
 const PORTN = w => w < 4 ? 1 : w < 8 ? 2 : w < 13 ? 3 : w < 19 ? 4 : w < 26 ? 5 : 6;
 const PORD = [0, 3, 1, 4, 2, 5];
 
@@ -247,6 +286,30 @@ function rollCards(n = 3) {
   }
   return out;
 }
+// ---- v40 tower shop (replaces the wave cards): spend coins on upgrades that last the whole stage ----
+const SHOP = [
+  ...TW.map((B, i) => ({ id: 't' + i, e: TWE[i], n: B.n + 'きょうか', d: `${B.n} +35%`, max: 3, c0: 140, f: m => m.type[i] += .35, tw: i })).filter(x => x.tw !== 7 && x.tw !== 8),
+  { id: 'atk', e: '⚔️', n: 'ぶきみがき', d: 'ぜんぶのタワー こうげき +12%', max: 5, c0: 160, f: m => m.tdmg += .12 },
+  { id: 'spd', e: '⏩', n: 'はやうち', d: 'こうげきそくど +10%', max: 5, c0: 160, f: m => m.tspd += .1 },
+  { id: 'rng', e: '🔭', n: 'ぼうえんきょう', d: 'しゃてい +0.25', max: 3, c0: 180, f: m => m.trng += .25 },
+  { id: 'crit', e: '💥', n: 'かいしん', d: '7%で ダメージ 2ばい', max: 3, c0: 200, f: m => m.crit += .07 },
+  { id: 'splash', e: '💣', n: 'おおばくはつ', d: 'ばくはつ はんい +25%', max: 3, c0: 180, f: m => m.splash += .25 },
+  { id: 'chain', e: '🌩️', n: 'れんさ', d: 'いかずち +1たい', max: 3, c0: 180, f: m => m.chain += 1 },
+  { id: 'slow', e: '🐌', n: 'ねばねばだん', d: 'こうげきが すこし おそくする', max: 3, c0: 200, f: m => m.slow = Math.min(.4, m.slow + .1) },
+  { id: 'burn', e: '🔥', n: 'ひのこ', d: 'こうげきが もやす +4', max: 3, c0: 160, f: m => m.burn += 4 },
+  { id: 'air', e: '🪁', n: 'たいくうレーダー', d: 'そらのてき +30%', max: 3, c0: 150, f: m => m.air += .3 },
+  { id: 'boss', e: '👑', n: 'ボスキラー', d: 'ボス・つよいてき +25%', max: 3, c0: 200, f: m => m.boss += .25 },
+  { id: 'wall', e: '🧱', n: 'がんじょうなかべ', d: 'かべHP +40%', max: 3, c0: 140, f: m => m.whp += .4 },
+  { id: 'trap', e: '🪤', n: 'わなのたつじん', d: 'わな ダメージ +50%', max: 3, c0: 120, f: m => m.trap += .5 },
+  { id: 'hero', e: '🦸', n: 'ヒーローのきあい', d: 'ヒーロー こうげき +20%', max: 5, c0: 160, f: m => m.hdmg += .2 },
+  { id: 'cd', e: '⏳', n: 'まほうのしずく', d: 'まほう CD -8%', max: 4, c0: 220, f: m => m.cd = Math.min(.4, m.cd + .08) },
+  { id: 'gold', e: '💰', n: 'おたからハンター', d: 'てきのコイン +12%', max: 3, c0: 150, f: m => m.gold += .12 },
+  { id: 'xp', e: '📚', n: 'しゅぎょう', d: 'けいけんち +30%', max: 3, c0: 150, f: m => m.xp += .3 },
+  { id: 'heart', e: '💖', n: 'おしろのしゅうり', d: 'おしろ ❤️ +4', max: 99, c0: 200, rep: 1, now: () => S.hearts = Math.min(40, S.hearts + 4) },
+];
+const SHOPK = Object.fromEntries(SHOP.map(x => [x.id, x]));
+const shopCost = (it, lv) => it.rep ? it.c0 + lv * 60 : Math.round(it.c0 * .7 * Math.pow(1.55, lv));
+function rebuildMods() { const m = newMods(); for (const [id, lv] of Object.entries(S.shop || {})) { const it = SHOPK[id]; if (it && it.f) for (let i = 0; i < lv; i++) it.f(m); } S.mods = m; }
 function applyCard(id, p, load) { const c = CARD[id]; if (!c) return; if (c.f) c.f(S.mods); if (c.now && !load) c.now(p); }
 
 // ---------------- state ----------------
@@ -260,11 +323,11 @@ function heroStart(i) {
   const o = i ? ring[ring.length - 1] : ring[0];
   return o ? { x: o.x, y: o.y } : { x: i ? 1.5 : -1.5, y: 1 };
 }
-function newHero(k, x, y) { return { k, x, y, lv: 1, xp: 0, cds: [0, 0, 0, 0, 0], cd: 0, f: 'down', fl: 0, a: 0, atkT: 0, mvT: 0 }; }
+function newHero(k, x, y) { return { k, x, y, lv: 1, xp: 0, sl: [{ id: START_SP[k], lv: 1 }], pk: 0, off: null, cds: [0, 0, 0, 0, 0], cd: 0, f: 'down', fl: 0, a: 0, atkT: 0, mvT: 0 }; }
 function freshState(heroKeys) {
   return { wave: 0, status: 'build', hearts: 20, gold: heroKeys.map(() => role === 'solo' ? 650 : 450), towers: [], walls: [], traps: [], enemies: [], spawn: [], spawnT: 0,
     heroes: heroKeys.map((k, i) => { const p = heroStart(i); return newHero(k, p.x, p.y); }), shieldT: 0, buffT: 0, ready: [0, 0], speed: 1,
-    love: { usedW: -99, p: [-99, -99] }, time: 0, solo: role === 'solo', stage: STAGE, maxw: STAGES[STAGE].waves, mods: newMods(), cards: [], offer: [null, null], picked: [1, 1], zones: [], clones: [], pend: [], wt: 1, diff: diffKey, slowT: 0, np: 1 };
+    love: { usedW: -99, p: [-99, -99] }, time: 0, solo: role === 'solo', stage: STAGE, maxw: STAGES[STAGE].waves, mods: newMods(), shop: {}, cards: [], offer: [null, null], picked: [1, 1], zones: [], clones: [], pend: [], wt: 1, diff: diffKey, slowT: 0, np: 1 };
 }
 function fx(o) { fxq.push(o); if (scene) scene.fx(o); }
 function msg(p, s) { fx({ k: 'msg', p, s }); }
@@ -328,6 +391,7 @@ function startWave() {
 }
 function endWave() {
   const bonus = 20 + S.wave * 3; addGold(bonus);
+  S.hearts = Math.min(40, S.hearts + 2); // v40: the castle mends a little after every wave (the wave cards used to do this)
   for (const t of S.towers) {
     const s = t.s; let g = s.gold || 0;
     if (s.bank) g += Math.min(80, Math.floor(S.gold[t.own] * .1));
@@ -341,7 +405,7 @@ function endWave() {
   S.status = S.wave >= MAXW() ? 'win' : 'build';
   if (S.status === 'win') saveStars();
   S.zones = []; S.clones = []; S.pend = [];
-  if (S.status === 'build') { S.offer = S.heroes.map(() => rollCards()); S.picked = S.heroes.map(() => 0); }
+  if (S.status === 'build') { S.offer = S.heroes.map(() => null); S.picked = S.heroes.map(() => 1); }
   relink();
   saveGame();
 }
@@ -349,9 +413,9 @@ function repairAll() { for (const t of S.towers) t.hp = t.max = towerMax(t); for
 function saveGame() {
   if (role === 'guest') return;
   try {
-    localStorage.setItem('ctd6-save', JSON.stringify({ stage: S.stage, cards: S.cards, diff: S.diff, wave: S.wave, hearts: S.hearts, gold: S.gold, solo: S.solo,
+    localStorage.setItem('ctd6-save', JSON.stringify({ stage: S.stage, cards: S.cards, shop: S.shop || {}, diff: S.diff, wave: S.wave, hearts: S.hearts, gold: S.gold, solo: S.solo,
       towers: S.towers.map(t => [t.t, t.q, t.r, t.lv, t.br, t.own, t.spent]), walls: S.walls.map(w => [w.q, w.r, w.lv, w.own, w.spent]), traps: S.traps.map(p => [p.t, p.q, p.r, p.lv, p.own, p.spent]),
-      heroes: S.heroes.map(h => [h.k, h.lv, h.xp]) }));
+      heroes: S.heroes.map(h => [h.k, h.lv, h.xp, h.sl, h.pk || 0]) }));
   } catch (e) {}
 }
 function loadSave() { try { return JSON.parse(localStorage.getItem('ctd6-save')); } catch (e) { return null; } }
@@ -396,15 +460,14 @@ function bestTarget(h, R) {
 }
 
 // ---------------- heroes ----------------
-function heroStats(h) { const A = HEROES[h.k].atk, L = h.lv; return { ...A, d: A.d * (1 + .22 * (L - 1)) * (1 + S.wave * .02), r: A.r + .05 * (L - 1), rt: A.rt * (1 - .025 * (L - 1)), multi: A.splash ? 1 : (A.multi || 1) + (L >= 4 ? 1 : 0) + (L >= 8 ? 1 : 0), kb: A.splash ? 3.2 : 1.8 }; }
+function heroStats(h) { const A = HEROES[h.k].atk, L = h.lv <= 10 ? h.lv : 10 + (h.lv - 10) * .35; return { ...A, d: A.d * (1 + .22 * (L - 1)) * (1 + S.wave * .02), r: A.r + .05 * (L - 1), rt: A.rt * (1 - .025 * (L - 1)), multi: A.splash ? 1 : (A.multi || 1) + (L >= 4 ? 1 : 0) + (L >= 8 ? 1 : 0), kb: A.splash ? 3.2 : 1.8 }; }
 function gainXp(amount, killer) {
   S.heroes.forEach((h, i) => {
-    if (h.lv >= 10) return;
+    if (h.lv >= MAXLV) return;
     h.xp += amount * (i === killer ? 1.5 : 1);
-    while (h.lv < 10 && h.xp >= xpNeed(h.lv)) {
-      h.xp -= xpNeed(h.lv); h.lv++;
-      const sp = HEROES[h.k].sp.find(s => s.lv === h.lv);
-      fx({ k: 'lvup', p: i, lv: h.lv, sp: sp ? `${sp.e} ${sp.n}` : '' });
+    while (h.lv < MAXLV && h.xp >= xpNeed(h.lv)) {
+      h.xp -= xpNeed(h.lv); h.lv++; h.pk = (h.pk || 0) + 1; if (!h.off) h.off = rollSpellCards(h);
+      fx({ k: 'lvup', p: i, lv: h.lv, sp: '🃏' });
     }
   });
 }
@@ -433,17 +496,17 @@ function knock(from, list, k) {
 function castSpell(p, slot) {
   const h = S.heroes[p]; if (!h) return;
   if (slot === 5) return castLove(p);
-  const sp = HEROES[h.k].sp[slot]; if (!sp) return;
-  if (h.lv < sp.lv) return msg(p, `Lv${sp.lv}でつかえるよ`);
+  const so = h.sl && h.sl[slot]; if (!so) return;
+  const A = spAt(so.id, so.lv), sp = A.def, own = spEl(so.id) === HEROES[h.k].el;
   if (h.cds[slot] > 0) return;
   if (S.status !== 'wave' && !['heal', 'shield'].includes(sp.k)) return msg(p, 'Waveちゅうだけ つかえるよ');
-  const m = (1 + .06 * S.wave) * SPK;
+  const m = (1 + .06 * S.wave) * SPK * (own ? 1.2 : 1);
   let tg = sp.self ? { x: h.x, y: h.y } : (bestTarget(h, 8) || null);
   if (!tg && (['nuke', 'rain', 'beam', 'pull', 'zone', 'chain'].includes(sp.k) || (sp.k === 'freeze' && sp.r))) return msg(p, 'ちかくに てきがいないよ');
   const src = { spell: 1, hero: p };
-  const f = { k: 'spell', h: h.k, s: slot, p, hx: r2(h.x), hy: r2(h.y), x: tg ? r2(tg.x) : r2(h.x), y: tg ? r2(tg.y) : r2(h.y) };
+  const f = { k: 'spell', h: A.h, s: A.s, lv: so.lv, u: A.u, hero: h.k, r: sp.r, len: sp.len, w: sp.w, p, hx: r2(h.x), hy: r2(h.y), x: tg ? r2(tg.x) : r2(h.x), y: tg ? r2(tg.y) : r2(h.y) };
   switch (sp.k) {
-    case 'nuke': { const ne = enemiesNear(tg, sp.r); for (const e of ne) { hurt(e, sp.d * m, src); affect(e, { stun: sp.stun, burn: sp.burn }); } if (sp.kb) knock(tg, ne, sp.kb); break; }
+    case 'nuke': { if (sp.dl) { S.pend.push({ t: S.time + sp.dl, x: tg.x, y: tg.y, r: sp.r, d: sp.d * m, burn: sp.burn, stun: sp.stun, kb: sp.kb, p }); break; } const ne = enemiesNear(tg, sp.r); for (const e of ne) { hurt(e, sp.d * m, src); affect(e, { stun: sp.stun, burn: sp.burn }); } if (sp.kb) knock(tg, ne, sp.kb); break; }
     case 'rain': for (let i = 0; i < sp.c; i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * sp.r; const px = tg.x + Math.cos(a) * r, py = tg.y + Math.sin(a) * r; S.pend.push({ t: S.time + (sp.big ? .7 : .25) + i * (sp.big ? .16 : .09), x: px, y: py, r: sp.big ? 1.2 : .8, d: sp.d * m, slow: sp.slow, burn: sp.burn, p }); (f.pts = f.pts || []).push([r2(px), r2(py)]); } f.c = sp.c; break;
     case 'beam': {
       const dx = tg.x - h.x, dy = tg.y - h.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
@@ -468,8 +531,8 @@ function castSpell(p, slot) {
       f.pts = pts; break;
     }
   }
-  h.cds[slot] = sp.cd * (1 - S.mods.cd); h.atkT = .5;
-  if (slot === 4) { S.slowT = .9; fx({ k: 'cutin', h: h.k, s: slot, p }); }
+  h.cds[slot] = sp.cd * (1 - S.mods.cd) * (own ? .85 : 1); h.atkT = .5;
+  if (A.u) { S.slowT = .9; fx({ k: 'cutin', h: A.h, s: A.s, n: A.n, e: A.e, col: A.col, hero: h.k, p }); }
   fx(f);
 }
 function castLove(p) {
@@ -593,7 +656,7 @@ function step(dt) {
   // zones & pending hits
   for (const z of S.zones) for (const e of enemiesNear(z, z.r)) { hurt(e, z.dps * dt, { spell: 1, hero: z.p }); if (z.slow) affect(e, { slow: z.slow }); if (z.pull) { const dx = z.x - e.x, dy = z.y - e.y, L = Math.hypot(dx, dy); if (L > .2) { e.x += dx / L * 1.2 * dt; e.y += dy / L * 1.2 * dt; const h0 = hexAt(e.x, e.y); if (h0 && PASS[h0.t] && h0.k !== e.ek) { e.ek = h0.k; e.nk = null; } } } }
   S.zones = S.zones.filter(z => z.until > S.time);
-  S.pend = S.pend.filter(q => { if (q.t > S.time) return true; for (const e of enemiesNear(q, q.r)) { hurt(e, q.d, { spell: 1, hero: q.p }); if (q.slow) affect(e, { slow: q.slow }); if (q.burn) affect(e, { burn: q.burn }); } return false; });
+  S.pend = S.pend.filter(q => { if (q.t > S.time) return true; const ne = enemiesNear(q, q.r); for (const e of ne) { hurt(e, q.d, { spell: 1, hero: q.p }); if (q.slow) affect(e, { slow: q.slow }); if (q.burn || q.stun) affect(e, { burn: q.burn, stun: q.stun }); } if (q.kb) knock(q, ne, q.kb); return false; });
   // heroes & clones
   S.heroes.forEach((h, i) => heroAttack(h, i, dt));
   S.clones = S.clones.filter(c => { const o = S.heroes[c.p]; if (o && c.oa !== undefined) { const a = c.oa + S.time * .6; c.x += (o.x + Math.cos(a) * 1.25 - c.x) * Math.min(1, dt * 5); c.y += (o.y + Math.sin(a) * 1.25 - c.y) * Math.min(1, dt * 5); } heroAttack(c, c.p, dt, true); return c.until > S.time; });
@@ -695,7 +758,7 @@ function stepTroops(dt) {
   }
 }
 // ---------------- teamwork: hero hp / revive / repair ----------------
-const heroMax = h => 120 + 25 * (h.lv - 1);
+const heroMax = h => 120 + 25 * (Math.min(h.lv, 10) - 1) + 10 * Math.max(0, h.lv - 10);
 function teamStep(dt) {
   const wave = S.status === 'wave';
   S.heroes.forEach((h, i) => {
@@ -771,12 +834,18 @@ function handle(p, a) {
     }
     case 'rally': { const tw = T.find(t => t.id === a.id); if (!tw || !TW[tw.t].troops) return; if (Math.hypot(a.x - tw.x, a.y - tw.y) > 3.6) return msg(p, '🚩 もうすこし ちかくに おいてね'); if (!okLand(a.x, a.y)) return msg(p, '🚩 そこには おけないよ'); tw.rx = a.x; tw.ry = a.y; for (const t of S.troops || []) if (t.tw === tw.id) t.tgt = 0; fx({ k: 'rally', x: r2(a.x), y: r2(a.y) }); break; }
     case 'cast': castSpell(p, a.s); break;
+    case 'pick': { const h = S.heroes[p]; if (!h || !h.off || !h.off.includes(a.c)) return; const c = a.c;
+      if (c === 'g') addGold(150);
+      else { const [t, id] = c.split(':'); const o = h.sl.find(x => x.id === id);
+        if (t === 'u' && o && o.lv < 4) o.lv++; else if (t === 'n' && !o && h.sl.length < MAXSL) h.sl.push({ id, lv: 1 }); else return; }
+      h.pk = Math.max(0, (h.pk || 1) - 1); h.off = h.pk > 0 ? rollSpellCards(h) : null; fx({ k: 'picked', p, c }); saveGame(); break; }
     case 'card': { if (S.picked[p] || !S.offer[p] || !S.offer[p].includes(a.id)) return; S.picked[p] = 1; S.cards.push(a.id); applyCard(a.id, p); relink(); repairAll(); fx({ k: 'card', p, id: a.id }); saveGame(); break; }
     case 'ready': if (S.status !== 'build') return; if (!S.picked[p]) return msg(p, 'カードをえらんでね 🃏'); S.ready[p] = 1; if (S.solo || (S.ready[0] && S.ready[1])) startWave(); else msg(1 - p, '✅ あいてはじゅんびOK'); break;
+    case 'buy': { const it = SHOPK[a.id]; if (!it) return; S.shop = S.shop || {}; const lv = S.shop[a.id] || 0; if (lv >= it.max) return; const c = shopCost(it, lv); if (S.gold[p] < c) return msg(p, 'コインが たりないよ'); S.gold[p] -= c; S.shop[a.id] = lv + 1; if (it.now) it.now(); rebuildMods(); relink(); repairAll(); fx({ k: 'buy', p, id: a.id }); saveGame(); break; }
     case 'gift': { const n = Math.min(a.n | 0, Math.floor(S.gold[p])); if (n <= 0 || S.solo) return; S.gold[p] -= n; S.gold[1 - p] += n; fx({ k: 'gift', p, n }); break; }
     case 'emo': if (EMOS.includes(a.s)) fx({ k: 'emo', s: a.s, p }); break;
     case 'speed': S.speed = S.speed === 1 ? 2 : 1; break;
-    case 'restart': if (['lose', 'win'].includes(S.status)) { const ks = S.heroes.map(h => h.k); S = freshState(ks); S.offer = S.heroes.map(() => rollCards()); S.picked = S.heroes.map(() => 0); relink(); fx({ k: 'restart' }); } break;
+    case 'restart': if (['lose', 'win'].includes(S.status)) { const ks = S.heroes.map(h => h.k); S = freshState(ks); S.offer = S.heroes.map(() => null); S.picked = S.heroes.map(() => 1); relink(); fx({ k: 'restart' }); } break;
   }
 }
 
@@ -785,9 +854,9 @@ function send(o) { if (conn && conn.open) try { conn.send(o); } catch (e) {} }
 const r2 = v => Math.round(v * 100) / 100, r1 = v => Math.round(v * 10) / 10;
 function snapshot() {
   const sm = S.speed * (S.slowT > 0 ? .3 : 1);
-  return { t: 's', df: S.diff, w: S.wave, st: S.status, h: S.hearts, g: S.gold.map(Math.floor), sh: Math.ceil(S.shieldT), bf: Math.ceil(S.buffT), rd: S.ready, sp: S.speed, lu: S.love.usedW, np: S.np, sg: S.stage, mw: S.maxw, of: S.offer, pk: S.picked, cd2: S.cards, md: S.mods,
+  return { t: 's', df: S.diff, w: S.wave, st: S.status, h: S.hearts, g: S.gold.map(Math.floor), sh: Math.ceil(S.shieldT), bf: Math.ceil(S.buffT), rd: S.ready, sp: S.speed, lu: S.love.usedW, np: S.np, sg: S.stage, mw: S.maxw, of: S.offer, pk: S.picked, cd2: S.cards, md: S.mods, so: S.shop || {},
     lp: [S.time - S.love.p[0] <= 3 ? 1 : 0, S.time - S.love.p[1] <= 3 ? 1 : 0], wt: S.wt, wl: S.spawn.length + S.enemies.length,
-    he: S.heroes.map(h => [h.k, r2(h.x), r2(h.y), h.lv, Math.floor(h.xp), h.f, h.fl, h.a, r2(h.atkT), h.cds.map(c => Math.ceil(c)), Math.ceil(h.hp ?? 999), h.dn ? 1 : 0, r2(h.rv || 0)]),
+    he: S.heroes.map(h => [h.k, r2(h.x), r2(h.y), h.lv, Math.floor(h.xp), h.f, h.fl, h.a, r2(h.atkT), h.cds.map(c => Math.ceil(c)), Math.ceil(h.hp ?? 999), h.dn ? 1 : 0, r2(h.rv || 0), (h.sl || []).map(o => o.id + o.lv).join(','), h.pk || 0, h.off ? h.off.join(',') : '']),
     cl: S.clones.map(c => [c.k, r2(c.x), r2(c.y), c.f, c.fl, r2(c.atkT)]),
     tw: S.towers.map(t => [t.id, t.t, t.q, t.r, t.lv, t.br, t.own, t.spent, Math.ceil(t.hp), t.max, t.rx === undefined ? null : r2(t.rx), t.rx === undefined ? null : r2(t.ry)]),
     tr: (S.troops || []).map(t => [t.id, t.ty, r2(t.x), r2(t.y), Math.ceil(t.hp), t.max, t.at > 0 ? 1 : 0, r2(t.vx), r2(t.vy)]),
@@ -802,8 +871,8 @@ function onSnapshot(m) {
   const en = m.en.map(([id, ty, x, y, hp, max, ph, f, vx, vy]) => { const o = guestEn.get(id); return { id, ty, x, y, px: o ? o.px : x, py: o ? o.py : y, hp, max, ph, stunT: f & 1, slowT: f & 2, burnT: f & 4, sh: f & 8, af: f & 112, at: f & 128, vx, vy }; });
   guestEn = new Map(en.map(e => [e.id, e]));
   const prevHeroes = S && S.heroes;
-  S = { diff: m.df, wave: m.w, status: m.st, hearts: m.h, gold: m.g, shieldT: m.sh, buffT: m.bf, ready: m.rd, speed: m.sp, love: { usedW: m.lu, pend: m.lp }, wt: m.wt, wl: m.wl, solo: false, np: m.np, stage: m.sg, maxw: m.mw, offer: m.of, picked: m.pk, cards: m.cd2, mods: m.md,
-    heroes: m.he.map(([k, x, y, lv, xp, f, fl, a, atkT, cds, hp, dn, rv], i) => { const o = prevHeroes && prevHeroes[i]; return { k, x, y, lv, xp, f, fl, a, atkT, cds, hp, dn, rv, vx: o ? o.vx ?? x : x, vy: o ? o.vy ?? y : y }; }),
+  S = { diff: m.df, wave: m.w, status: m.st, hearts: m.h, gold: m.g, shieldT: m.sh, buffT: m.bf, ready: m.rd, speed: m.sp, love: { usedW: m.lu, pend: m.lp }, wt: m.wt, wl: m.wl, solo: false, np: m.np, stage: m.sg, maxw: m.mw, offer: m.of, picked: m.pk, cards: m.cd2, mods: m.md, shop: m.so || {},
+    heroes: m.he.map(([k, x, y, lv, xp, f, fl, a, atkT, cds, hp, dn, rv, sl, pk, off], i) => { const o = prevHeroes && prevHeroes[i]; return { k, x, y, lv, xp, f, fl, a, atkT, cds, hp, dn, rv, sl: sl ? sl.split(',').map(t => ({ id: t.slice(0, 2), lv: +t.slice(2) })) : [], pk: pk || 0, off: off ? off.split(',') : null, vx: o ? o.vx ?? x : x, vy: o ? o.vy ?? y : y }; }),
     clones: m.cl.map(([k, x, y, f, fl, atkT]) => ({ k, x, y, f, fl, atkT })), enemies: en, zones: m.zn.map(([x, y, r, c]) => ({ x, y, r, c })),
     towers: m.tw.map(([id, t, q, r, lv, br, own, spent, hp, max, rx, ry]) => { const c = hxy(q, r); return { id, t, q, r, x: c.x, y: c.y, lv, br, own, spent, hp, max, rx: rx ?? undefined, ry: ry ?? undefined }; }),
     troops: (m.tr || []).map(([id, ty, x, y, hp, max, at, vx, vy]) => ({ id, ty, x, y, hp, max, at, vx, vy })),
@@ -869,7 +938,7 @@ function renderSelect() {
   g.innerHTML = HKEYS.map(k => { const H = HEROES[k]; return `<button class="hc ${k === myHero ? 'me' : ''} ${role !== 'solo' && k === partnerHero ? 'them' : ''}" data-h="${k}" style="--ec:${hx(ELC[H.el])}"><span class="bub"><img src="p_${k}.webp${V}"></span><b>${H.n}</b><i class="elb">${EE[H.el]} ${ELN[H.el]}</i>${role !== 'solo' && k === partnerHero ? '<span class="ptag">💞</span>' : ''}${k === myHero ? '<span class="crown">👑</span>' : ''}</button>`; }).join('');
   g.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { myHero = b.dataset.h; try { localStorage.setItem('ctd2-hero', myHero); } catch (e) {} send({ t: 'pick', hero: myHero }); renderSelect(); });
   const H = HEROES[myHero];
-  $('selInfo').innerHTML = `<div class="feat" style="--ec:${hx(ELC[H.el])}"><div class="fport"><span class="fglow"></span><img src="c_${myHero}.webp${V}"></div><div class="ftxt"><div class="fname">${H.n}<i class="elb">${EE[H.el]} ${ELN[H.el]}</i></div><div class="frole">${H.role}</div><div class="fdesc">${H.desc}</div></div></div><div class="spl">${H.sp.map((sp, i) => `<span class="spc">${spIcon(myHero + i, sp.col, sp.e, i === 4)}<b>${sp.n}</b><small>Lv${sp.lv}</small></span>`).join('')}</div>` + (role !== 'solo' ? `<div class="partner">💞 あいて: ${partnerHero ? HEROES[partnerHero].e + ' ' + HEROES[partnerHero].n : 'えらびちゅう…'}</div>` : '');
+  $('selInfo').innerHTML = `<div class="feat" style="--ec:${hx(ELC[H.el])}"><div class="fport"><span class="fglow"></span><img src="c_${myHero}.webp${V}"></div><div class="ftxt"><div class="fname">${H.n}<i class="elb">${EE[H.el]} ${ELN[H.el]}</i></div><div class="frole">${H.role}</div><div class="fdesc">${H.desc}</div></div></div><div class="spl">${SPIDS.filter(id => spEl(id) === H.el).map(id => { const A = spAt(id, 1), U = spAt(id, 4); return `<span class="spc">${spIcon(A.h + A.s, A.col, A.e, 0)}<b>${A.n}</b><small>${id === START_SP[myHero] ? 'さいしょ' : '+20%'} · ★${U.n}</small></span>`; }).join('')}</div>` + (role !== 'solo' ? `<div class="partner">💞 あいて: ${partnerHero ? HEROES[partnerHero].e + ' ' + HEROES[partnerHero].n : 'えらびちゅう…'}</div>` : '');
   const dr = $('diffRow');
   dr.innerHTML = Object.entries(DIFF).map(([k, v]) => `<button data-d="${k}" class="${k === diffKey ? 'on' : ''}">${v.n}</button>`).join('');
   dr.classList.toggle('hide', role === 'guest');
@@ -887,18 +956,18 @@ async function beginGame(cont) {
   await loadStage(sv ? (sv.stage || 0) : selStage);
   S = freshState(keys);
   if (sv) {
-    S.cards = sv.cards || []; for (const c of S.cards) applyCard(c, 0, true);
+    S.cards = []; S.shop = sv.shop || {}; rebuildMods();
     S.wave = sv.wave; S.hearts = sv.hearts; if (sv.diff) S.diff = sv.diff; S.gold = sv.gold.slice(0, keys.length);
     const own = o => Math.min(o, keys.length - 1);
     S.towers = sv.towers.map(([t, q, r, lv, br, o, spent]) => ({ id: ++uid, t, q, r, lv, br, own: own(o), spent, cd: 0 }));
     S.walls = (sv.walls || []).map(([q, r, lv, o, spent]) => ({ id: ++uid, q, r, lv, own: own(o), spent }));
     S.traps = (sv.traps || []).map(([t, q, r, lv, o, spent]) => { const c = hxy(q, r); return { id: ++uid, t, q, r, x: c.x, y: c.y, lv, own: own(o), spent, cd: 0 }; });
-    S.heroes.forEach((h, i) => { const o = sv.heroes[i]; if (o) { h.lv = o[1]; h.xp = o[2]; } });
+    S.heroes.forEach((h, i) => { const o = sv.heroes[i]; if (o) { h.lv = Math.min(MAXLV, o[1]); h.xp = o[2]; if (Array.isArray(o[3]) && o[3].length) h.sl = o[3].filter(x => SPL[x.id]).slice(0, MAXSL); h.pk = o[4] || 0; if (h.pk) h.off = rollSpellCards(h); } });
     S.np = PORTN(S.wave);
   }
   for (const p of S.traps) { const c = hxy(p.q, p.r); p.x = c.x; p.y = c.y; }
   relink(); repairAll();
-  if (!sv) { S.offer = S.heroes.map(() => rollCards()); S.picked = S.heroes.map(() => 0); }
+  if (!sv) { S.offer = S.heroes.map(() => null); S.picked = S.heroes.map(() => 1); }
   send({ t: 'begin', s: STAGE });
   enterGame();
 }
@@ -1026,6 +1095,7 @@ class THREE_C { constructor(h) { this.r = ((h >> 16) & 255) / 255; this.g = ((h 
   setHSL(h, s, l) { const f = n => { const k = (n + h * 12) % 12, a = s * Math.min(l, 1 - l); return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); }; this.r = f(0); this.g = f(8); this.b = f(4); } }
 // glossy skill badge: element-coloured gem + white game-icons glyph (falls back to the emoji)
 function spIcon(key, col, emo, ult) {
+  if (key === 'shino5' && typeof SPG !== 'undefined' && !SPG.shino5) SPG.shino5 = SPG.shino4;
   const g = typeof SPG !== 'undefined' && SPG[key]; if (!g) return emo;
   // normalise the element colour into a rich gem tone (light pastels would wash out the white glyph)
   const C3 = new THREE_C(col), hsl = {}; C3.getHSL(hsl); if (hsl.s < .12) { hsl.h = .6; hsl.s = .3; } else hsl.s = Math.max(hsl.s, .72); hsl.l = Math.min(.56, Math.max(.44, hsl.l * .8)); C3.setHSL(hsl.h, hsl.s, hsl.l);
@@ -1036,34 +1106,42 @@ function spIcon(key, col, emo, ult) {
     + `<g transform="translate(11 12.5) scale(.0820)"><path d="${g}" fill="${dk}" opacity=".85" transform="translate(0 28)"/><path d="${g}" fill="#fff"/></g>`
     + `<path d="M5 22 Q32 6 59 22 V16 Q59 5 48 5 H16 Q5 5 5 16Z" fill="#fff" opacity=".28"/></svg>`;
 }
-let spBtns = [];
+let spBtns = [], spSig = '';
+const hx6 = c => '#' + (c >>> 0).toString(16).padStart(6, '0');
 function buildSpellBar() {
-  const box = $('spells'); box.innerHTML = '';
-  const H = HEROES[myHero];
+  const box = $('spells'); box.innerHTML = ''; spSig = '';
   $('portImg').src = `p_${myHero}.webp${V}`;
-  spBtns = [...H.sp, LOVE].map((sp, i) => {
-    const b = document.createElement('button'); b.className = 'sp' + (i === 5 ? ' love' : i === 4 ? ' ult' : '');
-    b.innerHTML = `<span class="e">${spIcon(i === 5 ? 'love0' : myHero + i, i === 5 ? 0xff6fae : sp.col, sp.e, i === 4)}</span><small>${sp.n}</small><div class="cd"></div><div class="cdt"></div>`;
+  spBtns = [0, 1, 2, 3, 4, 5].map(i => {
+    const b = document.createElement('button'); b.className = 'sp' + (i === 5 ? ' love' : '');
     b.onclick = () => {
-      if (!S) return;
-      const h = S.heroes[me];
-      if (i < 5 && h.lv < sp.lv) return toast(`${sp.e} ${sp.n} は Lv${sp.lv} でつかえるよ`);
+      if (!S) return; const h = S.heroes[me];
+      if (i < 5 && !(h.sl && h.sl[i])) { if (h.pk > 0) { spCardOpen = true; cardKey = ''; renderCards(); } else toast('🃏 レベルアップで まほうを ふやそう！'); return; }
       act({ a: 'cast', s: i });
       if (i === 5 && !S.solo) toast('💞 あいてにも 3びょういないに おしてもらおう！', 2500);
     };
     box.appendChild(b); return b;
   });
+  spBtns[5].innerHTML = `<span class="e">${spIcon('love0', 0xff6fae, LOVE.e)}</span><small>${LOVE.n}</small><div class="cd"></div><div class="cdt"></div>`;
 }
+function fillSlot(b, o) {
+  if (!b) return;
+  if (!o) { b.className = 'sp empty'; b.innerHTML = `<span class="e">＋</span><small>あき</small><div class="cd"></div><div class="cdt"></div>`; return; }
+  const A = spAt(o.id, o.lv); b.className = 'sp' + (A.u ? ' ult' : '');
+  b.innerHTML = `<span class="e">${spIcon(A.h + A.s, A.col, A.e, A.u)}</span><small>${A.n}</small><i class="slv">${A.u ? '★' : 'Lv' + o.lv}</i><div class="cd"></div><div class="cdt"></div>`;
+}
+$('port').onclick = () => { const h = S && S.heroes[me]; if (h && h.pk > 0) { spCardOpen = true; cardKey = ''; renderCards(); } };
 function renderSpells() {
   if (!S || !S.heroes[me]) return;
-  const h = S.heroes[me], H = HEROES[h.k];
-  H.sp.forEach((sp, i) => {
-    const b = spBtns[i]; if (!b) return; const cd = h.cds[i] || 0, lock = h.lv < sp.lv;
-    const rdy = !lock && !cd && S.status === 'wave'; if (rdy && b._rdy === false) { b.classList.remove('ping'); void b.offsetWidth; b.classList.add('ping'); setTimeout(() => b.classList.remove('ping'), 520); } b._rdy = rdy;
-    b.classList.toggle('lock', lock); b.classList.toggle('ready', rdy);
-    b.querySelector('.cd').style.height = (cd > 0 ? cd / sp.cd * 100 : 0) + '%';
-    b.querySelector('.cdt').textContent = lock ? 'Lv' + sp.lv : cd > 0 ? Math.ceil(cd) : '';
-  });
+  const h = S.heroes[me], sl = h.sl || [], sig = sl.map(o => o.id + o.lv).join();
+  if (spBtns.length < 6) return;
+  if (sig !== spSig) { spSig = sig; for (let i = 0; i < 5; i++) fillSlot(spBtns[i], sl[i]); }
+  for (let i = 0; i < 5; i++) {
+    const b = spBtns[i], o = sl[i]; if (!b || !o) continue; const A = spAt(o.id, o.lv), cd = h.cds[i] || 0;
+    const rdy = !cd && S.status === 'wave'; if (rdy && b._rdy === false) { b.classList.remove('ping'); void b.offsetWidth; b.classList.add('ping'); setTimeout(() => b.classList.remove('ping'), 520); } b._rdy = rdy;
+    b.classList.toggle('ready', rdy);
+    b.querySelector('.cd').style.height = (cd > 0 ? Math.min(1, cd / (A.def.cd * (1 - S.mods.cd) * (spEl(o.id) === HEROES[h.k].el ? .85 : 1))) * 100 : 0) + '%';
+    b.querySelector('.cdt').textContent = cd > 0 ? Math.ceil(cd) : '';
+  }
   const lb = spBtns[5]; if (lb) {
     const wait = S.wave - S.love.usedW < 10;
     lb.classList.toggle('lock', wait);
@@ -1072,10 +1150,19 @@ function renderSpells() {
     lb.querySelector('.cdt').textContent = wait ? `W${S.love.usedW + 10}` : '';
   }
   $('portLv').textContent = `Lv${h.lv}`;
-  $('portXp').style.width = (h.lv >= 10 ? 100 : Math.min(100, h.xp / xpNeed(h.lv) * 100)) + '%';
+  $('portXp').style.width = (h.lv >= MAXLV ? 100 : Math.min(100, h.xp / xpNeed(h.lv) * 100)) + '%';
+  const pp = $('portPick'); if (pp) { pp.classList.toggle('hide', !(h.pk > 0)); pp.textContent = h.pk > 1 ? '🃏' + h.pk : '🃏'; }
 }
 $('bReady').onclick = () => { if (!S || S.status !== 'build') return; if (S.picked && !S.picked[me]) { cardKey = ''; renderCards(); return; } act({ a: 'ready' }); };
 $('bSpeed').onclick = () => act({ a: 'speed' });
+function openShop() {
+  if (!S) return; const sh = $('sheet'), g = Math.floor(S.gold[me] || 0), sl = S.shop || {};
+  sh.innerHTML = sheetHead('🏪 タワーショップ', g) + `<div class="shopg">${SHOP.map(it => { const lv = sl[it.id] || 0, mx = lv >= it.max, c = shopCost(it, lv);
+    return `<button class="shi${mx ? ' mx' : ''}${!mx && g < c ? ' poor' : ''}" data-b="${it.id}"><span class="se">${it.e}</span><b>${it.n}</b><small>${it.d}</small>${it.rep ? '' : `<i class="pips">${'●'.repeat(lv)}${'○'.repeat(it.max - lv)}</i>`}<em>${mx ? 'MAX' : coin(c)}</em></button>`; }).join('')}</div>`;
+  sh.classList.remove('hide'); sh.querySelector('[data-x]').onclick = closeSheet;
+  sh.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { const it = SHOPK[b.dataset.b], lv = (S.shop || {})[it.id] || 0; if (lv >= it.max) return; if ((S.gold[me] || 0) < shopCost(it, lv)) return toast('コインが たりないよ'); act({ a: 'buy', id: it.id }); Snd.play('coin'); setTimeout(openShop, 150); });
+}
+$('bShop').onclick = openShop;
 $('bGift').onclick = () => {
   if (!S || S.solo) return toast('ひとりのときは いらないよ');
   const sh = $('sheet'); sh.innerHTML = sheetHead('あいてにコインをおくる', S.gold[me]) + `<div class="row">${[20, 50, 100, 300].map(n => `<button data-g="${n}">${coin(n)}</button>`).join('')}</div>`;
@@ -1101,13 +1188,28 @@ const JOY = { x: 0, y: 0, on: false };
   j.addEventListener('pointerup', end); j.addEventListener('pointercancel', end);
 }
 
-let overKey = '', cardKey = '', cardHidden = false;
+let overKey = '', cardKey = '', cardHidden = false, spCardOpen = false;
+function spDesc(A) {
+  const d = A.def, t = [];
+  if (d.d) t.push(`ダメージ ${d.d}`); if (d.dps) t.push(`まいびょう ${d.dps}`); if (d.r) t.push(`はんい ${d.r}`); if (d.len) t.push(`ながさ ${d.len}`);
+  if (d.c && d.k === 'rain') t.push(`${d.c}はつ`); if (d.k === 'heal') t.push(`❤️+${d.c}`); if (d.k === 'clone') t.push(`ぶんしん ${d.c}たい`); if (d.t) t.push(`${d.t}びょう`);
+  if (d.stun) t.push('スタン'); if (d.burn) t.push('もやす'); if (d.slow) t.push('おそくする'); t.push(`CD ${d.cd}s`);
+  return t.join(' · ');
+}
 function renderCards() {
-  const box = $('cards'), off = S.offer && S.offer[me], need = S.status === 'build' && off && S.picked && !S.picked[me];
-  if (!need) { box.classList.add('hide'); cardKey = ''; return; }
-  const k = S.wave + ':' + off.join(); if (k === cardKey) return; cardKey = k;
-  $('cardRow').innerHTML = off.map(id => { const c = CARD[id], r = RAR[c.r]; return `<button class="cardx" data-c="${id}" style="--rc:${r.c}"><span class="ce">${c.e}</span><b>${esc(c.n)}</b><small>${esc(c.d)}</small><em>${r.n}</em></button>`; }).join('');
-  $('cardRow').querySelectorAll('[data-c]').forEach(b => b.onclick = () => { act({ a: 'card', id: b.dataset.c }); box.classList.add('hide'); Snd.play('up'); });
+  const box = $('cards'), h = S.heroes[me], off = h && h.pk > 0 && h.off;
+  const open = off && (spCardOpen || S.status !== 'wave');
+  if (!open) { box.classList.add('hide'); cardKey = ''; return; }
+  const k = h.lv + ':' + h.pk + ':' + off.join(); if (k === cardKey) return; cardKey = k;
+  box.querySelector('.ch').innerHTML = `🃏 Lv${h.lv}！ まほうを 1つ えらんでね` + (h.pk > 1 ? ` <small>(あと${h.pk})</small>` : '');
+  $('cardRow').innerHTML = off.map(c => {
+    const I = cardInfo(c, h);
+    if (I.g) return `<button class="cardx" data-c="g" style="--rc:#fcd34d"><span class="ce">🪙</span><b>コイン +150</b><small>まほうは ぜんぶ さいだい！</small><em>ボーナス</em></button>`;
+    const A = I.A, el = spEl(I.id), tag = A.u ? '★ ULTIMATE' : I.t === 'n' ? 'NEW' : `Lv${I.lv - 1} → Lv${I.lv}`;
+    return `<button class="cardx spc${A.u ? ' cult' : ''}" data-c="${c}" style="--rc:${A.u ? '#ffd36b' : hx6(ELC[el])}"><span class="ce">${spIcon(A.h + A.s, A.col, A.e, A.u)}</span><b>${esc(A.n)}</b><small>${esc(spDesc(A))}</small><em>${EE[el]} ${tag}</em></button>`;
+  }).join('') + (S.status === 'wave' ? `<button class="cardlater" data-later="1">あとで</button>` : '');
+  $('cardRow').querySelectorAll('[data-c]').forEach(b => b.onclick = () => { act({ a: 'pick', c: b.dataset.c }); spCardOpen = false; cardKey = ''; box.classList.add('hide'); Snd.play('up'); });
+  const lt = $('cardRow').querySelector('[data-later]'); if (lt) lt.onclick = () => { spCardOpen = false; cardKey = ''; box.classList.add('hide'); };
   $('cardWait').classList.add('hide'); box.classList.remove('hide'); Snd.play('coin');
 }
 function renderHud() {
@@ -1154,7 +1256,7 @@ function cutin(f) {
   const el = $('cutin'), img = el.querySelector('img'), nm = el.querySelector('.nm');
   let key, txt, c1, c2;
   if (f.love) { key = S.heroes[me] ? S.heroes[me].k : 'momo'; txt = '💞 ラブパワー！'; c1 = '#ff8cc6'; c2 = '#ffd1e6'; }
-  else { key = f.h; const sp = HEROES[f.h].sp[f.s]; txt = `${sp.e} ${sp.n}！`; const c = '#' + sp.col.toString(16).padStart(6, '0'); c1 = c; c2 = '#ffffff'; }
+  else { key = f.hero || f.h; const sp = HEROES[f.h].sp[f.s]; txt = `${f.e || sp.e} ${f.n || sp.n}！`; const c = '#' + (f.col ?? sp.col).toString(16).padStart(6, '0'); c1 = c; c2 = '#ffffff'; }
   el.style.setProperty('--c1', c1); el.style.setProperty('--c2', c2);
   img.src = `c_${key}.webp${V}`; nm.textContent = txt;
   el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
@@ -1594,7 +1696,7 @@ class Main extends Phaser.Scene {
     try { return fn(); } finally { for (const k in o) { if (own[k]) A[k] = o[k]; else delete A[k]; } if (dco) T.delayedCall = dc; else delete T.delayedCall; this.m2 = 0; }
   }
   spellFx2(f, sp, col, X, Y, HX, HY) {
-    Snd.play('wave'); if (f.s === 4) this.dim(1100, .16);
+    Snd.play('wave'); if (f.u) this.dim(1100, .16);
         const vc = this.viewC();
     switch (sp.k) {
       case 'nuke':
@@ -1675,12 +1777,12 @@ class Main extends Phaser.Scene {
     const near = (x, y, r) => S.enemies.filter(e => e.hp > 0 && Math.hypot((e.px ?? e.x) - x, (e.py ?? e.y) - y) <= r).map(e => [e.px ?? e.x, e.py ?? e.y]);
     const inView = () => S.enemies.filter(e => Math.abs((e.px ?? e.x) - view.x) < view.w * .55 && Math.abs((e.py ?? e.y) - view.y) < view.h * .55).map(e => [e.px ?? e.x, e.py ?? e.y]);
     let en = [];
-    if (sp.k === 'freeze') en = f.g ? inView() : near(f.x, f.y, sp.r);
+    if (sp.k === 'freeze') en = f.g ? inView() : near(f.x, f.y, f.r || sp.r);
     else if (sp.k === 'global') en = inView();
-    else if (sp.k === 'beam') { const dx = (f.x2 - f.hx), dy = (f.y2 - f.hy), L = Math.hypot(dx, dy) || 1; en = S.enemies.filter(e => { const ex = (e.px ?? e.x) - f.hx, ey = (e.py ?? e.y) - f.hy, t = (ex * dx + ey * dy) / L; return t > 0 && t < L && Math.abs(ex * dy - ey * dx) / L < (sp.w || 1) * .6 + .3; }).map(e => [e.px ?? e.x, e.py ?? e.y]); }
-    const o = { h: f.h, s: f.s, x: f.x, y: f.y, hx: f.hx, hy: f.hy, x2: f.x2, y2: f.y2, r: sp.r || 2, len: sp.len, w: sp.w, t: f.t || sp.t, n: f.n, pts: f.pts, en, view, cx: CASTLE.x, cy: CASTLE.y, heroes: S.heroes.map(h => [h.x, h.y]) };
+    else if (sp.k === 'beam') { const dx = (f.x2 - f.hx), dy = (f.y2 - f.hy), L = Math.hypot(dx, dy) || 1; en = S.enemies.filter(e => { const ex = (e.px ?? e.x) - f.hx, ey = (e.py ?? e.y) - f.hy, t = (ex * dx + ey * dy) / L; return t > 0 && t < L && Math.abs(ex * dy - ey * dx) / L < (f.w || sp.w || 1) * .6 + .3; }).map(e => [e.px ?? e.x, e.py ?? e.y]); }
+    const o = { h: f.h, s: f.s, lv: f.lv || 1, u: f.u, x: f.x, y: f.y, hx: f.hx, hy: f.hy, x2: f.x2, y2: f.y2, r: f.r || sp.r || 2, len: f.len || sp.len, w: f.w || sp.w, t: f.t || sp.t, n: f.n, pts: f.pts, en, view, cx: CASTLE.x, cy: CASTLE.y, heroes: S.heroes.map(h => [h.x, h.y]) };
     const go = () => W3D.vfx('el', o);
-    if (f.s === 4) setTimeout(go, 420); else go();
+    if (f.u) setTimeout(go, 420); else go();
   }
   castle() { return { x: sx(0), y: sy(0, 0) - 80 }; }
   fx(f) {
@@ -1722,7 +1824,7 @@ class Main extends Phaser.Scene {
         this.tweens.add({ targets: g, alpha: 0, duration: 220, onComplete: () => g.destroy() }); Snd.play('zap');
         break;
       }
-      case 'spell': { this.spellFx(f); const sp = HEROES[f.h].sp[f.s]; if (window.W3D) { const glob = sp.k === 'global' || f.g; W3D.flash(glob ? f.hx : f.x, glob ? f.hy : f.y, sp.col, glob ? 5 : 3.5, glob ? 900 : 600, glob ? 5 : 2); if (f.s === 4) elTint(HEROES[f.h].el); } break; }
+      case 'spell': { this.spellFx(f); const sp = HEROES[f.h].sp[f.s]; if (window.W3D) { const glob = sp.k === 'global' || f.g; W3D.flash(glob ? f.hx : f.x, glob ? f.hy : f.y, sp.col, glob ? 5 : 3.5, glob ? 900 : 600, glob ? 5 : 2); if (f.u) elTint(HEROES[f.h].el); } break; }
       case 'pop': { if (U3() && f.id) U3().monsterDie(f.id); combo();
         const [X, Y0] = P(f.x, f.y), Y = Y0 - 14, M = MF.monsters[SPRT(f.ty)], big = (M.fw > 150 || f.el) && !EN[f.ty].horde;
         if (on3() && big) this.cameras.main.shake(260, .006);
@@ -1737,7 +1839,7 @@ class Main extends Phaser.Scene {
       case 'build': { const [X, Y] = P(f.x, f.y); if (!f.w) this.efx('build', X, Y, 90, { depth: 4 }); this.burst(X, Y - 20, 'fx_star_04', 0xffe066, f.w ? 6 : 12, 120, 500, .2); this.rune(X, Y, .7, 0xffe066, 600, 'fx_magic_01'); Snd.play(f.up ? 'up' : 'build'); if (f.up) this.floatText(X, Y - (f.w ? 40 : 70), 'Level Up!', '#ffe066', 13); break; }
       case 'broke': { const [X, Y] = P(f.x, f.y); this.burst(X, Y - 20, 'fx_smoke_04', 0xb8a68a, 14, 120, 800, .45); this.burst(X, Y - 20, 'fx_spark_06', 0xffd8a8, 10, 180, 500, .2); this.cameras.main.shake(200, .008); Snd.play('boom'); this.floatText(X, Y - 40, f.w ? 'かべがこわれた！' : 'タワーがこわれた！', '#ff8787', 12); break; }
       case 'trapboom': { const [X, Y] = P(f.x, f.y); if (window.W3D && W3D.vfx) W3D.vfx('shock', { x: f.x, y: f.y, col: 0xff8a30, r: 1.2 }); if (window.W3D) W3D.flash(f.x, f.y, 0xff8a30, 7, 500); this.efx('t_boom', X, Y - 10, 120); this.shock(X, Y, 1.25, 0xff922b); this.burst(X, Y, 'fx_smoke_04', 0x9a8f80, 8, 80, 700, .4); Snd.play('boom'); break; }
-      case 'lvup': { if (window.W3D && W3D.vfx && S.heroes[f.p]) W3D.vfx('aura', { x: S.heroes[f.p].x, y: S.heroes[f.p].y, col: 0xffd43b });
+      case 'lvup': { if (window.W3D && W3D.vfx && S.heroes[f.p]) W3D.vfx('aura', { x: S.heroes[f.p].x, y: S.heroes[f.p].y, col: 0xffd43b }); if (f.p === me && S.status === 'wave') toast('🃏 Lv' + f.lv + '！ かおアイコンを タップして まほうを えらぼう', 2200);
         const v = this.heroSpr[f.p]; if (v) this.efx('lvup', v.c.x, v.c.y - 40, 150); if (v) { this.rune(v.c.x, v.c.y, 1.4, 0xffd43b, 1200, 'fx_magic_04'); this.burst(v.c.x, v.c.y - 30, 'fx_star_04', 0xffe066, 24, 180, 700, .25); this.floatText(v.c.x, v.c.y - 70, `LEVEL ${f.lv}!`, '#ffe066', 16); }
         if (f.p === me) { Snd.play('up'); toast(f.sp ? `🎉 Lv${f.lv}！あたらしいまほう：${f.sp}` : `🎉 Lv${f.lv} にあがった！`, 2600); }
         break;
@@ -1764,6 +1866,8 @@ class Main extends Phaser.Scene {
       }
       case 'emo': { Snd.play('emo'); const wv = this.cameras.main.worldView, z = this.cameras.main.zoom; const x = wv.x + wv.width * (f.p === me ? .7 : .3); const t = this.add.text(x, wv.bottom - 20, (S.heroes[f.p] ? HEROES[S.heroes[f.p].k].e : '') + f.s, { fontSize: '40px', padding: { x: 6, y: 6 }, resolution: 2 }).setOrigin(.5).setScale(RS / z).setDepth(9900); this.tweens.add({ targets: t, y: wv.y + wv.height * .35, duration: 1600, ease: 'Sine.Out' }); this.tweens.add({ targets: t, alpha: 0, delay: 1300, duration: 500, onComplete: () => t.destroy() }); break; }
       case 'gift': Snd.play('coin'); toast(`💸 ${f.n}🪙 おくったよ`); break;
+      case 'buy': { const it = SHOPK[f.id]; if (it) toast(`${f.p === me ? '' : 'あいて: '}${it.e} ${it.n}${it.rep ? '' : ' Lv' + ((S.shop || {})[f.id] || '')}`, 1600); break; }
+      case 'picked': { const h = S.heroes[f.p]; if (!h || f.c === 'g') break; const I = cardInfo(f.c, null), o = h.sl.find(x => x.id === I.id), A = spAt(I.id, o ? o.lv : 1); toast(`${f.p === me ? '' : 'あいて: '}${A.e} ${A.n}${A.u ? ' ★ULTIMATE！' : ' Lv' + (o ? o.lv : 1)}`, 1800); if (A.u && f.p === me) Snd.play('love'); break; }
       case 'msg': if (f.p === me || (S && S.solo)) toast(f.s, 2500); break;
       case 'restart': this.resetWorld(); break;
       case 'cutin': cutin(f); break;
@@ -1814,8 +1918,8 @@ const TUT = [
   { t: '🏹 じめんを タップして タワーを たててみよう！\nオレンジの やじるしが てきの とおりみちだよ', done: () => S.towers.length > 0, hl: 1 },
   { t: '🧱 「かべ」で みちをふさぐと てきが まわりみちするよ\nかべは こわされることも あるから タワーで まもろう', done: () => S.walls.length > 0, skip: 1 },
   { t: '⚔️ じゅんびができたら「スタート」！', done: () => S.status === 'wave', at: () => $('bReady') },
-  { t: '✨ Lv2 になると まほうが つかえるよ！\nしたの まほうボタンを おしてみて', done: () => S.heroes[me] && S.heroes[me].cds.some(c => c > 0), at: () => document.querySelector('#spells .sp:not(.lock)'), when: () => S.heroes[me] && S.heroes[me].lv >= 2 },
-  { t: '🃏 Waveが おわるたびに カードを 1まい えらべるよ\nくみあわせて さいきょうの ぼうえいを つくろう！', done: () => TUTX.ack, when: () => S.wave >= 1 && S.status === 'build', skip: 1 },
+  { t: '✨ したの まほうボタンを おしてみて！', done: () => S.heroes[me] && S.heroes[me].cds.some(c => c > 0), at: () => document.querySelector('#spells .sp:not(.empty)') },
+  { t: '🃏 レベルアップすると まほうカードを えらべるよ\nおなじ まほうを 4かい えらぶと ★ULTIMATE！\n🏪 ショップで タワーも つよくできるよ', done: () => TUTX.ack, when: () => S.wave >= 1 && S.status === 'build', skip: 1 },
 ];
 const TUTX = { i: +(localStorage.getItem('ctd6-tut') ?? 0), moved: 0, lx: null, ly: null, ack: 0 };
 function tutTick() {
