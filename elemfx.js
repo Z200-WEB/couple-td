@@ -681,7 +681,7 @@ const SPELLS = {
       shk(mx ? 200 : 70, mx ? .012 : .004);
       if (mx) { // the thousand blades: waves of small blades fanning out behind the giant one
         for (let k = 0; k < 5; k++) later(250 + k * 120, () => { snd('wb_swing', { v: .35, rate: 1.3 + Math.random() * .3 });
-          for (let j = -6; j <= 6; j++) { const a = yaw + j * .085 + (Math.random() - .5) * .04; later(Math.abs(j) * 12, () => blade(a, LEN * (.75 + Math.random() * .2), .55 + Math.random() * .35, FT * 1.1, .6 + Math.random() * 1.2, 0)); } });
+          for (let j = -6; j <= 6; j++) { const a = yaw + j * .085 + (Math.random() - .5) * .04; later(Math.abs(j) * 12, () => blade(a, LEN * (.75 + Math.random() * .2), .95 + Math.random() * .5, FT * 1.1, .6 + Math.random() * 1.4, 0)); } });
         // the final X burst at the end of the line
         later((FT + .9) * 1000, () => { const ex = o.x2, ey = o.y2; for (const r of [.78, -.78]) slash(ex, ey, yaw + r, { s: W * 1.4, h: 1.2, tilt: 1.1, dur: .45, sweep: .25, out: .5, el: 'wind', c1: 0xffffff, c2: 0x63e6be, c3: 0x087f5b, core: 0xffffff, core2: 0x96f2d7 });
           later(120, () => { windBurst(ex, ey, 2.6); shock(ex, ey, 3.2, { el: 'wind', dur: .6 }); C.tRing(ex, ey, 0xffffff, 3.4, { life: .45, k: 1 }); smoke(ex, ey, 10, { c: 0xc2d8c8, r: 2, size: 1.6, spd: 4, up: .6, life: 1, h: .2 }); shk(380, .02); snd('wind_boom', { v: .8, rate: 1.2 }); }); });
