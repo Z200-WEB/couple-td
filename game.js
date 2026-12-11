@@ -527,6 +527,7 @@ function castSpell(p, slot) {
     case 'wblade': { // a wind blade flies down the line (hits each enemy as it passes); MAX: one giant blade + a fan of a thousand little ones + an X burst at the end
       const dx = tg.x - h.x, dy = tg.y - h.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, ft = sp.len / sp.spd, mx = so.lv >= 4, n = 6;
       f.x2 = r2(h.x + ux * sp.len); f.y2 = r2(h.y + uy * sp.len); f.ft = ft;
+      if (mx) { let L2 = sp.len; while (L2 > 0) { const o2 = hexAt(h.x + ux * L2, h.y + uy * L2); if (o2 && HWALK[o2.t]) break; L2 -= .5; } f.ex = r2(h.x + ux * Math.max(0, L2)); f.ey = r2(h.y + uy * Math.max(0, L2)); } // Mike himself ends the dash at the far end (last walkable spot)
       if (mx) { // 居合: Mike dashes the line as wind (dl), a beat of stillness, then every cut lands at once (3 quick ticks) and the whole line bursts
         const t0 = S.time + sp.dl + .15 + .55, ln = [h.x, h.y, ux, uy, sp.len, sp.w];
         for (let k = 0; k < 3; k++) S.pend.push({ t: t0 + k * .1, line: ln, x: h.x, y: h.y, r: 0, d: sp.d * m * .2, stun: .5, p });
@@ -1849,7 +1850,7 @@ class Main extends Phaser.Scene {
         this.tweens.add({ targets: g, alpha: 0, duration: 220, onComplete: () => g.destroy() }); Snd.play('zap');
         break;
       }
-      case 'spell': { this.spellFx(f); const sp = HEROES[f.h].sp[f.s]; if (window.W3D && f.dl) { if (f.u) elTint(HEROES[f.h].el); setTimeout(() => W3D.flash(f.x, f.y, sp.col, 4.5, 700, 3), f.dl * 1000); } else if (window.W3D) { const glob = sp.k === 'global' || f.g; W3D.flash(glob ? f.hx : f.x, glob ? f.hy : f.y, sp.col, glob ? 5 : 3.5, glob ? 900 : 600, glob ? 5 : 2); if (f.u) elTint(HEROES[f.h].el); } break; }
+      case 'spell': { if (f.ex !== undefined && f.p === me) setTimeout(() => { if (local) { local.x = f.ex; local.y = f.ey; } }, ((f.dl || 0) + .15) * 1000 / (window.__vfxTS || 1)); this.spellFx(f); const sp = HEROES[f.h].sp[f.s]; if (window.W3D && f.dl) { if (f.u) elTint(HEROES[f.h].el); setTimeout(() => W3D.flash(f.x, f.y, sp.col, 4.5, 700, 3), f.dl * 1000); } else if (window.W3D) { const glob = sp.k === 'global' || f.g; W3D.flash(glob ? f.hx : f.x, glob ? f.hy : f.y, sp.col, glob ? 5 : 3.5, glob ? 900 : 600, glob ? 5 : 2); if (f.u) elTint(HEROES[f.h].el); } break; }
       case 'pop': { if (U3() && f.id) U3().monsterDie(f.id); combo();
         const [X, Y0] = P(f.x, f.y), Y = Y0 - 14, M = MF.monsters[SPRT(f.ty)], big = (M.fw > 150 || f.el) && !EN[f.ty].horde;
         if (on3() && big) this.cameras.main.shake(260, .006);
