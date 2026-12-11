@@ -250,7 +250,7 @@ function tornado(x, y, r, h, el, dur, o = {}) {
     mats.push([m, a]); const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 8; grp.add(mesh); });
   C.scene.add(grp); let t = 0; const path = o.path;
   C.list.push(dt => { t += dt; const k = t / dur; let x0 = x, y0 = y; if (path) { const pp = path(t); x0 = pp[0]; y0 = pp[1]; } const [wx, gy, wz] = WP(x0, y0); grp.position.set(wx, gy, wz);
-    grp.rotation.y += dt * 5; const env = k < .12 ? k / .12 : k > .8 ? (1 - k) / .2 : 1; grp.scale.set(.6 + .4 * env, env, .6 + .4 * env);
+    grp.rotation.y += dt * 5; const env = k < .12 ? k / .12 : k > .8 ? (1 - k) / .2 : 1, gg = o.gT ? (u => u * u * (3 - 2 * u))(Math.min(1, t / o.gT)) : 1, gw = o.gT ? .15 + .85 * gg : 1, gh = o.gT ? .2 + .8 * gg : 1; grp.scale.set((.6 + .4 * env) * gw, env * gh, (.6 + .4 * env) * gw);
     for (const [m, a] of mats) { m.uniforms.uTime.value = t; m.uniforms.uA.value = a * env; }
     if (Math.random() < .7) shapes(x0, y0, 1, [P.b, P.c, 0x8ce99a], 2, { r: r * 1.6, h: .3, hr: h * .7, spd: 3.5, out: 1, vy: 1.5, grav: -.2, life: .9, size: .2 });
     if (o.onTick) o.onTick(x0, y0, dt);
@@ -614,13 +614,14 @@ const SPELLS = {
     later(T * 1000, () => {
       snd('wind_roar', { v: mx ? 1 : .55 + lv * .1, rate: mx ? .9 : 1.15, dur: DUR + .1 });
       shk(mx ? 450 : 160, mx ? .02 : .006);
+      const GT = mx ? 1.8 : .5 + lv * .2, gro = tt => { const u = Math.min(1, tt / GT); return u * u * (3 - 2 * u); }; // grows from small to full over GT seconds
       const follow = k => { const [px, py] = at(k * DUR); return [px, py, 0]; };
       const body = (rw, cc, add, base, spin, scr, a) => mfx('flare', { mode: 1, x: x0, y: y0, h: 0, s: 1, sx: rw, sz: rw, sy: H, dur: DUR, in: .04, out: .86, ns: [4, 3], scroll: scr, base, add, a, c1: cc[0], c2: cc[1], c3: cc[2], spin, follow,
-        grow: k => { const up = Math.min(1, k * DUR / .28), w = 1 + .07 * Math.sin(k * DUR * 9); return [w * (.35 + .65 * up), up, w * (.35 + .65 * up)]; } });
-      body(mx ? R * 1.05 : R * .85, [0xf0e8d0, 0xb4a688, 0x6e6450], 0, .45, 3.5, [2.2, 1.1], .7);   // dust skin
-      body(mx ? R * .85 : R * .7, [0xf2fff9, 0x80f5c8, 0x1fa874], 0, .25, 6.5, [-3, 1.6], 1);      // green wind
-      body(R * .32, [0xffffff, 0xdcfff2, 0xa0f0d4], 1, .1, 11, [3.5, 2.4], .9);     // white-hot eye
-      tornado(x0, y0, mx ? R * .75 : R * .62, H * .98, 'wind', DUR, { path: t => at(t) });          // racing spiral bands on top
+        grow: k => { const g = gro(k * DUR), w = (1 + .07 * Math.sin(k * DUR * 9)) * (.15 + .85 * g), hh = Math.min(1, k * DUR / .2) * (.2 + .8 * g); return [w, hh, w]; } });
+      body(mx ? R * 2.1 : R * 1.7, [0xf0e8d0, 0xb4a688, 0x6e6450], 0, .45, 3.5, [2.2, 1.1], .7);   // dust skin
+      body(mx ? R * 1.7 : R * 1.4, [0xf2fff9, 0x80f5c8, 0x1fa874], 0, .25, 6.5, [-3, 1.6], 1);      // green wind
+      body(R * .64, [0xffffff, 0xdcfff2, 0xa0f0d4], 1, .1, 11, [3.5, 2.4], .9);     // white-hot eye
+      tornado(x0, y0, mx ? R * 1.5 : R * 1.24, H * .98, 'wind', DUR, { path: t => at(t), gT: GT });          // racing spiral bands on top
       // ground: dust ring rolling out, grass and leaves torn up
       shock(x0, y0, R * 1.5, { el: 'wind', dur: .6 });
       const nt = Math.round(DUR / .12); for (let k = 0; k < nt; k++) later(k * 120, () => { const [cx, cy] = at(k * .12);
@@ -631,7 +632,7 @@ const SPELLS = {
       const nD = mx ? 46 : 10 + lv * 4, GEO = new THREE.TetrahedronGeometry(1, 0), deb = [], DC = [0x7a6a50, 0x9a8a6a, 0x5a8a4a, 0x8ce99a, 0x6a6a6a];
       for (let i = 0; i < nD; i++) { const m = new THREE.Mesh(GEO, new THREE.MeshLambertMaterial({ color: DC[i % DC.length] })); m.scale.setScalar((mx ? .22 : .12) * (.6 + Math.random())); C.scene.add(m); deb.push({ m, a: Math.random() * 6.283, h: Math.random() * H * .8, w: 4 + Math.random() * 4, up: (.8 + Math.random()) * H * .35, s: Math.random() * 6 }); }
       let t = 0; C.list.push(dt => { t += dt; const k = t / DUR, [cx, cy] = at(t), [wx, gy, wz] = WP(cx, cy), fl = k > .9 ? (k - .9) / .1 : 0;
-        for (const d of deb) { d.a += d.w * dt; d.h += d.up * dt; if (d.h > H * .9) d.h = .1; const rr = (.2 + .8 * d.h / H) * R * .8 * (1 + fl * 2.5); d.m.position.set(wx + Math.cos(d.a) * rr, gy + d.h - fl * d.h * .3, wz + Math.sin(d.a) * rr); d.m.rotation.set(d.s + t * 5, d.s * 2 + t * 4, 0); }
+        for (const d of deb) { d.a += d.w * dt; d.h += d.up * dt; if (d.h > H * .9) d.h = .1; const g = gro(t), rr = (.2 + .8 * d.h / H) * R * 1.6 * (.15 + .85 * g) * (1 + fl * 2.5); d.m.position.set(wx + Math.cos(d.a) * rr, gy + d.h * (.2 + .8 * g) - fl * d.h * .3, wz + Math.sin(d.a) * rr); d.m.rotation.set(d.s + t * 5, d.s * 2 + t * 4, 0); }
         if (k >= 1) { for (const d of deb) { C.scene.remove(d.m); d.m.material.dispose(); } GEO.dispose(); return false; } return true; });
       // MAX: lightning crackling inside the funnel
       if (mx) for (let i = 0; i < 14; i++) later(150 + i * DUR * 1000 / 15, () => { const [cx, cy] = at(.15 + i * DUR / 15); bolt3(cx, cy, H, R); if (i % 3 === 0) snd('exp_ting', { v: .15, rate: .6 }); });
