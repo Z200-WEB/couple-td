@@ -384,6 +384,7 @@ function mgeo(kind) {
   if (kind === 'slash') { const R = 1, w = .42, arc = 2.6; g = new THREE.RingGeometry(R - w, R, 40, 3, -arc / 2, arc); const pos = g.attributes.position, uv = g.attributes.uv;
     for (let i = 0; i < pos.count; i++) { const px = pos.getX(i), py = pos.getY(i), an = Math.atan2(py, px), rr = Math.hypot(px, py); uv.setXY(i, (an + arc / 2) / arc, (rr - (R - w)) / w); } }
   else if (kind === 'cyl') { g = new THREE.CylinderGeometry(1, 1, 1, 36, 1, true); g.translate(0, .5, 0); g.attributes.uv.array.forEach((v, i, A) => { if (i % 2) A[i] = v; }); }
+  else if (kind === 'flare') { g = new THREE.CylinderGeometry(1, .22, 1, 40, 8, true); g.translate(0, .5, 0); }
   else if (kind === 'cone') { g = new THREE.CylinderGeometry(.08, 1, 1, 32, 6, true); g.translate(0, .5, 0); }
   else if (kind === 'ring') { g = new THREE.RingGeometry(.0, 1, 64, 2); const pos = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < pos.count; i++) { const px = pos.getX(i), py = pos.getY(i); uv.setXY(i, (Math.atan2(py, px) + PI) / (2 * PI), Math.hypot(px, py)); } }
   else if (kind === 'sphere') g = new THREE.SphereGeometry(1, 32, 20);
@@ -488,44 +489,55 @@ const SPELLS = {
       const ns = mx ? 16 : 3 + lv; for (let k = 0; k < ns; k++) later(300 + k * 130, () => { smoke(x, y, mx ? 3 : 2, { c: k < ns / 2 ? 0x3a1a18 : 0x5e5250, r: R * .3, h: (mx ? 2 : 1) + k * (mx ? .45 : .3), size: (mx ? 1.8 : 1) + k * .05, up: 1.2, spd: .4, life: mx ? 2.2 : 1.4 }); if (k < ns / 2) flames(x, y, mx ? 4 : 2, { r: R * .8, size: .8, up: 1.1, life: .9, c1: 0xff2a1a }); });
     });
   },
-  shino6: o => { // FIRE BLAST: one vertical gate circle facing the target; a huge band of light along the firing line squeezes into a thin bright line, vanishes, then a fast breath beam fires
+  shino6: o => { // FIRE BLAST: 3 circles stack up around the hero (feet -> head) while a blast-sized tube of light squeezes to a line, then a fast, swirling, flared breath fires from the hero
     const lv = Math.min(4, o.lv || 4), mx = lv >= 4, T = [0, .55, .7, .85, 2][lv], BT = o.bt || [0, .8, 1, 1.3, 2][lv];
     const hx = o.hx, hy = o.hy, dx = o.x2 - hx, dy = o.y2 - hy, Lg = Math.hypot(dx, dy) || 1, ux = dx / Lg, uy = dy / Lg, W = o.w || 1.5;
-    const [ax, , az] = WP(hx, hy), [bx, , bz] = WP(o.x2, o.y2), yaw = Math.atan2(bx - ax, bz - az), fx = Math.sin(yaw), fz = Math.cos(yaw);
-    let gYaw = ((yaw % PI) + PI * 1.5) % PI - PI / 2; gYaw = Math.max(-1, Math.min(1, gYaw));
-    const GR = [0, .75, .95, 1.15, 2.3][lv], bh = 2 * GR + .15, gH = C.ground(hx, hy) + bh, gOff = mx ? 2.2 : 1.3, g0 = [ax + fx * gOff, gH, az + fz * gOff];
+    const [ax, , az] = WP(hx, hy), [bx, , bz] = WP(o.x2, o.y2), yaw = Math.atan2(bx - ax, bz - az);
     const SN = typeof Snd !== 'undefined' ? Snd : null, snd = (n, oo) => SN && SN.sfx(n, oo);
     if (SN) { SN.duck(T + BT + .8); snd('exp_charge2', { v: mx ? .7 : .45, rate: mx ? 1.05 : 1.5, dur: T + .1 }); }
-    // the gate: ONE circle per cast, standing up and turned to face the target (leaning back a little so the top-down camera sees it)
-    magicCircle(hx, hy, GR, 0, T, 0xff2a1a, (mx ? 1.4 : 2.2), { glow: .25, disc: 1, expand: 1, cut: 1, yaw: gYaw, tilt: 0, pos: g0 });
-    // charge: a huge soft band of light lying along the whole firing line, squeezing in to a thin bright line
-    const lenW = Lg * 2 - gOff, Rb = W * (mx ? .95 : .55), sx0 = hx + ux * gOff / 2, sy0 = hy + uy * gOff / 2, endH = Rb * .75, drop = Math.max(0, bh - endH), pB = PI / 2 + Math.atan2(drop, lenW), lenB = Math.hypot(lenW, drop), wide = Rb * (mx ? 1.15 : 1.6);
-    const [tx0, tg0, tz0] = WP(sx0, sy0), TG = new THREE.CylinderGeometry(1, 1, 1, 24, 1, true); TG.translate(0, .5, 0);
+    // charge circles: Explosion-style, flat, one by one from the feet up; cut the instant it fires
+    const CR = [0, .55, .65, .78, 1.3][lv], CH = mx ? [0, 1.4, 2.8] : [0, 1, 2], CS = [1, .8, .62];
+    for (let i = 0; i < 3; i++) { const t0 = T * .8 * i / 3; later(t0 * 1000, () => magicCircle(hx, hy, CR * CS[i], CH[i], T - t0, 0xff2a1a, (i % 2 ? -1 : 1) * (mx ? 1.6 : 2.4), { glow: .25, disc: i === 0 ? 1 : 0, expand: 1, cut: 1 })); }
+    // the breath line: leaves the hero at chest height, flares out to full width ahead
+    const off = .35, lenW = Lg * 2 - off, R = W * (mx ? .95 : .55), h0 = mx ? 1 : .7, endH = R * .55, pB = PI / 2 + Math.atan2(h0 - endH, lenW), lenB = Math.hypot(lenW, h0 - endH);
+    const sx = hx + ux * off, sy = hy + uy * off, wide = R * (mx ? 1.15 : 1.6), [tx0, tg0, tz0] = WP(sx, sy);
+    const TG = new THREE.CylinderGeometry(1, .3, 1, 24, 1, true); TG.translate(0, .5, 0);
     const tube = (a, col) => { const m = new THREE.Mesh(TG, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
-      m.rotation.order = 'YXZ'; m.rotation.set(pB, yaw, 0); m.position.set(tx0, tg0 + bh, tz0); m.renderOrder = 8; m.userData.a = a; C.scene.add(m); return m; };
-    const tO = tube(.22, 0xffb890), tI = tube(.5, 0xfff0dc);
+      m.rotation.order = 'YXZ'; m.rotation.set(pB, yaw, 0); m.position.set(tx0, tg0 + h0, tz0); m.renderOrder = 8; m.userData.a = a; C.scene.add(m); return m; };
+    const tO = tube(.2, 0xffb890), tI = tube(.5, 0xfff0dc);
     let ct = 0; C.list.push(dt => { ct += dt; const u = Math.min(1, ct / T), e = 1 - Math.pow(1 - u, 2.2), rr = Math.max(.03, wide * (1 - e));
       tO.scale.set(rr, lenB, rr); tI.scale.set(Math.max(.02, rr * .35), lenB, Math.max(.02, rr * .35));
       tO.material.opacity = tO.userData.a * (.5 + 1.5 * u); tI.material.opacity = Math.min(1, tI.userData.a * (.4 + 1.6 * Math.pow(u, 1.3)));
-      if (u >= 1) { for (const m of [tO, tI]) { C.scene.remove(m); m.material.dispose(); } TG.dispose(); return false; } return true; }); // gone the instant it fires
-    for (let i = 0; i < Math.round(T / .07); i++) later(i * 70, () => { const q = Math.random(); motes(hx + ux * Lg * q, hy + uy * Lg * q, mx ? 4 : 2, [0xffe0c0, 0xff8a4a], { r: wide * .5, h: bh - drop * q, hr: .2, in: 1, spd: 2.2, up: 0, life: .35, size: .16 }); });
+      if (u >= 1) { for (const m of [tO, tI]) { C.scene.remove(m); m.material.dispose(); } TG.dispose(); return false; } return true; });
+    for (let i = 0; i < Math.round(T / .07); i++) later(i * 70, () => motes(hx, hy, mx ? 5 : 3, [0xffe0c0, 0xff8a4a], { r: CR * 2.2, h: .1, hr: CH[2], in: 1, spd: 1.6, up: .6, life: .4, size: .16 }));
     // FIRE
     later(T * 1000, () => {
       snd('blast_roar', { v: mx ? 1 : .55 + lv * .1, rate: mx ? .95 : 1.15, dur: BT + .1 });
-      const sx = sx0, sy = sy0, R = Rb; // the breath angles down from the gate centre to the ground
-      const beam = (rad, dur, cc, add, base) => mfx('cyl', { x: sx, y: sy, h: bh, s: 1, sx: rad, sz: rad, sy: lenB, yaw, pitch: pB, dur, in: .02, out: .84, ns: [6, 6], scroll: [0, -14], base, add, c1: cc[0], c2: cc[1], c3: cc[2], spin: 0, grow: u => { const p = 1 + .12 * Math.sin(u * 70); return [p, Math.min(1, u * (dur / .09)), p]; } }); // shoots out in ~0.09s
-      beam(R, BT + .15, [0xffd8c0, 0xff4a1a, 0xc0101e], 0, .12);
-      beam(R * .42, BT + .1, [0xffffff, 0xfff0c0, 0xffb060], 1, .05);
-      const ns = Math.round(BT / .05); for (let k = 0; k < ns; k++) later(k * 50, () => streak(sx, sy, (bh + endH) / 2, yaw, lenW, R * (mx ? 1.3 : 1.6), mx ? 3.4 : 1.8, Math.random() < .5 ? 0xffffff : 0xffb070));
+      // each layer sits in a group aimed down the line, so the mesh itself can spin around the beam's own axis (reads as a round, 3D tube)
+      const layer = (rad, dur, cc, add, base, spin, scr) => { const m = mfx('flare', { mode: 1, x: sx, y: sy, h: h0, s: 1, sx: rad, sz: rad, sy: lenB, yaw, pitch: pB, dur, in: .02, out: .84, ns: [5, 5], scroll: scr, base, add, c1: cc[0], c2: cc[1], c3: cc[2], grow: u => { const p = 1 + .1 * Math.sin(u * 70); return [p, Math.min(1, u * (dur / .09)), p]; } });
+        const g = new THREE.Group(); g.position.copy(m.position); g.rotation.order = 'YXZ'; g.rotation.copy(m.rotation); C.scene.add(g); g.add(m); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0);
+        let t = 0; C.list.push(dt => { t += dt; m.rotation.y += spin * dt; if (t >= dur) { C.scene.remove(g); return false; } return true; }); };
+      layer(R * 1.12, BT + .15, [0xff9a5a, 0xd8201a, 0x80081a], 0, .3, 5, [2.5, -9]);     // dark crimson outer skin, slow swirl
+      layer(R, BT + .15, [0xffd8c0, 0xff4a1a, 0xc0101e], 0, .12, -9, [-4, -15]);          // main fire, counter-swirl
+      layer(R * .45, BT + .1, [0xffffff, 0xfff0c0, 0xffb060], 1, .05, 14, [3, -22]);      // white-hot core
+      // ground glow under the beam
+      const [mxw, , mzw] = WP(hx + ux * Lg, hy + uy * Lg), gb = flatBand([mxw, C.ground(hx + ux * Lg, hy + uy * Lg) + .08, mzw], yaw, lenW, R * 3.2, 0xff6a2a); let gt = 0;
+      C.list.push(dt => { gt += dt; const u = gt / (BT + .2); gb.material.opacity = (u < .1 ? u / .1 : 1 - Math.max(0, (u - .7) / .3)) * .55; if (u >= 1) { C.scene.remove(gb); gb.material.dispose(); gb.geometry.dispose(); return false; } return true; });
+      // shock rings racing down the beam
+      const nr = Math.round(BT / .14); for (let k = 0; k < nr; k++) later(k * 140, () => mfx('ring', { x: sx, y: sy, h: h0, s: R * 1.25, yaw, pitch: pB - PI / 2, dur: .32, in: .05, out: .5, ns: [8, 2], scroll: [3, 0], c1: 0xffffff, c2: 0xffb070, c3: 0xff4a1a, add: 1, base: .3,
+        follow: u => { const d = u * lenW; return [sx + ux * d / 2, sy + uy * d / 2, h0 + (endH - h0) * u]; }, grow: u => .35 + .9 * u }));
+      const ns = Math.round(BT / .05); for (let k = 0; k < ns; k++) later(k * 50, () => streak(sx, sy, (h0 + endH) / 2, yaw, lenW, R * (mx ? 1.3 : 1.6), mx ? 3.4 : 1.8, Math.random() < .5 ? 0xffffff : 0xffb070));
       shk(mx ? 300 : 120, mx ? .016 : .004);
       const ticks = Math.round(BT / .1); for (let k = 0; k < ticks; k++) later(k * 100, () => {
-        const q = Math.random(); flames(hx + ux * Lg * q, hy + uy * Lg * q, mx ? 6 : 2, { r: R * .5, h: R * .4, size: mx ? 1.5 : .8, up: 1.4, life: .6, c1: 0xff3a1a, c2: 0xff7a2a });
+        const q = Math.random(); flames(hx + ux * Lg * q, hy + uy * Lg * q, mx ? 6 : 2, { r: R * .6, h: R * .3, size: mx ? 1.5 : .8, up: 1.4, life: .6, c1: 0xff3a1a, c2: 0xff7a2a });
+        const q2 = Math.random(); motes(hx + ux * Lg * q2, hy + uy * Lg * q2, mx ? 8 : 3, [0xffd080, 0xff6a2a], { r: R * .5, h: endH * .6, spd: mx ? 4 : 2.2, up: 2.4, grav: 6, life: .6, size: .14, ember: 1 });
         if (k % 2 === 0) { fireBurst(o.x2, o.y2, mx ? 2.4 : .6 + lv * .15); C.tRing(o.x2, o.y2, 0xffb070, R * (mx ? 1.2 : 1.6), { life: .3, k: 1 }); }
         if (mx && k % 3 === 0) shk(140, .01);
       });
       later(BT * 1000, () => { boomFX(o.x2, o.y2, mx ? 2.4 : .7); if (mx) smoke(o.x2, o.y2, 14, { c: 0x4a3226, r: 2.2, size: 2.2, up: 1.2, life: 2 }); });
     });
   },
+
   shino0: o => { // fireball: a burning orb arcs to the target, anime blast on impact
     rune(o.hx, o.hy, .9, 'fire', .9); const dur = .42;
     orb(o.hx, o.hy, .3, { dur, in: .15, out: .9, h: 1, follow: u => [o.hx + (o.x - o.hx) * u, o.hy + (o.y - o.hy) * u, 1 + Math.sin(u * PI) * .9] });
