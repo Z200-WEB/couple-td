@@ -14,7 +14,8 @@ const HEROES = {
     { n: 'しっぷう', e: '💨', lv: 6, cd: 16, k: 'nuke', self: 1, r: 2.6, d: 220, kb: 6, col: 0x38d9a9 },
     { n: 'エアロレイン', e: '🍃', lv: 8, cd: 22, k: 'rain', r: 2.8, c: 18, d: 95, col: 0xb2f2bb },
     { n: 'ハリケーン', e: '🌪️', lv: 10, cd: 60, k: 'global', d: 950, kb: 3, col: 0x20c997 },
-    { n: 'ゴッドトルネード', e: '🌪️', lv: 99, cd: 50, k: 'tornado', dl: 2.2, r: 4.2, t: 5, d: 2600, kb: 7, ps: 2.6, mv: .45, lift: 1, col: 0x38d9a9 }] },
+    { n: 'ゴッドトルネード', e: '🌪️', lv: 99, cd: 50, k: 'tornado', dl: 2.2, r: 4.2, t: 5, d: 2600, kb: 7, ps: 2.6, mv: .45, lift: 1, col: 0x38d9a9 },
+    { n: '千の風刃', e: '🌪️', lv: 99, cd: 45, k: 'wblade', dl: 1.4, len: 15, w: 4.2, d: 2400, kb: 2.5, spd: 30, col: 0x63e6be }] },
   shiro: { n: 'シロ', e: '🦊', el: 'ice', role: 'こおりのきつね', desc: 'てきを こおらせて おそくする', atk: { d: 10, r: 3.2, rt: .5, slow: .35, hs: .8 }, sp: [
     { n: 'つららのみち', e: '🧊', lv: 2, cd: 11, k: 'beam', len: 7, w: 1.2, d: 160, slow: .55, col: 0x74c0fc },
     { n: 'フリーズ', e: '❄️', lv: 4, cd: 22, k: 'freeze', r: 3, t: 3, d: 80, col: 0xa5d8ff },
@@ -58,7 +59,7 @@ HEROES.shino.sp.push({ n: 'ファイアブラスト', e: '🔥', lv: 99, cd: 50,
 const SPL = { // id: [hero whose spell it is, slot, ultimate: a slot number = that hero's ★ ult, or [name, emoji] = a powered-up form]
   f0: ['shino', 5, 5, [{ r: 1.6, d: 230, burn: 20, dl: .7, cd: 9, stun: 0, kb: 0 }, { r: 2, d: 360, burn: 25, dl: .85, cd: 9, stun: 0, kb: 1 }, { r: 2.6, d: 560, burn: 30, dl: 1, cd: 10, stun: .3, kb: 2 }]], f1: ['shino', 6, 6, [{ len: 5, w: 1, d: 260, bt: .8, dl: .55, cd: 10, kb: .4, burn: 15 }, { len: 6.5, w: 1.25, d: 420, bt: 1, dl: .7, cd: 10, kb: .5, burn: 20 }, { len: 8.5, w: 1.5, d: 650, bt: 1.3, dl: .85, cd: 11, kb: .7, burn: 25 }]], // f2: ['shino', 2, ['インフェルノ', '🔥']], (paused)
   i0: ['shiro', 0, ['氷河の牙', '🧊']], i1: ['shiro', 1, 4], // i2: ['shiro', 2, ['ダイヤモンドダスト', '💎']], (paused)
-  w0: ['mike', 5, 5, [{ r: 1.4, t: 2.2, d: 280, dl: .5, cd: 12, kb: 2, ps: 1.4, mv: 0 }, { r: 1.8, t: 2.6, d: 440, dl: .6, cd: 12, kb: 2.5, ps: 1.7, mv: 0 }, { r: 2.3, t: 3, d: 680, dl: .75, cd: 13, kb: 3, ps: 2, mv: 0 }]], w1: ['mike', 1, 4], // w2: ['mike', 2, ['神風', '💨']], (paused: 2 spells per element for now)
+  w0: ['mike', 5, 5, [{ r: 1.4, t: 2.2, d: 280, dl: .5, cd: 12, kb: 2, ps: 1.4, mv: 0 }, { r: 1.8, t: 2.6, d: 440, dl: .6, cd: 12, kb: 2.5, ps: 1.7, mv: 0 }, { r: 2.3, t: 3, d: 680, dl: .75, cd: 13, kb: 3, ps: 2, mv: 0 }]], w1: DEV ? ['mike', 6, 6, [{ n: 'かまいたち', len: 7, w: 1.3, d: 240, dl: .3, cd: 8, kb: .6, spd: 22 }, { n: 'かまいたち', len: 8.5, w: 1.7, d: 380, dl: .35, cd: 8, kb: .8, spd: 24 }, { n: 'かまいたち', len: 10, w: 2.2, d: 580, dl: .4, cd: 9, kb: 1, spd: 26 }]] : ['mike', 1, 4], // w2: ['mike', 2, ['神風', '💨']], (paused: 2 spells per element for now)
   s0: ['taro', 0, ['大地割り', '⛰️']], s1: ['taro', 1, ['アースピラーズ', '🗿']], // s2: ['taro', 2, 4], (paused)
   l0: ['momo', 0, ['女神の祝福', '👼']], /* l1: ['momo', 1, ['聖域', '🛡️']], (paused) */ l2: ['momo', 3, 4],
   d0: ['kuro', 0, ['影千本', '🗡️']], d1: ['kuro', 1, ['影の軍勢', '👥']], // d2: ['kuro', 2, 4], (paused)
@@ -506,7 +507,7 @@ function castSpell(p, slot) {
   if (S.status !== 'wave' && !DEV && !['heal', 'shield'].includes(sp.k)) return msg(p, 'Waveちゅうだけ つかえるよ');
   const m = (1 + .06 * S.wave) * SPK * (own ? 1.2 : 1);
   let tg = sp.self ? { x: h.x, y: h.y } : (bestTarget(h, 8) || null);
-  if (!tg && (['nuke', 'rain', 'beam', 'blast', 'tornado', 'pull', 'zone', 'chain'].includes(sp.k) || (sp.k === 'freeze' && sp.r))) return msg(p, 'ちかくに てきがいないよ');
+  if (!tg && (['nuke', 'rain', 'beam', 'blast', 'tornado', 'wblade', 'pull', 'zone', 'chain'].includes(sp.k) || (sp.k === 'freeze' && sp.r))) return msg(p, 'ちかくに てきがいないよ');
   const src = { spell: 1, hero: p };
   const f = { k: 'spell', h: A.h, s: A.s, lv: so.lv, u: A.u, dl: sp.dl, hero: h.k, r: sp.r, len: sp.len, w: sp.w, p, hx: r2(h.x), hy: r2(h.y), x: tg ? r2(tg.x) : r2(h.x), y: tg ? r2(tg.y) : r2(h.y) };
   switch (sp.k) {
@@ -522,6 +523,14 @@ function castSpell(p, slot) {
       const dx = tg.x - h.x, dy = tg.y - h.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, n = Math.max(3, Math.round(sp.bt / .2));
       f.x2 = r2(h.x + ux * sp.len); f.y2 = r2(h.y + uy * sp.len); f.bt = sp.bt;
       for (let i = 0; i < n; i++) S.pend.push({ t: S.time + sp.dl + i * sp.bt / n, line: [h.x, h.y, ux, uy, sp.len, sp.w], x: h.x, y: h.y, r: 0, d: sp.d * m / n, burn: sp.burn, kb: sp.kb, p });
+      break; }
+    case 'wblade': { // a wind blade flies down the line (hits each enemy as it passes); MAX: one giant blade + a fan of a thousand little ones + an X burst at the end
+      const dx = tg.x - h.x, dy = tg.y - h.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, ft = sp.len / sp.spd, mx = so.lv >= 4, n = 6;
+      f.x2 = r2(h.x + ux * sp.len); f.y2 = r2(h.y + uy * sp.len); f.ft = ft;
+      const md = mx ? .45 : 1; // main blade share of damage
+      for (let i = 0; i < n; i++) S.pend.push({ t: S.time + sp.dl + (i + .5) * ft / n, line: [h.x + ux * sp.len * i / n, h.y + uy * sp.len * i / n, ux, uy, sp.len / n + .3, sp.w], x: h.x, y: h.y, r: 0, d: sp.d * m * md, kb: sp.kb, p });
+      if (mx) { const A0 = Math.atan2(uy, ux); for (let k = 0; k < 5; k++) for (let j = -2; j <= 2; j++) { const a = A0 + j * .22, vx = Math.cos(a), vy = Math.sin(a); S.pend.push({ t: S.time + sp.dl + .25 + k * .12 + ft * .5, line: [h.x, h.y, vx, vy, sp.len * .9, sp.w * .45], x: h.x, y: h.y, r: 0, d: sp.d * m * .3 / 25, p }); }
+        S.pend.push({ t: S.time + sp.dl + ft + .9, x: f.x2, y: f.y2, r: 3, d: sp.d * m * .25, kb: 4, stun: .6, p }); }
       break; }
     case 'tornado': { // charge dl, then one tornado: pulls enemies in, lifts the ones near the eye, grinds them, then flings everything out
       let vx = 0, vy = 0; if (sp.mv) { const L = Math.hypot(tg.x - CASTLE.x, tg.y - CASTLE.y) || 1; vx = (tg.x - CASTLE.x) / L * sp.mv; vy = (tg.y - CASTLE.y) / L * sp.mv; } // MAX crawls back up the enemy road
@@ -1710,7 +1719,7 @@ class Main extends Phaser.Scene {
     try { return fn(); } finally { for (const k in o) { if (own[k]) A[k] = o[k]; else delete A[k]; } if (dco) T.delayedCall = dc; else delete T.delayedCall; this.m2 = 0; }
   }
   spellFx2(f, sp, col, X, Y, HX, HY) {
-    const ns = on3() && f.h === 'shino' && (sp.k === 'nuke' || sp.k === 'blast'); // these have their own designed 3D sounds: skip the old 2D cast/boom sounds
+    const ns = on3() && ((f.h === 'shino' && sp.k === 'nuke') || ['blast', 'tornado', 'wblade'].includes(sp.k)); // these have their own designed 3D sounds: skip the old 2D cast/boom sounds
     if (!ns) Snd.play('wave'); if (f.u) this.dim(1100, .16);
         const vc = this.viewC();
     switch (sp.k) {
@@ -1795,7 +1804,7 @@ class Main extends Phaser.Scene {
     if (sp.k === 'freeze') en = f.g ? inView() : near(f.x, f.y, f.r || sp.r);
     else if (sp.k === 'global') en = inView();
     else if (sp.k === 'beam') { const dx = (f.x2 - f.hx), dy = (f.y2 - f.hy), L = Math.hypot(dx, dy) || 1; en = S.enemies.filter(e => { const ex = (e.px ?? e.x) - f.hx, ey = (e.py ?? e.y) - f.hy, t = (ex * dx + ey * dy) / L; return t > 0 && t < L && Math.abs(ex * dy - ey * dx) / L < (f.w || sp.w || 1) * .6 + .3; }).map(e => [e.px ?? e.x, e.py ?? e.y]); }
-    const o = { h: f.h, s: f.s, lv: f.lv || 1, u: f.u, dev: DEV, bt: f.bt, x: f.x, y: f.y, hx: f.hx, hy: f.hy, x2: f.x2, y2: f.y2, r: f.r || sp.r || 2, len: f.len || sp.len, w: f.w || sp.w, t: f.t || sp.t, n: f.n, pts: f.pts, en, view, cx: CASTLE.x, cy: CASTLE.y, heroes: S.heroes.map(h => [h.x, h.y]) };
+    const o = { h: f.h, s: f.s, lv: f.lv || 1, u: f.u, dev: DEV, bt: f.bt, x: f.x, y: f.y, hx: f.hx, hy: f.hy, x2: f.x2, y2: f.y2, r: f.r || sp.r || 2, len: f.len || sp.len, w: f.w || sp.w, t: f.t || sp.t, vx: f.vx, vy: f.vy, ft: f.ft, n: f.n, pts: f.pts, en, view, cx: CASTLE.x, cy: CASTLE.y, heroes: S.heroes.map(h => [h.x, h.y]) };
     const go = () => W3D.vfx('el', o);
     if (f.u) setTimeout(go, 420); else go();
   }

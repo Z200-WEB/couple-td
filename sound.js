@@ -18,7 +18,7 @@ const Snd = (() => {
   // ---- real recorded SFX (Kenney RPG Audio, CC0) layered over the synth ----
   const SMP = {}, SFILES = ['metalLatch','drawKnife2','handleCoins','handleCoins2','chop','dropLeather','doorClose_2','bookFlip2','cloth1','knifeSlice','metalClick','creak1'];
   // ---- ultimate spell layers (generated for this game): loud, on their own bus so other sfx can duck under them ----
-  const UFILES = ['wind_charge', 'wind_roar', 'wind_boom', 'exp_ting', 'blast_roar', 'exp_charge2', 'exp_beam', 'exp_boom', 'exp_fire']; let ultBus = null, duckT = 0;
+  const UFILES = ['wb_charge', 'wb_swing', 'wb_slice', 'wind_charge', 'wind_roar', 'wind_boom', 'exp_ting', 'blast_roar', 'exp_charge2', 'exp_beam', 'exp_boom', 'exp_fire']; let ultBus = null, duckT = 0;
   function sfx(n, o = {}) {
     if (!ac || muted || !SMP[n]) return; if (!ultBus) { ultBus = ac.createGain(); ultBus.gain.value = .9; ultBus.connect(master); }
     const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = SMP[n]; s.playbackRate.value = o.rate || 1; g.gain.value = o.v ?? .8; s.connect(g); g.connect(ultBus); const t0 = ac.currentTime + (o.delay || 0); s.start(t0);
