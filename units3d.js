@@ -74,8 +74,8 @@ export function syncMonsters(list, dt) {
       C.s = MON_H[e.ty] / crowd.types[e.ty].h * (e.elite ? 1.8 : 1); crowd.place(C.hd, C.x, C.y, C.z, C.yaw, C.s);
       const zm = e.ty[0] === 'z', an = e.at ? (e.ty === 'sk_mage' ? 'Spellcast_Shoot' : zm ? 'Punch' : '1H_Melee_Attack_Chop') : sp > .02 ? (e.ty === 'zq_rib' ? 'Crawl' : e.ty === 'sk_rogue' || e.ty === 'zq_arm' ? 'Running_A' : 'Walking_A') : 'Idle';
       if (C.anim !== an) { crowd.play(C.hd, an, true, e.stun ? .001 : (e.slow ? .5 : 1) * (zm && an === 'Walking_A' ? .8 : 1)); C.anim = an; }
-      const tk = e.hit ? 'h' : e.stun ? 's' : e.burn ? 'b' : e.slow ? 'w' : e.elite ? 'e' : '';
-      if (C.tk !== tk) { C.tk = tk; const T = { h: [1, 1, 1, .85], s: [.5, .7, 1, .45], b: [1, .45, .15, .35], w: [.55, .8, 1, .35], e: [1, .85, .3, .25], '': [0, 0, 0, 0] }[tk]; crowd.tint(C.hd, ...T); }
+      const tk = e.hit ? 'h' : e.pet ? 'p' : e.stun ? 's' : e.burn ? 'b' : e.slow ? 'w' : e.elite ? 'e' : '';
+      if (C.tk !== tk) { C.tk = tk; const T = { h: [1, 1, 1, .85], p: [.62, .6, .55, .9], s: [.5, .7, 1, .45], b: [1, .45, .15, .35], w: [.55, .8, 1, .35], e: [1, .85, .3, .25], '': [0, 0, 0, 0] }[tk]; crowd.tint(C.hd, ...T); }
       continue;
     }
     if (!MON.has(e.ty)) continue; seen.add(e.id);
@@ -90,7 +90,7 @@ export function syncMonsters(list, dt) {
     setAnim(I, e.at ? 'atk' : 'move');
     I.mixer.timeScale = e.stun ? 0 : e.slow ? .5 : 1;
     if (e.hit) I.flash = .1; I.flash = Math.max(0, I.flash - dt);
-    const em = I.flash > 0 ? 0xaaaaaa : e.stun ? 0x6080c0 : e.burn ? 0xb05020 : e.slow ? 0x5090c0 : e.elite ? 0x907020 : 0x404040;
+    const em = I.flash > 0 ? 0xaaaaaa : e.pet ? 0x6a665c : e.stun ? 0x6080c0 : e.burn ? 0xb05020 : e.slow ? 0x5090c0 : e.elite ? 0x907020 : 0x404040;
     if (I.em !== em) { I.em = em; for (const m of I.mats) m.emissive.setHex(em); }
     I.mixer.update(dt);
   }

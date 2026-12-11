@@ -179,6 +179,14 @@ function groundCut(x, y, a, len, life) {
   const [wx, gy, wz] = WP(x, y), m = flatBand([wx, gy + .05, wz], a, len * 2, .16, 0xeafff6); m.renderOrder = 7; let t = 0;
   C.list.push(dt => { t += dt; const u = t / life; m.scale.y = Math.min(1, t / .06); m.material.opacity = u < .15 ? .95 : Math.max(0, .95 * (1 - (u - .15) / .85)); if (u >= 1) { C.scene.remove(m); m.material.dispose(); m.geometry.dispose(); return false; } return true; });
 }
+// a glowing crack that runs out across the ground from (x,y) along yaw a (game len), stays a while, then fades; off = start offset
+function crack(x, y, a, len, run, wid, c, life, off = 0) {
+  const vx = Math.sin(a), vy = Math.cos(a), sx = x + vx * off, sy = y + vy * off, [wx, gy, wz] = WP(sx + vx * len / 2, sy + vy * len / 2), m = flatBand([wx, gy + .05, wz], a, len * 2, wid * 2, c); m.renderOrder = 7; let t = 0;
+  // jagged: a few short side splinters
+  for (let i = 0; i < 3; i++) later((run * (.3 + i * .25)) * 1000, () => { const q = .3 + i * .25, b = a + (Math.random() < .5 ? 1 : -1) * (.5 + Math.random() * .5), px = sx + vx * len * q, py = sy + vy * len * q, l = len * (.15 + Math.random() * .15), [mx2, gy2, mz2] = WP(px + Math.sin(b) * l / 2, py + Math.cos(b) * l / 2), s2 = flatBand([mx2, gy2 + .05, mz2], b, l * 2, wid * 1.2, c); s2.renderOrder = 7; let t2 = 0;
+    C.list.push(dt => { t2 += dt; s2.material.opacity = Math.max(0, .9 * (1 - t2 / life)); if (t2 >= life) { C.scene.remove(s2); s2.material.dispose(); s2.geometry.dispose(); return false; } return true; }); });
+  C.list.push(dt => { t += dt; const q = Math.min(1, t / Math.max(.01, run)), [cx2, , cz2] = WP(sx + vx * len * q / 2, sy + vy * len * q / 2); m.scale.y = Math.max(.001, q); m.position.set(cx2, m.position.y, cz2); m.material.opacity = t < life * .5 ? .95 : Math.max(0, .95 * (1 - (t - life * .5) / (life * .5))); if (t >= life) { C.scene.remove(m); m.material.dispose(); m.geometry.dispose(); return false; } return true; });
+}
 // a soft band of light lying flat along a direction (bright centre line, soft edges)
 let BDT = null;
 function bandTex() { if (BDT) return BDT; const cv = document.createElement('canvas'); cv.width = 64; cv.height = 4; const g = cv.getContext('2d'), gr = g.createLinearGradient(0, 0, 64, 0);
@@ -732,6 +740,83 @@ const SPELLS = {
   taro2: o => { rune(o.hx, o.hy, o.r, 'stone', 1.8, { spin: .3 }); for (let i = 0; i < 3; i++) later(i * 280, () => { C.tRing(o.hx, o.hy, PAL.stone.b, o.r * (.6 + i * .3), { life: .5, k: .9 }); smoke(o.hx, o.hy, 10, { c: 0xb59a7a, r: o.r * (.4 + i * .3), size: 1, spd: 1.6, up: .4, life: 1.2 }); shk(260, .012); });
     const pc = []; for (let i = 0; i < 18; i++) { const a = Math.random() * 6.28, r = o.r * Math.sqrt(Math.random()); pc.push({ x: o.hx + Math.cos(a) * r, y: o.hy + Math.sin(a) * r, delay: r * .1, h: rnd(.5, 1.1), s: rnd(.9, 1.4) }); } spikes(pc, 'rock', 0x8b6a4e, 0xffe8cc, { glow: .25, hold: .9, tilt: 1.2, onPop: p => C.tShard(p.x, p.y, 0x7a5636, 3, { size: .1, spd: 2.5, up: 5 }) }); },
   taro3: o => { rune(o.x, o.y, o.r, 'stone', 2.4); (o.pts || []).forEach((p, i) => later(260 + i * 90, () => fall(p[0], p[1], 'boulder', { el: 'stone', s: rnd(.8, 1.2), dur: .5, onHit: (x, y) => { rockBurst(x, y, 1); shk(120, .006); } }))); },
+  taro5: o => { // ROCK WAVE: a crack runs from Taro to the enemy and a line of stone spikes bursts out along it (bigger every level). MAX 大地の怒り: stones float up round Taro, a double-fisted slam, 8 cracks, a stone cage round the enemies, then it all shatters
+    const lv = Math.min(4, o.lv || 4), mx = lv >= 4, T = [0, .45, .5, .55, 1.6][lv], GC = 0xffb84d;
+    const hx = o.hx, hy = o.hy, dx = o.x2 - hx, dy = o.y2 - hy, Lg = Math.hypot(dx, dy) || 1, ux = dx / Lg, uy = dy / Lg, LEN = o.len || 7, W = o.w || 1.4;
+    const [ax, , az] = WP(hx, hy), [bx, , bz] = WP(o.x2, o.y2), yaw = Math.atan2(bx - ax, bz - az);
+    const SN = typeof Snd !== 'undefined' ? Snd : null, snd = (n, oo) => SN && SN.sfx(n, oo);
+    if (SN) { SN.duck(T + (mx ? 3 : 1)); snd('rock_rumble', { v: mx ? .9 : .45, rate: mx ? .8 : 1.3, dur: T + .15 }); }
+    const CR = [0, .6, .7, .8, 1.5][lv];
+    magicCircle(hx, hy, CR, 0, T, GC, mx ? 1.2 : 2, { glow: .3, disc: 1, expand: 1, cut: 1 });
+    for (let i = 0; i < Math.round(T / .08); i++) later(i * 80, () => { motes(hx, hy, 2, [0xffe8a8, 0xd9a066], { r: CR * 2.2, h: .05, hr: .2, in: 1, spd: 1.2, up: .3, life: .45, size: .16 }); if (i % 3 === 0) shk(90, mx ? .006 : .002); });
+    if (mx) { // the ground gives up its stones: rocks float up round Taro while the circle charges
+      magicCircle(hx, hy, CR * .62, 0, T, 0xfff0c0, -2, { glow: .4, expand: 1, cut: 1 });
+      const pc = []; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; pc.push({ a, r: CR * 1.6 + Math.random() * .6, s: .25 + Math.random() * .3, ph: Math.random() * 6 }); }
+      const GEO = geo('rock'), mt = toonMat(0x9c7a5b, 0xffe8cc, .6), ms = pc.map(q => { const m = new THREE.Mesh(GEO, mt); m.scale.setScalar(q.s); C.scene.add(m); return m; }); let tt = 0;
+      C.list.push(dt => { tt += dt; const u = Math.min(1, tt / T), [wx, gy, wz] = WP(hx, hy);
+        pc.forEach((q, i) => { const m = ms[i], a = q.a + tt * .8; m.position.set(wx + Math.cos(a) * q.r * 2, gy + .2 + u * (1.4 + Math.sin(tt * 3 + q.ph) * .3), wz + Math.sin(a) * q.r * 2); m.rotation.set(tt * 2 + q.ph, tt * 1.5, 0); });
+        if (u >= 1) { ms.forEach(m => C.scene.remove(m)); mt.dispose(); pc.forEach(q => { const a = q.a + tt * .8; C.tShard(hx + Math.cos(a) * q.r, hy + Math.sin(a) * q.r, 0x8b5e34, 3, { size: .12, spd: 4, up: 3 }); }); return false; } return true; });
+    }
+    later(T * 1000, () => {
+      if (!mx) {
+        const n = 6 + lv * 2, run = .4; crack(hx, hy, yaw, LEN, run, W * .22, 0xffb060, 1.4);
+        const pc = []; for (let i = 1; i <= n; i++) { const q = i / n; pc.push({ x: hx + ux * LEN * q + (Math.random() - .5) * W * .35, y: hy + uy * LEN * q + (Math.random() - .5) * W * .35, delay: q * run, h: (.9 + lv * .35) * (.8 + Math.random() * .5), s: (.8 + lv * .18) * (.8 + Math.random() * .4) }); if (i % 2) pc.push({ x: hx + ux * LEN * q + (Math.random() - .5) * W, y: hy + uy * LEN * q + (Math.random() - .5) * W, delay: q * run + .03, h: .5 + lv * .2, s: .7 }); }
+        spikes(pc, 'spike', 0x9c6b43, 0xffe8cc, { glow: .35, hold: .55, tilt: .6, onPop: p => { C.tShard(p.x, p.y, 0x8b5e34, 3, { size: .1, spd: 2.6, up: 5 }); smoke(p.x, p.y, 1, { c: 0xb59a7a, size: .7, h: .1, up: .4, life: .7 }); if (Math.random() < .35) snd('rock_spike', { v: .3, rate: .9 + Math.random() * .4 }); }, onEnd: p => smoke(p.x, p.y, 1, { c: 0xb59a7a, size: .5, h: .1, up: .2, life: .6 }) });
+        snd('rock_spike', { v: .6, rate: 1 }); kick(lv * .4); shk(150 + lv * 40, .004 + lv * .002);
+        return;
+      }
+      // ===== MAX: the slam =====
+      snd('rock_boom', { v: 1, rate: .85 }); bigHit(1.2); shk(500, .022);
+      shock(hx, hy, 3.2, { c1: 0xffffff, c2: 0xffd27a, c3: 0xb07a3a, dur: .6 }); C.tRing(hx, hy, 0xffe8a8, 3.6, { life: .45, k: 1 }); rockBurst(hx, hy, 2.2);
+      for (let k = 0; k < 8; k++) { const a = k * PI / 4, vx = Math.sin(a), vy = Math.cos(a); crack(hx, hy, a, LEN, .3, .28, 0xffb84d, 2.6);
+        const pc = []; for (let i = 1; i <= 7; i++) pc.push({ x: hx + vx * LEN * i / 7, y: hy + vy * LEN * i / 7, delay: .3 * i / 7, h: 1.2 + Math.random() * .6, s: 1 + Math.random() * .4 }); spikes(pc, 'spike', 0x9c6b43, 0xffe8cc, { glow: .4, hold: .5, tilt: .5, onPop: p => C.tShard(p.x, p.y, 0x8b5e34, 2, { size: .12, spd: 3, up: 5 }) }); }
+      // the stone cage round the enemies
+      later(600, () => { const cx = o.x, cy = o.y, R = o.r || 3.4; snd('rock_spike', { v: .9, rate: .7 }); kick(1); shk(300, .014);
+        magicCircle(cx, cy, R * .9, 0, 1.35, GC, .6, { glow: .35, expand: 1, cut: 1 });
+        const pc = []; for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283; pc.push({ x: cx + Math.cos(a) * R * .95, y: cy + Math.sin(a) * R * .95, delay: i * .015, h: 2.8 + Math.random() * 1.2, s: 1.5 + Math.random() * .4 }); }
+        for (let i = 0; i < 8; i++) { const a = Math.random() * 6.283, r = R * Math.sqrt(Math.random()) * .7; pc.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r, delay: .1 + Math.random() * .2, h: 1.4 + Math.random(), s: 1.1 }); }
+        spikes(pc, 'spike', 0x8b5e34, 0xffc078, { glow: .45, hold: 1.1, tilt: .35, onPop: p => { C.tShard(p.x, p.y, 0x7a5636, 3, { size: .14, spd: 3, up: 6 }); smoke(p.x, p.y, 1, { c: 0xb59a7a, size: .9, h: .1, up: .4, life: .9 }); } });
+        // ... and it all shatters
+        later(1300, () => { snd('rock_boom', { v: 1, rate: 1.05 }); bigHit(1, 0); shk(450, .02); shock(cx, cy, R * 1.3, { c1: 0xffffff, c2: 0xffd27a, c3: 0xb07a3a, dur: .6 }); C.tRing(cx, cy, 0xffffff, R * 1.5, { life: .45, k: 1 });
+          for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; rockBurst(cx + Math.cos(a) * R * .8, cy + Math.sin(a) * R * .8, 1.4); } rockBurst(cx, cy, 2.4); smoke(cx, cy, 16, { c: 0xb59a7a, r: R, size: 2, spd: 4, up: .6, life: 1.4, h: .2 }); }); });
+    });
+  },
+  taro6: o => { // METEOR ROCK: a boulder forms in a sky circle and smashes down in a blaze (enemies hit turn to stone). MAX 天星: a mountain of stone with a burning gold rune falls from the heavens, crater + spike ring, then the petrified shatter
+    const lv = Math.min(4, o.lv || 4), mx = lv >= 4, T = [0, .9, 1, 1.1, 3][lv], R = o.r || 2, x = o.x, y = o.y, GC = 0xffc94d;
+    const SN = typeof Snd !== 'undefined' ? Snd : null, snd = (n, oo) => SN && SN.sfx(n, oo);
+    const H = mx ? 26 : 8 + lv, FD = mx ? 1.15 : .38, S = mx ? 5.2 : .75 + lv * .35, DX = mx ? 7 : 2.4, DZ = mx ? 4 : 1.4;
+    if (SN) { SN.duck(T + (mx ? 3.2 : 1)); snd('rock_rumble', { v: mx ? .8 : .35, rate: mx ? .7 : 1.4, dur: T - FD + .2 }); later(Math.max(0, T - FD) * 1000, () => snd('meteor_fall', { v: mx ? 1 : .55, rate: mx ? .85 : 1.3, dur: FD + .15 })); }
+    magicCircle(x, y, R * .9, 0, T, GC, mx ? .9 : 1.8, { glow: .3, disc: 1, expand: 1, cut: 1 });
+    magicCircle(x, y, mx ? R * .85 : R * .6, mx ? H * .55 : H * .8, T - FD + .15, GC, mx ? -.7 : -1.6, { glow: .4, expand: 1, cut: 1 });
+    if (mx) { for (let i = 0; i < 6; i++) later(i * 300, () => { const a = Math.random() * 6.283, r = R * Math.random() * .8; beamPillar(x + Math.cos(a) * r, y + Math.sin(a) * r, .12, H * .55, GC, .6, { a: .7, k: 1.2 }); }); // gold light shafts point at the landing zone
+      smoke(x, y, 10, { c: 0x3a3430, r: R * 1.4, size: 3.4, spd: .6, up: .05, life: T, h: H * .55 }); }
+    // the fall: a spinning boulder with a burning trail of fire + smoke (and a gold rune glow on MAX)
+    later(Math.max(0, T - FD) * 1000, () => {
+      const [wx, gy, wz] = WP(x, y), sx = wx - DX, sz = wz - DZ, pos = u => { const e = u * u; const px = sx + (wx - sx) * e, pz = sz + (wz - sz) * e; return [px / 2, pz / 2, gy + H * (1 - e)]; };
+      fall(x, y, 'boulder', { el: 'stone', s: S, dur: FD, H, dx: DX, dz: DZ });
+      orb(x, y, S * .62, { dur: FD, in: .05, out: .97, base: .1, c1: 0xffffff, c2: mx ? 0xffe066 : 0xffc078, c3: 0xff7a1a, follow: u => { const [px, py, hh] = pos(u); return [px, py, hh - C.ground(px, py)]; } });
+      let t = 0; C.list.push(dt => { t += dt; const u = Math.min(1, t / FD), [px, py, hh] = pos(u), g = hh - C.ground(px, py);
+        flames(px, py, mx ? 10 : 3, { r: S * .4, h: g, hr: S * .3, size: mx ? 2.4 : .7, up: .6, spr: 1.4, life: mx ? .9 : .5, c1: 0xff5a1a, c2: 0xffb030 });
+        smoke(px, py, mx ? 3 : 1, { c: 0x4a3c34, r: S * .4, size: mx ? 3 : .9, spd: .4, up: .3, life: mx ? 1.6 : .8, h: g });
+        if (u >= 1) return false; return true; });
+    });
+    // IMPACT
+    later(T * 1000, () => {
+      snd('rock_boom', { v: mx ? 1 : .5 + lv * .12, rate: mx ? .8 : 1.25 - lv * .08 });
+      if (mx) bigHit(1.5); else if (lv >= 3) bigHit(.35, 0); else kick(lv * .45);
+      shk(mx ? 650 : 160 + lv * 50, mx ? .03 : .006 + lv * .002);
+      rockBurst(x, y, mx ? 3.4 : .9 + lv * .35); flames(x, y, mx ? 40 : 10, { r: R * .5, size: mx ? 1.6 : .7, up: 1.4, spr: 3, life: .8, c1: 0xff5a1a, c2: 0xffb030 });
+      for (let i = 0; i < (mx ? 3 : 1); i++) later(i * 110, () => shock(x, y, R * (1 + i * .45), { c1: 0xffffff, c2: mx ? 0xffe066 : 0xffd27a, c3: 0xb07a3a, dur: .6 }));
+      C.tRing(x, y, 0xffe8a8, R * 1.3, { life: .45, k: 1 }); smoke(x, y, mx ? 20 : 6, { c: 0xb59a7a, r: R * .8, size: mx ? 2.6 : 1.2, spd: mx ? 5 : 2.6, up: .5, life: 1.4, h: .2 });
+      for (let k = 0; k < (mx ? 10 : 5); k++) crack(x, y, Math.random() * 6.283, R * (mx ? 1.3 : 1.1), .15, mx ? .22 : .12, 0xffb060, mx ? 3 : 1.6, R * .25);
+      if (mx) { const pc = []; for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283, r = R * (.75 + Math.random() * .35); pc.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, delay: .05 + r * .03, h: 2 + Math.random() * 1.4, s: 1.4 + Math.random() * .5 }); }
+        spikes(pc, 'spike', 0x8b5e34, 0xffc078, { glow: .45, hold: 1.4, tilt: .9, onPop: p => C.tShard(p.x, p.y, 0x7a5636, 3, { size: .14, spd: 3, up: 6 }) });
+        beamPillar(x, y, R * .5, 14, GC, .7, { a: .8, k: 1.3 });
+        // the petrified shatter
+        later(((o.pet || 2.4) - .2) * 1000, () => { snd('rock_spike', { v: 1, rate: .75 }); kick(1.1); shk(380, .016); for (let i = 0; i < 12; i++) { const a = Math.random() * 6.283, r = R * Math.sqrt(Math.random()); rockBurst(x + Math.cos(a) * r, y + Math.sin(a) * r, 1.1); } shock(x, y, R * 1.2, { c1: 0xffffff, c2: 0xd9c8b0, c3: 0x8b6a4e, dur: .5 }); });
+      }
+    });
+  },
   taro4: o => { // golem stamp: a giant stone fist drops from the sky
     rune(o.x, o.y, o.r, 'stone', 2.2, { spin: .2, under: 1 }); smoke(o.x, o.y, 6, { c: 0x6b5a48, r: o.r, size: 1.2, up: .1, life: 1 });
     later(300, () => fall(o.x, o.y, 'boulder', { el: 'stone', s: 4.2, dur: .75, H: 20, dx: 1, dz: 1, onHit: (x, y) => { rockBurst(x, y, 2.6); for (let i = 0; i < 3; i++) later(i * 120, () => C.tRing(x, y, PAL.stone.a, o.r * (.7 + i * .35), { life: .5, k: .9 })); const pc = []; for (let i = 0; i < 22; i++) { const a = i / 22 * 6.28, r = o.r * rnd(.5, 1.05); pc.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, delay: r * .07, h: rnd(1, 2.1), s: rnd(1.1, 1.6) }); } spikes(pc, 'spike', 0x8b5e34, 0xffc078, { glow: .4, hold: 1 }); shk(500, .02); } })); },

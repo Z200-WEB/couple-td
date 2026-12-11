@@ -39,7 +39,9 @@ const HEROES = {
     { n: 'いわのとげ', e: '🪨', lv: 4, cd: 14, k: 'beam', len: 7, w: 1.2, d: 240, stun: .8, col: 0xc0895e },
     { n: 'アースクエイク', e: '🌋', lv: 6, cd: 20, k: 'nuke', self: 1, r: 3.2, d: 240, stun: 2, col: 0xb08968 },
     { n: 'いわおとし', e: '☄️', lv: 8, cd: 22, k: 'rain', r: 2.6, c: 12, d: 170, col: 0x9c7a5b },
-    { n: 'ゴーレムスタンプ', e: '🗿', lv: 10, cd: 55, k: 'nuke', r: 3.5, d: 1400, stun: 2.5, col: 0xffc078 }] },
+    { n: 'ゴーレムスタンプ', e: '🗿', lv: 10, cd: 55, k: 'nuke', r: 3.5, d: 1400, stun: 2.5, col: 0xffc078 },
+    { n: '大地の怒り', e: '⛰️', lv: 99, cd: 50, k: 'spikes', dl: 1.6, len: 6, w: 1.6, r: 3.4, d: 2600, stun: 1.6, kb: 3, col: 0xd9a066 },
+    { n: '天星', e: '☄️', lv: 99, cd: 55, k: 'meteor', dl: 3, r: 4.6, d: 3000, pet: 2.4, kb: 2, col: 0xffc94d }] },
   shino: { n: 'シノ', e: '🐺', el: 'fire', role: 'ほのおのおおかみ', desc: 'もえるひのたま', atk: { d: 15, r: 3.6, rt: .75, burn: 6, hs: .8 }, sp: [
     { n: 'ファイアボール', e: '🔥', lv: 2, cd: 9, k: 'nuke', r: 1.5, d: 170, burn: 20, col: 0xff922b },
     { n: 'ほのおのみち', e: '🛤️', lv: 4, cd: 16, k: 'beam', len: 7, w: 1.2, d: 140, burn: 40, col: 0xff6b3d },
@@ -60,7 +62,7 @@ const SPL = { // id: [hero whose spell it is, slot, ultimate: a slot number = th
   f0: ['shino', 5, 5, [{ r: 1.6, d: 230, burn: 20, dl: .7, cd: 9, stun: 0, kb: 0 }, { r: 2, d: 360, burn: 25, dl: .85, cd: 9, stun: 0, kb: 1 }, { r: 2.6, d: 560, burn: 30, dl: 1, cd: 10, stun: .3, kb: 2 }]], f1: ['shino', 6, 6, [{ len: 5, w: 1, d: 260, bt: .8, dl: .55, cd: 10, kb: .4, burn: 15 }, { len: 6.5, w: 1.25, d: 420, bt: 1, dl: .7, cd: 10, kb: .5, burn: 20 }, { len: 8.5, w: 1.5, d: 650, bt: 1.3, dl: .85, cd: 11, kb: .7, burn: 25 }]], // f2: ['shino', 2, ['インフェルノ', '🔥']], (paused)
   i0: ['shiro', 0, ['氷河の牙', '🧊']], i1: ['shiro', 1, 4], // i2: ['shiro', 2, ['ダイヤモンドダスト', '💎']], (paused)
   w0: ['mike', 5, 5, [{ r: 1.4, t: 2.2, d: 280, dl: .5, cd: 12, kb: 2, ps: 1.4, mv: 0 }, { r: 1.8, t: 2.6, d: 440, dl: .6, cd: 12, kb: 2.5, ps: 1.7, mv: 0 }, { r: 2.3, t: 3, d: 680, dl: .75, cd: 13, kb: 3, ps: 2, mv: 0 }]], w1: ['mike', 6, 6, [{ n: 'かまいたち', len: 7, w: 1.3, d: 240, dl: .3, cd: 8, kb: .6, spd: 16 }, { n: 'かまいたち', len: 8.5, w: 1.7, d: 380, dl: .35, cd: 8, kb: .8, spd: 17 }, { n: 'かまいたち', len: 10, w: 2.2, d: 580, dl: .4, cd: 9, kb: 1, spd: 18 }]], // w2: ['mike', 2, ['神風', '💨']], (paused: 2 spells per element for now)
-  s0: ['taro', 0, ['大地割り', '⛰️']], s1: ['taro', 1, ['アースピラーズ', '🗿']], // s2: ['taro', 2, 4], (paused)
+  s0: DEV ? ['taro', 5, 5, [{ n: 'ロックウェーブ', len: 6, w: 1.2, d: 260, dl: .45, cd: 10, stun: .6, kb: .4 }, { n: 'ロックウェーブ', len: 7.5, w: 1.5, d: 400, dl: .5, cd: 10, stun: .7, kb: .5 }, { n: 'ロックウェーブ', len: 9, w: 1.8, d: 620, dl: .55, cd: 11, stun: .8, kb: .6 }]] : ['taro', 0, ['大地割り', '⛰️']], s1: DEV ? ['taro', 6, 6, [{ n: 'メテオロック', r: 1.5, d: 320, dl: .9, cd: 12, pet: .8 }, { n: 'メテオロック', r: 1.9, d: 500, dl: 1, cd: 12, pet: 1 }, { n: 'メテオロック', r: 2.4, d: 760, dl: 1.1, cd: 13, pet: 1.2 }]] : ['taro', 1, ['アースピラーズ', '🗿']], // s2: ['taro', 2, 4], (paused)
   l0: ['momo', 0, ['女神の祝福', '👼']], /* l1: ['momo', 1, ['聖域', '🛡️']], (paused) */ l2: ['momo', 3, 4],
   d0: ['kuro', 0, ['影千本', '🗡️']], d1: ['kuro', 1, ['影の軍勢', '👥']], // d2: ['kuro', 2, 4], (paused)
 };
@@ -507,7 +509,7 @@ function castSpell(p, slot) {
   if (S.status !== 'wave' && !DEV && !['heal', 'shield'].includes(sp.k)) return msg(p, 'Waveちゅうだけ つかえるよ');
   const m = (1 + .06 * S.wave) * SPK * (own ? 1.2 : 1);
   let tg = sp.self ? { x: h.x, y: h.y } : (bestTarget(h, 8) || null);
-  if (!tg && (['nuke', 'rain', 'beam', 'blast', 'tornado', 'wblade', 'pull', 'zone', 'chain'].includes(sp.k) || (sp.k === 'freeze' && sp.r))) return msg(p, 'ちかくに てきがいないよ');
+  if (!tg && (['nuke', 'rain', 'beam', 'blast', 'tornado', 'wblade', 'spikes', 'meteor', 'pull', 'zone', 'chain'].includes(sp.k) || (sp.k === 'freeze' && sp.r))) return msg(p, 'ちかくに てきがいないよ');
   const src = { spell: 1, hero: p };
   const f = { k: 'spell', h: A.h, s: A.s, lv: so.lv, u: A.u, dl: sp.dl, hero: h.k, r: sp.r, len: sp.len, w: sp.w, p, hx: r2(h.x), hy: r2(h.y), x: tg ? r2(tg.x) : r2(h.x), y: tg ? r2(tg.y) : r2(h.y) };
   switch (sp.k) {
@@ -533,6 +535,18 @@ function castSpell(p, slot) {
         for (let k = 0; k < 3; k++) S.pend.push({ t: t0 + k * .1, line: ln, x: h.x, y: h.y, r: 0, d: sp.d * m * .2, stun: .5, p });
         S.pend.push({ t: t0 + .55, line: ln, x: h.x, y: h.y, r: 0, d: sp.d * m * .4, kb: sp.kb * 1.6, p });
       } else for (let i = 0; i < n; i++) S.pend.push({ t: S.time + sp.dl + (i + .5) * ft / n, line: [h.x + ux * sp.len * i / n, h.y + uy * sp.len * i / n, ux, uy, sp.len / n + .3, sp.w], x: h.x, y: h.y, r: 0, d: sp.d * m, kb: sp.kb, p });
+      break; }
+    case 'spikes': { // a line of stone spikes bursting out of the ground from Taro to the enemy; MAX: 8 cracks + a stone cage round the target that then shatters
+      const dx = tg.x - h.x, dy = tg.y - h.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, mx = so.lv >= 4;
+      if (!mx) { f.x2 = r2(h.x + ux * sp.len); f.y2 = r2(h.y + uy * sp.len); const n = 6, run = .4; // the wave runs out over ~0.4s
+        for (let i = 0; i < n; i++) S.pend.push({ t: S.time + sp.dl + (i + .5) * run / n, line: [h.x + ux * sp.len * i / n, h.y + uy * sp.len * i / n, ux, uy, sp.len / n + .3, sp.w], x: h.x, y: h.y, r: 0, d: sp.d * m, stun: sp.stun, kb: sp.kb, p }); }
+      else { for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; S.pend.push({ t: S.time + sp.dl + .15, line: [h.x, h.y, Math.cos(a), Math.sin(a), sp.len, sp.w], x: h.x, y: h.y, r: 0, d: sp.d * m * .15, stun: .8, p }); }
+        S.pend.push({ t: S.time + sp.dl + .6, x: tg.x, y: tg.y, r: sp.r, d: sp.d * m * .25, stun: sp.stun + 1, p }); // caged
+        S.pend.push({ t: S.time + sp.dl + 1.9, x: tg.x, y: tg.y, r: sp.r + .4, d: sp.d * m * .6, kb: sp.kb, p }); } // shatter
+      break; }
+    case 'meteor': { // a boulder (MAX: a mountain) falls from a sky circle onto the target: crater, enemies turned to stone; MAX shatters them after
+      const mx = so.lv >= 4; S.pend.push({ t: S.time + sp.dl, x: tg.x, y: tg.y, r: sp.r, d: sp.d * m * (mx ? .6 : 1), pet: sp.pet, kb: mx ? 0 : sp.kb, p });
+      if (mx) S.pend.push({ t: S.time + sp.dl + sp.pet - .2, x: tg.x, y: tg.y, r: sp.r + .3, d: sp.d * m * .4, kb: sp.kb, p });
       break; }
     case 'tornado': { // charge dl, then one tornado: pulls enemies in, lifts the ones near the eye, grinds them, then flings everything out
       let vx = 0, vy = 0; if (sp.mv) { const L = Math.hypot(tg.x - CASTLE.x, tg.y - CASTLE.y) || 1; vx = (tg.x - CASTLE.x) / L * sp.mv; vy = (tg.y - CASTLE.y) / L * sp.mv; } // MAX crawls back up the enemy road
@@ -659,7 +673,7 @@ function step(dt) {
   separate();
   for (const e of S.enemies) {
     const E = EN[e.ty];
-    e.stunT = Math.max(0, e.stunT - dt); e.slowT = Math.max(0, e.slowT - dt); if (!e.slowT) e.slowF = 0;
+    if (e.petT > 0) e.petT -= dt; e.stunT = Math.max(0, e.stunT - dt); e.slowT = Math.max(0, e.slowT - dt); if (!e.slowT) e.slowF = 0;
     if (e.burnT > 0) { e.burnT -= dt; e.hp -= e.burnD * dt; }
     if (moveEnemy(e, dt) === 'leak') { e.leak = 1; continue; }
     if (e.af & 16 && e.hp > 0) { e.hT -= dt; if (e.hT <= 0) { e.hT = 1.2; for (const o of S.enemies) if (o !== e && o.hp > 0 && dist(o, e) < 2) o.hp = Math.min(o.max, o.hp + o.max * .06); fx({ k: 'heal2', x: r2(e.x), y: r2(e.y) }); } }
@@ -681,7 +695,7 @@ function step(dt) {
   for (const z of S.zones) { if (z.t0 && S.time < z.t0) continue; if (z.vx || z.vy) { z.x += z.vx * dt; z.y += z.vy * dt; } for (const e of enemiesNear(z, z.r)) { hurt(e, z.dps * dt, { spell: 1, hero: z.p }); if (z.slow) affect(e, { slow: z.slow }); if (z.lift && !EN[e.ty].boss && dist(e, z) < z.r * .55) { e.liftT = .25; affect(e, { stun: .25 }); } if (z.pull) { const dx = z.x - e.x, dy = z.y - e.y, L = Math.hypot(dx, dy); if (L > .2) { e.x += dx / L * (z.ps || 1.2) * dt; e.y += dy / L * (z.ps || 1.2) * dt; const h0 = hexAt(e.x, e.y); if (h0 && PASS[h0.t] && h0.k !== e.ek) { e.ek = h0.k; e.nk = null; } } } }
   } for (const e of S.enemies) if (e.liftT > 0) e.liftT -= dt;
   S.zones = S.zones.filter(z => { if (z.until > S.time) return true; if (z.kb) { const ne = enemiesNear(z, z.r * 1.3); for (const e of ne) { hurt(e, z.ed || 0, { spell: 1, hero: z.p }); e.liftT = 0; } knock(z, ne, z.kb); } return false; });
-  S.pend = S.pend.filter(q => { if (q.t > S.time) return true; const ne = q.line ? S.enemies.filter(e => { const [lx, ly, ux, uy, len, w] = q.line, t = (e.x - lx) * ux + (e.y - ly) * uy; return t > 0 && t < len && Math.abs((e.x - lx) * uy - (e.y - ly) * ux) <= w / 2 + .3; }) : enemiesNear(q, q.r); for (const e of ne) { hurt(e, q.d, { spell: 1, hero: q.p }); if (q.slow) affect(e, { slow: q.slow }); if (q.burn || q.stun) affect(e, { burn: q.burn, stun: q.stun }); } if (q.kb) { if (q.line) { for (const e of ne) { if (EN[e.ty].boss) continue; e.kvx = (e.kvx || 0) + q.line[2] * q.kb * 3; e.kvy = (e.kvy || 0) + q.line[3] * q.kb * 3; } } else knock(q, ne, q.kb); } return false; });
+  S.pend = S.pend.filter(q => { if (q.t > S.time) return true; const ne = q.line ? S.enemies.filter(e => { const [lx, ly, ux, uy, len, w] = q.line, t = (e.x - lx) * ux + (e.y - ly) * uy; return t > 0 && t < len && Math.abs((e.x - lx) * uy - (e.y - ly) * ux) <= w / 2 + .3; }) : enemiesNear(q, q.r); for (const e of ne) { hurt(e, q.d, { spell: 1, hero: q.p }); if (q.slow) affect(e, { slow: q.slow }); if (q.burn || q.stun) affect(e, { burn: q.burn, stun: q.stun }); if (q.pet && !EN[e.ty].boss) { e.petT = q.pet; affect(e, { stun: q.pet }); } } if (q.kb) { if (q.line) { for (const e of ne) { if (EN[e.ty].boss) continue; e.kvx = (e.kvx || 0) + q.line[2] * q.kb * 3; e.kvy = (e.kvy || 0) + q.line[3] * q.kb * 3; } } else knock(q, ne, q.kb); } return false; });
   // heroes & clones
   S.heroes.forEach((h, i) => heroAttack(h, i, dt));
   S.clones = S.clones.filter(c => { const o = S.heroes[c.p]; if (o && c.oa !== undefined) { const a = c.oa + S.time * .6; c.x += (o.x + Math.cos(a) * 1.25 - c.x) * Math.min(1, dt * 5); c.y += (o.y + Math.sin(a) * 1.25 - c.y) * Math.min(1, dt * 5); } heroAttack(c, c.p, dt, true); return c.until > S.time; });
@@ -887,13 +901,13 @@ function snapshot() {
     tr: (S.troops || []).map(t => [t.id, t.ty, r2(t.x), r2(t.y), Math.ceil(t.hp), t.max, t.at > 0 ? 1 : 0, r2(t.vx), r2(t.vy)]),
     wl2: S.walls.map(w => [w.id, w.q, w.r, w.lv, w.own, w.spent, Math.ceil(w.hp), w.max]),
     tp: S.traps.map(p => [p.id, p.t, p.q, p.r, p.lv, p.own, p.spent]),
-    en: S.enemies.map(e => [e.id, e.ty, EN[e.ty].horde ? r1(e.x) : r2(e.x), EN[e.ty].horde ? r1(e.y) : r2(e.y), Math.ceil(e.hp), e.max, e.ph, (e.stunT > 0 ? 1 : 0) | (e.slowT > 0 ? 2 : 0) | (e.burnT > 0 ? 4 : 0) | (e.sh > 0 ? 8 : 0) | (e.af & 112) | (e.at ? 128 : 0) | (e.liftT > 0 ? 256 : 0), r2(e.vx * sm), r2(e.vy * sm)]),
+    en: S.enemies.map(e => [e.id, e.ty, EN[e.ty].horde ? r1(e.x) : r2(e.x), EN[e.ty].horde ? r1(e.y) : r2(e.y), Math.ceil(e.hp), e.max, e.ph, (e.stunT > 0 ? 1 : 0) | (e.slowT > 0 ? 2 : 0) | (e.burnT > 0 ? 4 : 0) | (e.sh > 0 ? 8 : 0) | (e.af & 112) | (e.at ? 128 : 0) | (e.liftT > 0 ? 256 : 0) | (e.petT > 0 ? 512 : 0), r2(e.vx * sm), r2(e.vy * sm)]),
     zn: S.zones.filter(z => !z.inv).map(z => [r2(z.x), r2(z.y), z.r, z.c]), fx: fxq.splice(0) };
 }
 let guestEn = new Map(), lastSnap = 0, guestSig = '';
 function onSnapshot(m) {
   lastSnap = performance.now();
-  const en = m.en.map(([id, ty, x, y, hp, max, ph, f, vx, vy]) => { const o = guestEn.get(id); return { id, ty, x, y, px: o ? o.px : x, py: o ? o.py : y, hp, max, ph, stunT: f & 1, slowT: f & 2, burnT: f & 4, sh: f & 8, af: f & 112, at: f & 128, liftT: f & 256, vx, vy }; });
+  const en = m.en.map(([id, ty, x, y, hp, max, ph, f, vx, vy]) => { const o = guestEn.get(id); return { id, ty, x, y, px: o ? o.px : x, py: o ? o.py : y, hp, max, ph, stunT: f & 1, slowT: f & 2, burnT: f & 4, sh: f & 8, af: f & 112, at: f & 128, liftT: f & 256, petT: f & 512, vx, vy }; });
   guestEn = new Map(en.map(e => [e.id, e]));
   const prevHeroes = S && S.heroes;
   S = { diff: m.df, wave: m.w, status: m.st, hearts: m.h, gold: m.g, shieldT: m.sh, buffT: m.bf, ready: m.rd, speed: m.sp, love: { usedW: m.lu, pend: m.lp }, wt: m.wt, wl: m.wl, solo: false, np: m.np, stage: m.sg, maxw: m.mw, offer: m.of, picked: m.pk, cards: m.cd2, mods: m.md, shop: m.so || {},
@@ -1527,7 +1541,7 @@ class Main extends Phaser.Scene {
       if (E.horde && U && U.monReady(e.ty)) { // fast path: GPU crowd, no 2D sprite
         const o = this.enemies.get(e.id); if (o) { o.destroy(); this.enemies.delete(e.id); }
         const hz = this.hz || (this.hz = new Map()); let z = hz.get(e.id); if (!z) hz.set(e.id, z = { lh: e.hp, ft: 0 }); if (e.hp < z.lh - .5) z.ft = now + 70; z.lh = e.hp; z.seen = now;
-        L3.push({ id: e.id, ty: e.ty, x: e.px, y: e.py, vx: e.vx, vy: e.vy, at: e.at, elite: e.af & 32, stun: e.stunT, slow: e.slowT, burn: e.burnT, lift: e.liftT > 0, hit: now < z.ft });
+        L3.push({ id: e.id, ty: e.ty, x: e.px, y: e.py, vx: e.vx, vy: e.vy, at: e.at, elite: e.af & 32, stun: e.stunT, slow: e.slowT, burn: e.burnT, lift: e.liftT > 0, pet: e.petT > 0, hit: now < z.ft });
         if (e.hp < e.max) { const X = sx(e.px), by = sy(e.px, e.py, hAt(e.px, e.py) + (U.MON_H[e.ty] || 1) * (e.af & 32 ? 1.8 : 1) + .2), f = Math.max(0, e.hp / e.max); g.fillStyle(0x2b2238, .85).fillRect(X - 9, by - 1, 18, 4); g.fillStyle(f > .5 ? 0x5fd38d : f > .25 ? 0xfcc419 : 0xff6b6b, 1).fillRect(X - 8, by, 16 * f, 2); }
         continue;
       }
@@ -1544,7 +1558,7 @@ class Main extends Phaser.Scene {
       const is3 = U && U.monReady(e.ty); if (U && !is3) U.preloadMonsters([e.ty]);
       s.setVisible(!is3);
       const h3 = is3 ? (U.MON_H[e.ty] || 1.2) * (e.af & 32 ? 1.8 : 1) + (E.fly ? .8 : 0) : 0;
-      if (is3) L3.push({ id: e.id, ty: e.ty, x: e.px, y: e.py, vx: e.vx, vy: e.vy, at: e.at, fly: E.fly, elite: e.af & 32, stun: e.stunT, slow: e.slowT, burn: e.burnT, lift: e.liftT > 0, hit: now < (s.flashT || 0) });
+      if (is3) L3.push({ id: e.id, ty: e.ty, x: e.px, y: e.py, vx: e.vx, vy: e.vy, at: e.at, fly: E.fly, elite: e.af & 32, stun: e.stunT, slow: e.slowT, burn: e.burnT, lift: e.liftT > 0, pet: e.petT > 0, hit: now < (s.flashT || 0) });
       const fy = M.fly ? -16 + Math.sin(now / 250 + e.id) * 3 : 0;
       let bx = 0; if (e.at) { const ph = (now / 140 + e.id) % 2; bx = ph < .5 ? ph * 8 : 0; if (ph < .1 && Math.random() < .3) this.burst(X + (s.flip ? -12 : 12), Y - 16, 'fx_spark_01', 0xffe0a0, 2, 60, 250, .12); }
       s.setPosition(X + (s.flip ? -bx : bx), Y + fy).setDepth(Y);
@@ -1721,7 +1735,7 @@ class Main extends Phaser.Scene {
     try { return fn(); } finally { for (const k in o) { if (own[k]) A[k] = o[k]; else delete A[k]; } if (dco) T.delayedCall = dc; else delete T.delayedCall; this.m2 = 0; }
   }
   spellFx2(f, sp, col, X, Y, HX, HY) {
-    const ns = on3() && ((f.h === 'shino' && sp.k === 'nuke') || ['blast', 'tornado', 'wblade'].includes(sp.k)); // these have their own designed 3D sounds: skip the old 2D cast/boom sounds
+    const ns = on3() && ((f.h === 'shino' && sp.k === 'nuke') || ['blast', 'tornado', 'wblade', 'spikes', 'meteor'].includes(sp.k)); // these have their own designed 3D sounds: skip the old 2D cast/boom sounds
     if (!ns) Snd.play('wave'); if (f.u) this.dim(1100, .16);
         const vc = this.viewC();
     switch (sp.k) {
@@ -1805,7 +1819,8 @@ class Main extends Phaser.Scene {
     let en = [];
     if (sp.k === 'freeze') en = f.g ? inView() : near(f.x, f.y, f.r || sp.r);
     else if (sp.k === 'global') en = inView();
-    else if (sp.k === 'beam' || sp.k === 'wblade') { const dx = (f.x2 - f.hx), dy = (f.y2 - f.hy), L = Math.hypot(dx, dy) || 1; en = S.enemies.filter(e => { const ex = (e.px ?? e.x) - f.hx, ey = (e.py ?? e.y) - f.hy, t = (ex * dx + ey * dy) / L; return t > 0 && t < L && Math.abs(ex * dy - ey * dx) / L < (f.w || sp.w || 1) * .6 + .3; }).map(e => [e.px ?? e.x, e.py ?? e.y]); }
+    else if (sp.k === 'meteor' || (sp.k === 'spikes' && (f.lv || 1) >= 4)) en = near(f.x, f.y, (f.r || sp.r) + 1);
+    else if (sp.k === 'beam' || sp.k === 'wblade' || sp.k === 'spikes') { const dx = (f.x2 - f.hx), dy = (f.y2 - f.hy), L = Math.hypot(dx, dy) || 1; en = S.enemies.filter(e => { const ex = (e.px ?? e.x) - f.hx, ey = (e.py ?? e.y) - f.hy, t = (ex * dx + ey * dy) / L; return t > 0 && t < L && Math.abs(ex * dy - ey * dx) / L < (f.w || sp.w || 1) * .6 + .3; }).map(e => [e.px ?? e.x, e.py ?? e.y]); }
     const o = { h: f.h, s: f.s, lv: f.lv || 1, u: f.u, dev: DEV, bt: f.bt, x: f.x, y: f.y, hx: f.hx, hy: f.hy, x2: f.x2, y2: f.y2, r: f.r || sp.r || 2, len: f.len || sp.len, w: f.w || sp.w, t: f.t || sp.t, vx: f.vx, vy: f.vy, ft: f.ft, n: f.n, pts: f.pts, en, view, cx: CASTLE.x, cy: CASTLE.y, heroes: S.heroes.map(h => [h.x, h.y]) };
     const go = () => W3D.vfx('el', o);
     if (f.u) setTimeout(go, 420); else go();
