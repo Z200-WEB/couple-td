@@ -346,6 +346,7 @@ function rebuildOcc() {
   for (const t of S.towers) OCC.set(hk(t.q, t.r), { k: 't', o: t });
   for (const w of S.walls) OCC.set(hk(w.q, w.r), { k: 'w', o: w });
   for (const p of S.traps) OCC.set(hk(p.q, p.r), { k: 'p', o: p });
+  for (const m of (S.mts || [])) for (const [q, r] of m.cells) OCC.set(hk(q, r), { k: 'm', o: m }); // 大地の怒り mountains
 }
 function relink() {
   rebuildOcc();
@@ -411,7 +412,7 @@ function endWave() {
   fx({ k: 'banner', s: `Wave ${S.wave} クリア！ +${bonus}🪙\n🔧 かべとタワーを なおしたよ` });
   S.status = S.wave >= MAXW() ? 'win' : 'build';
   if (S.status === 'win') saveStars();
-  S.zones = []; S.clones = []; S.pend = [];
+  S.zones = []; S.clones = []; S.pend = []; if (S.mts && S.mts.length) { for (const m of S.mts) fx({ k: 'mtgone', id: m.id, x: r2(m.x), y: r2(m.y) }); S.mts = []; relink(); }
   if (S.status === 'build') { S.offer = S.heroes.map(() => null); S.picked = S.heroes.map(() => 1); }
   relink();
   saveGame();
@@ -500,6 +501,19 @@ function heroAttack(h, i, dt, isClone) {
 function knock(from, list, k) {
   for (const e of list) { const E = EN[e.ty]; if (E.boss || e.hp <= 0) continue; const dx = e.x - from.x, dy = e.y - from.y, L = Math.hypot(dx, dy) || 1, f = k * (E.armor ? .5 : 1) * (E.horde ? 1.3 : 1); e.kvx = (e.kvx || 0) + dx / L * f; e.kvy = (e.kvy || 0) + dy / L * f; }
 }
+function spawnMt(q) { // raise a 大地の怒り mountain on the road round (q.x,q.y): the centre hex + its free neighbours
+  const c = hexAt(q.x, q.y); if (!c) return; const cells = [];
+  for (const o of [c, ...c.nb]) { if (!o || !PASS[o.t] || o.t === 'portal' || o.t === 'goal' || OCC.has(o.k)) continue; cells.push([o.q, o.r]); }
+  if (!cells.length) return; S.mts = S.mts || [];
+  const mt = { id: ++uid, x: c.x, y: c.y, cells, hp: q.mt.hp, max: q.mt.hp, until: S.time + q.mt.life, rad: 1.6, p: q.p };
+  S.mts.push(mt); relink(); fx({ k: 'mt', id: mt.id, x: r2(c.x), y: r2(c.y), life: q.mt.life });
+}
+function lavaBurst(id, p) { // 🔥 + ⛰️: the mountain explodes and leaves a lava pool
+  const i = (S.mts || []).findIndex(m => m.id === id); if (i < 0) return; const mt = S.mts[i]; S.mts.splice(i, 1); relink();
+  const m = (1 + .06 * S.wave) * SPK, ne = enemiesNear(mt, 3.6); for (const e of ne) { hurt(e, 900 * m, { spell: 1, hero: p }); affect(e, { burn: 60 }); } knock(mt, ne, 3);
+  S.zones.push({ x: mt.x, y: mt.y, r: 2.4, until: S.time + 8, dps: 140 * m, slow: .5, burn: 30, p, c: 0xff5a1a, inv: 1 });
+  fx({ k: 'lava', id, x: r2(mt.x), y: r2(mt.y), t: 8 });
+}
 function castSpell(p, slot) {
   const h = S.heroes[p]; if (!h) return;
   if (slot === 5) return castLove(p);
@@ -540,9 +554,10 @@ function castSpell(p, slot) {
       const dx = tg.x - h.x, dy = tg.y - h.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, mx = so.lv >= 4;
       if (!mx) { f.x2 = r2(h.x + ux * sp.len); f.y2 = r2(h.y + uy * sp.len); const n = 6, run = .4; // the wave runs out over ~0.4s
         for (let i = 0; i < n; i++) S.pend.push({ t: S.time + sp.dl + (i + .5) * run / n, line: [h.x + ux * sp.len * i / n, h.y + uy * sp.len * i / n, ux, uy, sp.len / n + .3, sp.w], x: h.x, y: h.y, r: 0, d: sp.d * m, stun: sp.stun, kb: sp.kb, p }); }
-      else { for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; S.pend.push({ t: S.time + sp.dl + .15, line: [h.x, h.y, Math.cos(a), Math.sin(a), sp.len, sp.w], x: h.x, y: h.y, r: 0, d: sp.d * m * .15, stun: .8, p }); }
-        S.pend.push({ t: S.time + sp.dl + .6, x: tg.x, y: tg.y, r: sp.r, d: sp.d * m * .25, stun: sp.stun + 1, p }); // caged
-        S.pend.push({ t: S.time + sp.dl + 1.9, x: tg.x, y: tg.y, r: sp.r + .4, d: sp.d * m * .6, kb: sp.kb, p }); } // shatter
+      else { // MAX 大地の怒り: a line of huge spike mountains runs at the enemy, then a castle-sized mountain bursts up at the end and stays as a barrier
+        const L2 = Math.min(L, sp.len), ex = h.x + ux * L2, ey = h.y + uy * L2; f.x2 = r2(ex); f.y2 = r2(ey); const n = 6, run = .6;
+        for (let i = 0; i < n; i++) S.pend.push({ t: S.time + sp.dl + (i + .5) * run / n, line: [h.x + ux * L2 * i / n, h.y + uy * L2 * i / n, ux, uy, L2 / n + .3, sp.w], x: h.x, y: h.y, r: 0, d: sp.d * m * .45, stun: 1, kb: 1, p });
+        S.pend.push({ t: S.time + sp.dl + run + .15, x: ex, y: ey, r: 2.2, d: sp.d * m * .3, kb: 4, stun: .6, p, mt: { hp: 1800 * (1 + .1 * S.wave), life: 15 } }); }
       break; }
     case 'meteor': { // a boulder (MAX: a mountain) falls from a sky circle onto the target: crater, enemies turned to stone; MAX shatters them after
       const mx = so.lv >= 4; S.pend.push({ t: S.time + sp.dl, x: tg.x, y: tg.y, r: sp.r, d: sp.d * m * (mx ? .6 : 1), pet: sp.pet, kb: mx ? 0 : sp.kb, p });
@@ -568,6 +583,12 @@ function castSpell(p, slot) {
       }
       f.pts = pts; break;
     }
+  }
+  if (spEl(so.id) === 'fire' && S.mts && S.mts.length) for (const mt of S.mts) { // 🔥 + ⛰️ reaction: the mountain blows up into a lava pool
+    let hit = false; const rad = mt.rad;
+    if (f.x2 !== undefined && f.y2 !== undefined) { const dx = f.x2 - h.x, dy = f.y2 - h.y, L = Math.hypot(dx, dy) || 1, t = Math.max(0, Math.min(L, ((mt.x - h.x) * dx + (mt.y - h.y) * dy) / L)); hit = Math.hypot(h.x + dx / L * t - mt.x, h.y + dy / L * t - mt.y) <= (sp.w || 1) / 2 + rad; }
+    if (!hit && tg) hit = Math.hypot(tg.x - mt.x, tg.y - mt.y) <= (sp.r || 1.5) + rad;
+    if (hit) S.pend.push({ t: S.time + (sp.dl || .3) + .1, lava: mt.id, p, x: mt.x, y: mt.y, r: 0, d: 0 });
   }
   h.cds[slot] = sp.cd * (1 - S.mods.cd) * (own ? .85 : 1); h.atkT = .5;
   if (A.u) { S.slowT = .9; fx({ k: 'cutin', h: A.h, s: A.s, n: A.n, e: A.e, col: A.col, hero: h.k, p }); }
@@ -692,10 +713,10 @@ function step(dt) {
     if (T.boom) { p.cd = (p.cd || 0) - dt; if (p.cd <= 0 && inH.length) { p.cd = T.cd; for (const e of enemiesNear(p, 1.25, 0)) hurt(e, T.boom * m, { trap: 1 }); fx({ k: 'trapboom', x: r2(p.x), y: r2(p.y) }); } }
   }
   // zones & pending hits
-  for (const z of S.zones) { if (z.t0 && S.time < z.t0) continue; if (z.vx || z.vy) { z.x += z.vx * dt; z.y += z.vy * dt; } for (const e of enemiesNear(z, z.r)) { hurt(e, z.dps * dt, { spell: 1, hero: z.p }); if (z.slow) affect(e, { slow: z.slow }); if (z.lift && !EN[e.ty].boss && dist(e, z) < z.r * .55) { e.liftT = .25; affect(e, { stun: .25 }); } if (z.pull) { const dx = z.x - e.x, dy = z.y - e.y, L = Math.hypot(dx, dy); if (L > .2) { e.x += dx / L * (z.ps || 1.2) * dt; e.y += dy / L * (z.ps || 1.2) * dt; const h0 = hexAt(e.x, e.y); if (h0 && PASS[h0.t] && h0.k !== e.ek) { e.ek = h0.k; e.nk = null; } } } }
+  for (const z of S.zones) { if (z.t0 && S.time < z.t0) continue; if (z.vx || z.vy) { z.x += z.vx * dt; z.y += z.vy * dt; } for (const e of enemiesNear(z, z.r)) { hurt(e, z.dps * dt, { spell: 1, hero: z.p }); if (z.slow) affect(e, { slow: z.slow }); if (z.burn) affect(e, { burn: z.burn }); if (z.lift && !EN[e.ty].boss && dist(e, z) < z.r * .55) { e.liftT = .25; affect(e, { stun: .25 }); } if (z.pull) { const dx = z.x - e.x, dy = z.y - e.y, L = Math.hypot(dx, dy); if (L > .2) { e.x += dx / L * (z.ps || 1.2) * dt; e.y += dy / L * (z.ps || 1.2) * dt; const h0 = hexAt(e.x, e.y); if (h0 && PASS[h0.t] && h0.k !== e.ek) { e.ek = h0.k; e.nk = null; } } } }
   } for (const e of S.enemies) if (e.liftT > 0) e.liftT -= dt;
   S.zones = S.zones.filter(z => { if (z.until > S.time) return true; if (z.kb) { const ne = enemiesNear(z, z.r * 1.3); for (const e of ne) { hurt(e, z.ed || 0, { spell: 1, hero: z.p }); e.liftT = 0; } knock(z, ne, z.kb); } return false; });
-  S.pend = S.pend.filter(q => { if (q.t > S.time) return true; const ne = q.line ? S.enemies.filter(e => { const [lx, ly, ux, uy, len, w] = q.line, t = (e.x - lx) * ux + (e.y - ly) * uy; return t > 0 && t < len && Math.abs((e.x - lx) * uy - (e.y - ly) * ux) <= w / 2 + .3; }) : enemiesNear(q, q.r); for (const e of ne) { hurt(e, q.d, { spell: 1, hero: q.p }); if (q.slow) affect(e, { slow: q.slow }); if (q.burn || q.stun) affect(e, { burn: q.burn, stun: q.stun }); if (q.pet && !EN[e.ty].boss) { e.petT = q.pet; affect(e, { stun: q.pet }); } } if (q.kb) { if (q.line) { for (const e of ne) { if (EN[e.ty].boss) continue; e.kvx = (e.kvx || 0) + q.line[2] * q.kb * 3; e.kvy = (e.kvy || 0) + q.line[3] * q.kb * 3; } } else knock(q, ne, q.kb); } return false; });
+  S.pend = S.pend.filter(q => { if (q.t > S.time) return true; if (q.mt) spawnMt(q); if (q.lava) { lavaBurst(q.lava, q.p); return false; } const ne = q.line ? S.enemies.filter(e => { const [lx, ly, ux, uy, len, w] = q.line, t = (e.x - lx) * ux + (e.y - ly) * uy; return t > 0 && t < len && Math.abs((e.x - lx) * uy - (e.y - ly) * ux) <= w / 2 + .3; }) : enemiesNear(q, q.r); for (const e of ne) { hurt(e, q.d, { spell: 1, hero: q.p }); if (q.slow) affect(e, { slow: q.slow }); if (q.burn || q.stun) affect(e, { burn: q.burn, stun: q.stun }); if (q.pet && !EN[e.ty].boss) { e.petT = q.pet; affect(e, { stun: q.pet }); } } if (q.kb) { if (q.line) { for (const e of ne) { if (EN[e.ty].boss) continue; e.kvx = (e.kvx || 0) + q.line[2] * q.kb * 3; e.kvy = (e.kvy || 0) + q.line[3] * q.kb * 3; } } else knock(q, ne, q.kb); } return false; });
   // heroes & clones
   S.heroes.forEach((h, i) => heroAttack(h, i, dt));
   S.clones = S.clones.filter(c => { const o = S.heroes[c.p]; if (o && c.oa !== undefined) { const a = c.oa + S.time * .6; c.x += (o.x + Math.cos(a) * 1.25 - c.x) * Math.min(1, dt * 5); c.y += (o.y + Math.sin(a) * 1.25 - c.y) * Math.min(1, dt * 5); } heroAttack(c, c.p, dt, true); return c.until > S.time; });
@@ -720,6 +741,8 @@ function step(dt) {
     }
   }
   stepTroops(dt); teamStep(dt);
+  // 大地の怒り mountains: crumble when time is up or their hp is gone
+  if (S.mts && S.mts.length) { const before = S.mts.length; S.mts = S.mts.filter(m => { if (m.hp > 0 && S.time < m.until) return true; fx({ k: 'mtgone', id: m.id, x: r2(m.x), y: r2(m.y) }); return false; }); if (S.mts.length !== before) relink(); }
   // broken structures
   if (S.broke) {
     S.broke = 0;
@@ -760,7 +783,7 @@ function rallyDefault(tw) {
 function tMove(t, tx, ty, sp, dt) {
   const dx = tx - t.x, dy = ty - t.y, L = Math.hypot(dx, dy); if (L < .03) { t.vx = t.vy = 0; return true; }
   const v = Math.min(L, sp * dt), nx = t.x + dx / L * v, ny = t.y + dy / L * v;
-  const ok = (x, y) => { const h = hexAt(x, y); return h && PASS[h.t] && !(OCC.has(h.k) && OCC.get(h.k).k === 'w'); };
+  const ok = (x, y) => { const h = hexAt(x, y); return h && PASS[h.t] && !(OCC.has(h.k) && (OCC.get(h.k).k === 'w' || OCC.get(h.k).k === 'm')); };
   if (ok(nx, ny)) { t.x = nx; t.y = ny; } else if (ok(nx, t.y)) t.x = nx; else if (ok(t.x, ny)) t.y = ny; else { t.x = nx; t.y = ny; }
   t.vx = dx / L * sp; t.vy = dy / L * sp; return L < .1;
 }
@@ -902,7 +925,7 @@ function snapshot() {
     wl2: S.walls.map(w => [w.id, w.q, w.r, w.lv, w.own, w.spent, Math.ceil(w.hp), w.max]),
     tp: S.traps.map(p => [p.id, p.t, p.q, p.r, p.lv, p.own, p.spent]),
     en: S.enemies.map(e => [e.id, e.ty, EN[e.ty].horde ? r1(e.x) : r2(e.x), EN[e.ty].horde ? r1(e.y) : r2(e.y), Math.ceil(e.hp), e.max, e.ph, (e.stunT > 0 ? 1 : 0) | (e.slowT > 0 ? 2 : 0) | (e.burnT > 0 ? 4 : 0) | (e.sh > 0 ? 8 : 0) | (e.af & 112) | (e.at ? 128 : 0) | (e.liftT > 0 ? 256 : 0) | (e.petT > 0 ? 512 : 0), r2(e.vx * sm), r2(e.vy * sm)]),
-    zn: S.zones.filter(z => !z.inv).map(z => [r2(z.x), r2(z.y), z.r, z.c]), fx: fxq.splice(0) };
+    mt: (S.mts || []).map(m => [m.id, r2(m.x), r2(m.y), m.cells]), zn: S.zones.filter(z => !z.inv).map(z => [r2(z.x), r2(z.y), z.r, z.c]), fx: fxq.splice(0) };
 }
 let guestEn = new Map(), lastSnap = 0, guestSig = '';
 function onSnapshot(m) {
@@ -915,9 +938,9 @@ function onSnapshot(m) {
     clones: m.cl.map(([k, x, y, f, fl, atkT]) => ({ k, x, y, f, fl, atkT })), enemies: en, zones: m.zn.map(([x, y, r, c]) => ({ x, y, r, c })),
     towers: m.tw.map(([id, t, q, r, lv, br, own, spent, hp, max, rx, ry]) => { const c = hxy(q, r); return { id, t, q, r, x: c.x, y: c.y, lv, br, own, spent, hp, max, rx: rx ?? undefined, ry: ry ?? undefined }; }),
     troops: (m.tr || []).map(([id, ty, x, y, hp, max, at, vx, vy]) => ({ id, ty, x, y, hp, max, at, vx, vy })),
-    walls: m.wl2.map(([id, q, r, lv, own, spent, hp, max]) => { const c = hxy(q, r); return { id, q, r, x: c.x, y: c.y, lv, own, spent, hp, max }; }),
+    walls: m.wl2.map(([id, q, r, lv, own, spent, hp, max]) => { const c = hxy(q, r); return { id, q, r, x: c.x, y: c.y, lv, own, spent, hp, max }; }), mts: (m.mt || []).map(([id, x, y, cells]) => ({ id, x, y, cells, hp: 1, max: 1 })),
     traps: m.tp.map(([id, t, q, r, lv, own, spent]) => { const c = hxy(q, r); return { id, t, q, r, x: c.x, y: c.y, lv, own, spent }; }) };
-  rebuildOcc(); const sig = S.walls.map(w => w.id + ':' + (w.hp / w.max * 4 | 0)).join() + '|' + S.towers.map(t => t.id + ':' + (t.hp / t.max * 4 | 0)).join(); if (sig !== guestSig) { guestSig = sig; computeFlow(); }
+  rebuildOcc(); const sig = S.walls.map(w => w.id + ':' + (w.hp / w.max * 4 | 0)).join() + '|' + S.mts.map(m => m.id).join() + '|' + S.towers.map(t => t.id + ':' + (t.hp / t.max * 4 | 0)).join(); if (sig !== guestSig) { guestSig = sig; computeFlow(); }
   if (local && S.heroes[me]) { S.heroes[me].x = local.x; S.heroes[me].y = local.y; S.heroes[me].f = local.f; S.heroes[me].fl = local.fl; }
   for (const f of m.fx) scene && scene.fx(f);
 }
@@ -1120,7 +1143,7 @@ function onMapTap(X, Y) {
   $('emoBox').classList.add('hide');
   const o = pickHex(X, Y); if (!o) return closeSheet();
   const oc = OCC.get(o.k);
-  if (oc) return oc.k === 't' ? openTower(oc.o) : oc.k === 'w' ? openWall(oc.o) : openTrap(oc.o);
+  if (oc) return oc.k === 'm' ? closeSheet() : oc.k === 't' ? openTower(oc.o) : oc.k === 'w' ? openWall(oc.o) : openTrap(oc.o);
   if (canBuild('w', o)) return openBuild(o);
   if (o.t === 'goal') toast('🏰 ここは おしろ！まもりきろう');
   else if (o.t === 'portal' || nearPortal(o)) toast('🌀 てきの でぐちのちかくは たてられないよ');
@@ -1865,6 +1888,9 @@ class Main extends Phaser.Scene {
         this.tweens.add({ targets: g, alpha: 0, duration: 220, onComplete: () => g.destroy() }); Snd.play('zap');
         break;
       }
+      case 'mt': if (window.W3D) W3D.vfx('el', { h: 'taro', s: 'mt', id: f.id, x: f.x, y: f.y, t: f.life }); break;
+      case 'mtgone': if (window.W3D) W3D.vfx('el', { h: 'taro', s: 'mtgone', id: f.id, x: f.x, y: f.y }); break;
+      case 'lava': if (window.W3D) W3D.vfx('el', { h: 'taro', s: 'lava', id: f.id, x: f.x, y: f.y, t: f.t }); break;
       case 'spell': { if (f.ex !== undefined && f.p === me) setTimeout(() => { if (local) { local.x = f.ex; local.y = f.ey; } }, ((f.dl || 0) + .15) * 1000 / (window.__vfxTS || 1)); this.spellFx(f); const sp = HEROES[f.h].sp[f.s]; if (window.W3D && f.dl) { if (f.u) elTint(HEROES[f.h].el); setTimeout(() => W3D.flash(f.x, f.y, sp.col, 4.5, 700, 3), f.dl * 1000); } else if (window.W3D) { const glob = sp.k === 'global' || f.g; W3D.flash(glob ? f.hx : f.x, glob ? f.hy : f.y, sp.col, glob ? 5 : 3.5, glob ? 900 : 600, glob ? 5 : 2); if (f.u) elTint(HEROES[f.h].el); } break; }
       case 'pop': { if (U3() && f.id) U3().monsterDie(f.id); combo();
         const [X, Y0] = P(f.x, f.y), Y = Y0 - 14, M = MF.monsters[SPRT(f.ty)], big = (M.fw > 150 || f.el) && !EN[f.ty].horde;
