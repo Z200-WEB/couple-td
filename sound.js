@@ -18,10 +18,11 @@ const Snd = (() => {
   // ---- real recorded SFX (Kenney RPG Audio, CC0) layered over the synth ----
   const SMP = {}, SFILES = ['metalLatch','drawKnife2','handleCoins','handleCoins2','chop','dropLeather','doorClose_2','bookFlip2','cloth1','knifeSlice','metalClick','creak1'];
   // ---- ultimate spell layers (generated for this game): loud, on their own bus so other sfx can duck under them ----
-  const UFILES = ['exp_charge2', 'exp_beam', 'exp_boom', 'exp_fire']; let ultBus = null, duckT = 0;
+  const UFILES = ['blast_roar', 'exp_charge2', 'exp_beam', 'exp_boom', 'exp_fire']; let ultBus = null, duckT = 0;
   function sfx(n, o = {}) {
     if (!ac || muted || !SMP[n]) return; if (!ultBus) { ultBus = ac.createGain(); ultBus.gain.value = .9; ultBus.connect(master); }
-    const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = SMP[n]; s.playbackRate.value = o.rate || 1; g.gain.value = o.v ?? .8; s.connect(g); g.connect(ultBus); s.start(ac.currentTime + (o.delay || 0));
+    const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = SMP[n]; s.playbackRate.value = o.rate || 1; g.gain.value = o.v ?? .8; s.connect(g); g.connect(ultBus); const t0 = ac.currentTime + (o.delay || 0); s.start(t0);
+    if (o.dur) { g.gain.setTargetAtTime(0, t0 + o.dur, .12); s.stop(t0 + o.dur + .8); }
   }
   function duck(sec) { if (!ac) return; const t = ac.currentTime; sfxBus.gain.cancelScheduledValues(t); sfxBus.gain.setTargetAtTime(.18, t, .08); sfxBus.gain.setTargetAtTime(.55, t + sec, .4); }
   function loadSamples() { UFILES.forEach(n => fetch('sfx/' + n + '.mp3?v=1').then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(buf => { SMP[n] = buf; }).catch(() => {})); SFILES.forEach(n => fetch('sfx/' + n + '.mp3').then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(buf => { SMP[n] = buf; }).catch(() => {})); }
