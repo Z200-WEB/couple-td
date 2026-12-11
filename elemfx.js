@@ -303,7 +303,7 @@ const PIFS = `varying vec2 vUv; uniform vec3 uCol; uniform float uA, uTime; void
 function beamPillar(x, y, r, h, c, dur, o = {}) {
   const [wx, gy, wz] = WP(x, y), u = { uCol: { value: col(c, o.k ?? .9) }, uA: { value: 0 }, uTime: { value: 0 } }, mk = rr => { const g = new THREE.CylinderGeometry(rr, rr * (o.taper ?? 1), h, 28, 1, true); g.translate(0, h / 2, 0); return new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: PIFS, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); };
   const a = mk(r), b = mk(r * .45); for (const q of [a, b]) { q.position.set(wx, gy, wz); q.renderOrder = 8; C.scene.add(q); }
-  let t = 0; C.list.push(dt => { t += dt; const k = t / dur; u.uTime.value = t; u.uA.value = (o.a ?? .75) * (k < .1 ? k / .1 : k > .7 ? (1 - k) / .3 : 1); const s = k < .1 ? .3 + .7 * k / .1 : 1 - (k - .1) * .25; a.scale.set(s, 1, s); b.scale.set(s, 1, s);
+  let t = 0; C.list.push(dt => { t += dt; const k = t / dur; u.uTime.value = t; u.uA.value = (o.a ?? .75) * (k < .1 ? k / .1 : k > (o.r1 ? .45 : .7) ? (1 - k) / (o.r1 ? .55 : .3) : 1); const s = o.r1 ? (k < .08 ? .3 + .7 * k / .08 : 1 + (o.r1 / r - 1) * (1 - Math.pow(1 - Math.min(1, (k - .08) / .6), 3))) : k < .1 ? .3 + .7 * k / .1 : 1 - (k - .1) * .25; a.scale.set(s, 1, s); b.scale.set(s, 1, s);
     if (k >= 1) { for (const q of [a, b]) { C.scene.remove(q); q.geometry.dispose(); } a.material.dispose(); b.material.dispose(); return false; } return true; });
 }
 
@@ -452,7 +452,7 @@ const SPELLS = {
     const SIZES = [[1, .34], [1, .34, .62], [1, .34, .55, .78], [1, .3, .46, .82, .62, .2, .92]][lv - 1];
     for (let i = 0; i < NC; i++) {
       // ULT: a tower of circles rising from the bottom up, one every 0.5s (the older ones dim a little when the next appears); lower levels: nested circles
-      const u = NC > 1 ? i / (NC - 1) : 0, st = mx ? i * .5 : T * .78 * i / NC, h = mx ? 1.6 + i * 1.5 : 2.2 + i * .22, rr = mx ? R * .34 * (1 - u * .5) : R * .58 * SIZES[i];
+      const u = NC > 1 ? i / (NC - 1) : 0, st = mx ? i * .5 : T * .78 * i / NC, h = mx ? i * 1.55 : 2.2 + i * .22, rr = mx ? R * .34 * (1 - u * .5) : R * .58 * SIZES[i];
       later(st * 1000, () => { magicCircle(x, y, rr, h, T - st + .08, RED[i % RED.length], (i % 2 ? -1 : 1) * (.9 + i * .25), { glow: mx ? .25 : .15, expand: 1, disc: mx });
         motes(x, y, mx ? 10 : 5, [0xff3355, 0xff8a8a], { r: rr * 1.6, h, hr: .15, in: 1, spd: 2, up: 0, life: .45, size: .2 }); if (mx) shk(120, .002); });
     }
@@ -476,11 +476,13 @@ const SPELLS = {
         let ct = 0; const cd = mx ? 1.5 : .8; C.list.push(dt => { ct += dt; const u = Math.min(1, ct / cd), hh = 1.2 + (H - 1.5) * (1 - Math.pow(1 - u, 2)), rr = R * (mx ? .3 + .45 * u : .2 + .25 * u);
           flames(x, y, mx ? 4 : 2, { r: rr, h: hh, hr: .8, size: mx ? 1.7 : 1, up: .4, spr: 1.2, life: .9, c1: 0xff3a1a, c2: 0xff7a2a }); if (u > .35) smoke(x, y, 1, { c: 0x3a1a18, r: rr, h: hh + .5, size: mx ? 2 : 1.2, up: .6, spd: .6, life: mx ? 2 : 1.2 }); return u < 1; });
       }
+      // the central light lance swells to about one circle wide, then slowly fades
+      if (mx) { const rw = 2 * R * .34; beamPillar(x, y, .2, 20, 0xfff0f0, 2.4, { a: .95, k: 1.25, r1: rw * .7 }); beamPillar(x, y, .45, 20, 0xff2a3a, 2.6, { a: .55, r1: rw * 1.05 }); }
       // 3b) ULT splash: a tall crimson fire cylinder bursts up and widens from the centre out to the edge of the blast
       if (mx) {
         const ease = u => 1 - Math.pow(1 - u, 2.4);
-        shell(x, y, R, 6, { base: .12, dur: 1.3, in: .02, out: .55, spin: 1.8, scroll: [.25, -2.6], ns: [9, 2.6], c1: 0xffd6c8, c2: 0xff3a2a, c3: 0xc0101e, grow: u => [.08 + .92 * ease(u), .35 + .65 * Math.min(1, u * 3), .08 + .92 * ease(u)] });
-        later(90, () => shell(x, y, R * 1.06, 4.2, { base: .2, dur: 1.4, in: .02, out: .5, spin: -1.4, scroll: [-.2, -2], ns: [7, 2], c1: 0xff6a5a, c2: 0xd0141f, c3: 0x6a0a12, grow: u => [.08 + .92 * ease(u), .3 + .7 * Math.min(1, u * 2.5), .08 + .92 * ease(u)] }));
+        shell(x, y, R, 18, { base: .12, dur: 1.5, in: .02, out: .55, spin: 1.8, scroll: [.25, -2.6], ns: [9, 2.6], c1: 0xffd6c8, c2: 0xff3a2a, c3: 0xc0101e, grow: u => [.08 + .92 * ease(u), .35 + .65 * Math.min(1, u * 3), .08 + .92 * ease(u)] });
+        later(90, () => shell(x, y, R * 1.06, 12.6, { base: .2, dur: 1.6, in: .02, out: .5, spin: -1.4, scroll: [-.2, -2], ns: [7, 2], c1: 0xff6a5a, c2: 0xd0141f, c3: 0x6a0a12, grow: u => [.08 + .92 * ease(u), .3 + .7 * Math.min(1, u * 2.5), .08 + .92 * ease(u)] }));
         for (let k = 0; k < 10; k++) later(k * 90, () => { const rr = R * (.15 + .85 * ease(k / 10)); for (let j = 0; j < 8; j++) { const a = j / 8 * 2 * PI + k; flames(x + Math.cos(a) * rr, y + Math.sin(a) * rr, 2, { r: .3, size: 1.1, up: 2.2, life: .7, c1: 0xff2a1a, c2: 0xff5a2a }); } });
       }
       // 4) shockwaves
