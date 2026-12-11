@@ -837,8 +837,9 @@ const SPELLS = {
       boomFX(x, y, 2.6); fireBurst(x, y, 2.6); rockBurst(x, y, 3); C.tShard(x, y, 0xff6a1a, 30, { size: .2, spd: 7, up: 10 });
       for (let i = 0; i < 3; i++) later(i * 110, () => shock(x, y, 2.4 + i * 1.1, { c1: 0xffffff, c2: 0xffb030, c3: 0xc0101e, dur: .6 }));
       // the lava pool
-      mfx('ring', { x, y, h: .05, s: 2 * 2.4, pitch: -PI / 2, dur: T, in: .04, out: .9, ns: [5, 3], scroll: [.15, -.25], c1: 0xffe066, c2: 0xff5a1a, c3: 0x6a0c06, base: .05, k: 1.1, grow: u => .4 + .6 * Math.min(1, u * T / .5) });
-      mfx('ring', { x, y, h: .07, s: 2 * 1.6, pitch: -PI / 2, dur: T, in: .06, out: .88, ns: [7, 4], scroll: [-.2, -.4], add: 1, a: .6, c1: 0xffffff, c2: 0xffd040, c3: 0xff5a1a, base: .2 });
+      // a flattened, churning dome of molten rock (dark crust + glowing veins), plus a hot glowing core layer
+      mfx('sphere', { x, y, h: -.05, sx: 2 * 2.4, sy: .35, sz: 2 * 2.4, dur: T, in: .04, out: .9, ns: [3, 3], scroll: [.12, -.18], c1: 0xffe680, c2: 0xff6a1a, c3: 0xb02808, base: .02, k: 1.25, grow: u => { const g = .35 + .65 * Math.min(1, u * T / .5); return [g, 1, g]; } });
+      mfx('sphere', { x, y, h: -.02, sx: 2 * 1.7, sy: .3, sz: 2 * 1.7, dur: T, in: .06, out: .88, ns: [5, 5], scroll: [-.2, -.35], add: 1, a: .8, c1: 0xffffff, c2: 0xffd040, c3: 0xff5a1a, base: .15 });
       const nb = Math.round(T / .15); for (let i = 0; i < nb; i++) later(i * 150, () => { const a = Math.random() * 6.283, r = 2.2 * Math.sqrt(Math.random()), px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
         flames(px, py, 2, { r: .3, size: .6, up: .7, life: .6, c1: 0xff4a10, c2: 0xffb030 }); if (i % 3 === 0) smoke(px, py, 1, { c: 0x3a2a24, size: 1.2, up: .5, life: 1.4, h: .2 }); if (i % 2 === 0) motes(px, py, 2, [0xffd040, 0xff6a1a], { r: .3, h: .1, spd: .6, up: 1.6, life: .7, size: .12, ember: 1 }); });
     });
