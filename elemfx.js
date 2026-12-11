@@ -162,7 +162,7 @@ function magicCircle(x, y, r, h, dur, c, spin = 1, o = {}) {
   const L = [];
   if (o.disc) { const d = new THREE.Mesh(new THREE.CircleGeometry(2 * r * .96, 48), new THREE.MeshBasicMaterial({ color: 0x2a0008, transparent: true, opacity: 0, depthWrite: false, depthTest: !h })); orient(d, .05); d.renderOrder = h ? 20 : 5; d.userData.a = .24; d.userData.disc = 1; C.scene.add(d); L.push(d); }
   const core = mk(new THREE.Color(c), 1, false); L.push(core); if (o.glow) L.push(mk(new THREE.Color(c), o.glow, true));
-  let t = 0; C.list.push(dt => { t += dt; const k = t / dur, inn = Math.min(1, t / (o.expand ? .35 : .18)), out = k > .85 ? Math.max(0, (1 - k) / .15) : 1, sc = (.3 + .7 * (1 - Math.pow(1 - inn, 3))) * (k > .85 ? 1 + (k - .85) / .15 * (o.expand ? .9 : .22) : 1);
+  let t = 0; C.list.push(dt => { t += dt; const k = t / dur, inn = Math.min(1, t / (o.expand ? .35 : .18)), out = o.cut ? 1 : k > .85 ? Math.max(0, (1 - k) / .15) : 1, sc = (.3 + .7 * (1 - Math.pow(1 - inn, 3))) * (k > .85 && !o.cut ? 1 + (k - .85) / .15 * (o.expand ? .9 : .22) : 1);
     const dm = o.dim && t > o.dim ? Math.max(.7, 1 - (t - o.dim) * 1.2) : 1; for (const m of L) { m.material.opacity = m.userData.a * inn * out * dm * (o.a ?? 1); m.scale.set(sc, sc, 1); m.rotation.z += spin * dt; }
     if (k >= 1) { for (const m of L) { C.scene.remove(m); m.material.dispose(); if (m.userData.disc) m.geometry.dispose(); } G.dispose(); return false; } return true; });
 }
@@ -492,29 +492,30 @@ const SPELLS = {
     const lv = Math.min(4, o.lv || 4), mx = lv >= 4, T = [0, .55, .7, .85, 2][lv], BT = o.bt || [0, .8, 1, 1.3, 2][lv];
     const hx = o.hx, hy = o.hy, dx = o.x2 - hx, dy = o.y2 - hy, Lg = Math.hypot(dx, dy) || 1, ux = dx / Lg, uy = dy / Lg, W = o.w || 1.5;
     const [ax, , az] = WP(hx, hy), [bx, , bz] = WP(o.x2, o.y2), yaw = Math.atan2(bx - ax, bz - az), fx = Math.sin(yaw), fz = Math.cos(yaw);
-    let gYaw = ((yaw % PI) + PI * 1.5) % PI - PI / 2; gYaw = Math.max(-.9, Math.min(.9, gYaw));
+    let gYaw = ((yaw % PI) + PI * 1.5) % PI - PI / 2; gYaw = Math.max(-1, Math.min(1, gYaw));
     const GR = [0, .75, .95, 1.15, 2.3][lv], bh = 2 * GR + .15, gH = C.ground(hx, hy) + bh, gOff = mx ? 2.2 : 1.3, g0 = [ax + fx * gOff, gH, az + fz * gOff];
     const SN = typeof Snd !== 'undefined' ? Snd : null, snd = (n, oo) => SN && SN.sfx(n, oo);
     if (SN) { SN.duck(T + BT + .8); snd('exp_charge2', { v: mx ? .7 : .45, rate: mx ? 1.05 : 1.5, dur: T + .1 }); }
     // the gate: ONE circle per cast, standing up and turned to face the target (leaning back a little so the top-down camera sees it)
-    magicCircle(hx, hy, GR, 0, T + BT + .2, 0xff2a1a, (mx ? 1.4 : 2.2), { glow: .35, disc: 1, yaw: gYaw, tilt: 0, pos: g0 });
+    magicCircle(hx, hy, GR, 0, T, 0xff2a1a, (mx ? 1.4 : 2.2), { glow: .25, disc: 1, expand: 1, cut: 1, yaw: gYaw, tilt: 0, pos: g0 });
     // charge: a huge soft band of light lying along the whole firing line, squeezing in to a thin bright line
-    const lenW = Lg * 2 - gOff, Rb = W * (mx ? .95 : .55), mid = [g0[0] + fx * lenW / 2, C.ground(hx + ux * Lg / 2, hy + uy * Lg / 2) + .35, g0[2] + fz * lenW / 2], wide = mx ? Rb * 2.3 : 2.5 + lv; // MAX: starts as wide as the blast itself
-    const band = flatBand(mid, yaw, lenW, wide, 0xffcfa8);
-    let ct = 0; C.list.push(dt => { ct += dt; const u = Math.min(1, ct / T), e = 1 - Math.pow(1 - u, 2.5);
-      band.scale.x = Math.max(.012, (1 - e)) ; band.material.opacity = .32 + .68 * Math.pow(u, 1.4);
-      if (u >= 1) { C.scene.remove(band); band.material.dispose(); band.geometry.dispose(); return false; } return true; }); // gone the instant it fires
-    for (let i = 0; i < Math.round(T / .07); i++) later(i * 70, () => { const q = Math.random(); motes(hx + ux * Lg * q, hy + uy * Lg * q, mx ? 4 : 2, [0xffe0c0, 0xff8a4a], { r: wide * .25, h: bh, hr: .2, in: 1, spd: 2.2, up: 0, life: .35, size: .16 }); });
+    const lenW = Lg * 2 - gOff, Rb = W * (mx ? .95 : .55), sx0 = hx + ux * gOff / 2, sy0 = hy + uy * gOff / 2, endH = Rb * .75, drop = Math.max(0, bh - endH), pB = PI / 2 + Math.atan2(drop, lenW), lenB = Math.hypot(lenW, drop), wide = Rb * (mx ? 1.15 : 1.6);
+    const [tx0, tg0, tz0] = WP(sx0, sy0), TG = new THREE.CylinderGeometry(1, 1, 1, 24, 1, true); TG.translate(0, .5, 0);
+    const tube = (a, col) => { const m = new THREE.Mesh(TG, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+      m.rotation.order = 'YXZ'; m.rotation.set(pB, yaw, 0); m.position.set(tx0, tg0 + bh, tz0); m.renderOrder = 8; m.userData.a = a; C.scene.add(m); return m; };
+    const tO = tube(.22, 0xffb890), tI = tube(.5, 0xfff0dc);
+    let ct = 0; C.list.push(dt => { ct += dt; const u = Math.min(1, ct / T), e = 1 - Math.pow(1 - u, 2.2), rr = Math.max(.03, wide * (1 - e));
+      tO.scale.set(rr, lenB, rr); tI.scale.set(Math.max(.02, rr * .35), lenB, Math.max(.02, rr * .35));
+      tO.material.opacity = tO.userData.a * (.5 + 1.5 * u); tI.material.opacity = Math.min(1, tI.userData.a * (.4 + 1.6 * Math.pow(u, 1.3)));
+      if (u >= 1) { for (const m of [tO, tI]) { C.scene.remove(m); m.material.dispose(); } TG.dispose(); return false; } return true; }); // gone the instant it fires
+    for (let i = 0; i < Math.round(T / .07); i++) later(i * 70, () => { const q = Math.random(); motes(hx + ux * Lg * q, hy + uy * Lg * q, mx ? 4 : 2, [0xffe0c0, 0xff8a4a], { r: wide * .5, h: bh - drop * q, hr: .2, in: 1, spd: 2.2, up: 0, life: .35, size: .16 }); });
     // FIRE
     later(T * 1000, () => {
       snd('blast_roar', { v: mx ? 1 : .55 + lv * .1, rate: mx ? .95 : 1.15, dur: BT + .1 });
-      const sx = hx + ux * gOff / 2, sy = hy + uy * gOff / 2, R = Rb, endH = R * .75, drop = Math.max(0, bh - endH), pB = PI / 2 + Math.atan2(drop, lenW), lenB = Math.hypot(lenW, drop); // the breath angles down from the gate centre to the ground
+      const sx = sx0, sy = sy0, R = Rb; // the breath angles down from the gate centre to the ground
       const beam = (rad, dur, cc, add, base) => mfx('cyl', { x: sx, y: sy, h: bh, s: 1, sx: rad, sz: rad, sy: lenB, yaw, pitch: pB, dur, in: .02, out: .84, ns: [6, 6], scroll: [0, -14], base, add, c1: cc[0], c2: cc[1], c3: cc[2], spin: 0, grow: u => { const p = 1 + .12 * Math.sin(u * 70); return [p, Math.min(1, u * (dur / .09)), p]; } }); // shoots out in ~0.09s
       beam(R, BT + .15, [0xffd8c0, 0xff4a1a, 0xc0101e], 0, .12);
       beam(R * .42, BT + .1, [0xffffff, 0xfff0c0, 0xffb060], 1, .05);
-      orb(sx, sy, R * .3, { h: bh, dur: BT + .1, in: .03, out: .85, base: .08, c1: 0xffffff, c2: 0xffd0a0, c3: 0xff5a2a, grow: u => 1 + .15 * Math.sin(u * 50) });
-      // splash: crescent slashes burst around the muzzle (dual slash look) + speed streaks racing down the beam
-      const sl = mx ? 3 : 2; for (let k = 0; k < sl; k++) later(k * 60, () => slash(sx + ux * (.3 + k * .4), sy + uy * (.3 + k * .4), yaw + (k % 2 ? .5 : -.5), { s: (mx ? 4.2 : 1.6 + lv * .3) * (1 - k * .12), tilt: .9, roll: k % 2 ? 1.1 : -1.1, h: bh, dur: .38, flip: k % 2 === 1, c1: 0xffffff, c2: 0xff8a5a, c3: 0xd0201e, core: 0xffe0c0 }));
       const ns = Math.round(BT / .05); for (let k = 0; k < ns; k++) later(k * 50, () => streak(sx, sy, (bh + endH) / 2, yaw, lenW, R * (mx ? 1.3 : 1.6), mx ? 3.4 : 1.8, Math.random() < .5 ? 0xffffff : 0xffb070));
       shk(mx ? 300 : 120, mx ? .016 : .004);
       const ticks = Math.round(BT / .1); for (let k = 0; k < ticks; k++) later(k * 100, () => {
