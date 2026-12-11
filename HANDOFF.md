@@ -20,7 +20,7 @@
 - `vfx3d.js` — VFX core, imports `elemfx.js?v=` and `qfx.js` (three.quarks particles)
 - `elemfx.js` — spell VFX: `SPELLS[hero+slot]` e.g. `shino5`, `mike6`, `taro5`, plus helpers (`mfx`, `magicCircle`, `spikes`, `fall`, `flatBand`, `groundCut`, `bolt3`, `bigHit`, `kick`...)
 - `sound.js` — `Snd.sfx(name,{v,rate,dur})`, `Snd.duck`; ultimate sounds listed in `UFILES`, files in `sfx/*.mp3`
-- **Cache versions must be bumped on every deploy**: elemfx `?v=` inside vfx3d.js → vfx3d `?v=` inside world3d.js → world3d/game/sound `?v=` inside index.html. (Current: game v67, world3d v66, vfx3d v50, elemfx v32, sound v21, units3d v40.)
+- **Cache versions must be bumped on every deploy**: elemfx `?v=` inside vfx3d.js → vfx3d `?v=` inside world3d.js → world3d/game/sound `?v=` inside index.html. (Current: game v68, world3d v67, vfx3d v51, elemfx v33, sound v21, units3d v40.)
 - Deploy (Claude, when GitHub isn't linked to the session): in the user's Chrome open /upload/main, rebuild each changed file in-page from raw.githubusercontent at HEAD + line patches, check lengths, set them on the file input via DataTransfer, commit directly to main, then confirm the new `?v=` is live on Pages.
 - Deploy = upload changed files at https://github.com/Z200-WEB/couple-td/upload/main (sounds: /upload/main/sfx) → "Commit directly to main" → wait ~100 s for Pages.
 
@@ -35,7 +35,9 @@
 | 🔥 Shino | Explosion (f0) | Fire Blast (f1) | ✅ in game |
 | 🌪️ Mike | ゴッドトルネード (w0) | かまいたち / MAX 千の風刃 iai dash (w1) | ✅ in game |
 | ⛰️ Taro | ロックウェーブ / MAX 大地の怒り (s0): forward spike mountains + castle-sized barrier mountain (30 s, HP); **🔥 any fire spell on the mountain = explode + lava pool** | メテオロック / MAX 天星→**天割り** (s1): sky dims, gold rift tears open, huge rift high in the sky (camera pulls back via `__pull`), a gold-veined meteor boulder (`mkMeteor`, NOT spiky like s0) grows out and drops 2.5× higher, crater + rubble (no ground cracks, no spikes), boulder stays as barrier (same as s0, 🔥 lava works) | ✅ both in game (user approved 天割り v2) |
-| ❄️ Shiro, ✨ Momo, 🌑 Kuro | — | — | not redesigned yet |
+| ❄️ Shiro | 氷鏡 / MAX 千年氷華 (i0, k:'mirror'): 6 ice mirrors + reflection cuts; MAX ice lotus, ice coffins (stun) then shatter | 狐火 / MAX 九尾氷神 (i1, k:'fox'): homing foxfire spirits (pend `eid`); MAX nine-tailed spirit fox, howl, TIME STOP (all stunned), tail sweep shatter | DEV-only, waiting for phone check |
+| ✨ Momo | 月の結界 / MAX 月宮 (l0, k:'barrier'): moon dome zone pushes enemies out (zone `push`) + heals castle; MAX full moon rises, moonbeam on every enemy, full repair + tower buff + castle dome | プリズム / MAX 天の川 (l2, k:'prism'): crystal → rainbow lasers hopping enemies; MAX magical-girl flash + Milky Way band + comet shower | DEV-only, waiting for phone check |
+| 🌑 Kuro | 影縫い / MAX 月蝕 (d0, k:'bind'): kunai pin shadows (stun) + threads, shadow hands drag; MAX red eclipse, afterimage behind every enemy, sheathe line, all fall at once | 影領域 / MAX 黒猫領域展開 (d1, k:'domain'): living-ink zone with shadow cuts; MAX domain dome, red eyes, giant fang maw CHOMP | DEV-only, waiting for phone check |
 
 ## Recently added gameplay/UI
 - 🔨 Build mode button (map taps only build in build mode; buildable hexes highlighted).
@@ -47,5 +49,6 @@
 
 ## Next tasks
 1. ✅ 天割り done.
-2. Remaining elements (❄️ Shiro → ✨ Momo → 🌑 Kuro) one by one, same workflow (plan → OK → DEV → screenshot → phone check → game).
+2. ❄️✨🌑 all 6 spells built in DEV (v68) — user tests them all at once, then fix feedback and move them out of DEV (`DEV ? new : old` in `SPL` i0/i1/l0/l2/d0/d1).
+   - VFX kit in elemfx: `timeline()`, `anim()`, `dimSky()`, `spiritMat()`, `billboard()`, moon/eclipse/Milky-Way/ink shaders; camera pull `window.__pull` (world3d).
 3. Later: element reactions / couple fusion (🔥+⛰️ lava already works as the first one).

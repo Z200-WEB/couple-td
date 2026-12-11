@@ -58,13 +58,23 @@ const LOVE = { n: 'ラブパワー', e: '💞' };
 const DEV = /[?&]dev=1/.test(location.search);
 HEROES.shino.sp.push({ n: 'エクスプロージョン', e: '💥', lv: 99, cd: 60, k: 'nuke', dl: 4.22, r: 4.4, d: 2300, burn: 60, stun: 1.2, kb: 6, col: 0xff2a3a });
 HEROES.shino.sp.push({ n: 'ファイアブラスト', e: '🔥', lv: 99, cd: 50, k: 'blast', dl: 2.42, len: 18, w: 3.6, d: 2400, bt: 2, burn: 40, kb: 1.4, col: 0xff3a1a });
+// ---- v67 ❄️✨🌑 redesign (DEV first): each element gets 2 anime spells; sp[5]/sp[6] hold the MAX forms ----
+HEROES.shiro.sp.push({ n: '千年氷華', e: '🪷', lv: 99, cd: 55, k: 'mirror', dl: 1.5, r: 4.4, d: 2600, frz: 2.4, kb: 1.6, col: 0x9be7ff });
+HEROES.shiro.sp.push({ n: '九尾氷神', e: '🦊', lv: 99, cd: 60, k: 'fox', dl: 1.6, r: 11, d: 2400, frz: 2.6, kb: 3, col: 0xbfe9ff });
+HEROES.momo.sp.push({ n: '月宮', e: '🌕', lv: 99, cd: 60, k: 'barrier', dl: 1.5, r: 11, d: 1500, heal: 6, buff: 8, br: 3.6, bt: 10, col: 0xfff3bf });
+HEROES.momo.sp.push({ n: '天の川', e: '🌌', lv: 99, cd: 55, k: 'prism', dl: .9, r: 12, c: 40, d: 260, col: 0xb6a7ff });
+HEROES.kuro.sp.push({ n: '月蝕', e: '🌘', lv: 99, cd: 55, k: 'bind', dl: .35, r: 11, c: 60, d: 2800, bt: 1.7, col: 0xff2a4a });
+HEROES.kuro.sp.push({ n: '黒猫領域展開', e: '🐈‍⬛', lv: 99, cd: 60, k: 'domain', dl: .8, r: 5, t: 4.2, dps: 520, slow: .75, d: 1800, col: 0x7b2cbf });
 const SPL = { // id: [hero whose spell it is, slot, ultimate: a slot number = that hero's ★ ult, or [name, emoji] = a powered-up form]
   f0: ['shino', 5, 5, [{ r: 1.6, d: 230, burn: 20, dl: .7, cd: 9, stun: 0, kb: 0 }, { r: 2, d: 360, burn: 25, dl: .85, cd: 9, stun: 0, kb: 1 }, { r: 2.6, d: 560, burn: 30, dl: 1, cd: 10, stun: .3, kb: 2 }]], f1: ['shino', 6, 6, [{ len: 5, w: 1, d: 260, bt: .8, dl: .55, cd: 10, kb: .4, burn: 15 }, { len: 6.5, w: 1.25, d: 420, bt: 1, dl: .7, cd: 10, kb: .5, burn: 20 }, { len: 8.5, w: 1.5, d: 650, bt: 1.3, dl: .85, cd: 11, kb: .7, burn: 25 }]], // f2: ['shino', 2, ['インフェルノ', '🔥']], (paused)
-  i0: ['shiro', 0, ['氷河の牙', '🧊']], i1: ['shiro', 1, 4], // i2: ['shiro', 2, ['ダイヤモンドダスト', '💎']], (paused)
+  i0: DEV ? ['shiro', 5, 5, [{ n: '氷鏡', e: '🪞', r: 1.6, d: 300, dl: .5, cd: 10, slow: .5, n6: 6 }, { n: '氷鏡', e: '🪞', r: 2, d: 470, dl: .55, cd: 10, slow: .55, n6: 6 }, { n: '氷鏡', e: '🪞', r: 2.5, d: 720, dl: .6, cd: 11, slow: .6, n6: 6 }]] : ['shiro', 0, ['氷河の牙', '🧊']],
+  i1: DEV ? ['shiro', 6, 6, [{ n: '狐火', e: '🦊', r: 6, c: 3, d: 150, dl: .35, cd: 9, slow: .5 }, { n: '狐火', e: '🦊', r: 6.5, c: 4, d: 210, dl: .35, cd: 9, slow: .55 }, { n: '狐火', e: '🦊', r: 7, c: 5, d: 290, dl: .35, cd: 10, slow: .6 }]] : ['shiro', 1, 4], // i2: ['shiro', 2, ['ダイヤモンドダスト', '💎']], (paused)
   w0: ['mike', 5, 5, [{ r: 1.4, t: 2.2, d: 280, dl: .5, cd: 12, kb: 2, ps: 1.4, mv: 0 }, { r: 1.8, t: 2.6, d: 440, dl: .6, cd: 12, kb: 2.5, ps: 1.7, mv: 0 }, { r: 2.3, t: 3, d: 680, dl: .75, cd: 13, kb: 3, ps: 2, mv: 0 }]], w1: ['mike', 6, 6, [{ n: 'かまいたち', len: 7, w: 1.3, d: 240, dl: .3, cd: 8, kb: .6, spd: 16 }, { n: 'かまいたち', len: 8.5, w: 1.7, d: 380, dl: .35, cd: 8, kb: .8, spd: 17 }, { n: 'かまいたち', len: 10, w: 2.2, d: 580, dl: .4, cd: 9, kb: 1, spd: 18 }]], // w2: ['mike', 2, ['神風', '💨']], (paused: 2 spells per element for now)
   s0: ['taro', 5, 5, [{ n: 'ロックウェーブ', len: 6, w: 1.2, d: 260, dl: .45, cd: 10, stun: .6, kb: .4 }, { n: 'ロックウェーブ', len: 7.5, w: 1.5, d: 400, dl: .5, cd: 10, stun: .7, kb: .5 }, { n: 'ロックウェーブ', len: 9, w: 1.8, d: 620, dl: .55, cd: 11, stun: .8, kb: .6 }]], s1: ['taro', 6, 6, [{ n: 'メテオロック', r: 1.5, d: 320, dl: .9, cd: 12, pet: .8 }, { n: 'メテオロック', r: 1.9, d: 500, dl: 1, cd: 12, pet: 1 }, { n: 'メテオロック', r: 2.4, d: 760, dl: 1.1, cd: 13, pet: 1.2 }]], // s2: ['taro', 2, 4], (paused)
-  l0: ['momo', 0, ['女神の祝福', '👼']], /* l1: ['momo', 1, ['聖域', '🛡️']], (paused) */ l2: ['momo', 3, 4],
-  d0: ['kuro', 0, ['影千本', '🗡️']], d1: ['kuro', 1, ['影の軍勢', '👥']], // d2: ['kuro', 2, 4], (paused)
+  l0: DEV ? ['momo', 5, 5, [{ n: '月の結界', e: '🌙', r: 1.8, t: 5, d: 60, heal: 1, push: 2.2, dl: .3, cd: 14 }, { n: '月の結界', e: '🌙', r: 2.2, t: 6, d: 90, heal: 2, push: 2.6, dl: .3, cd: 14 }, { n: '月の結界', e: '🌙', r: 2.6, t: 7, d: 130, heal: 3, push: 3, dl: .3, cd: 15 }]] : ['momo', 0, ['女神の祝福', '👼']], /* l1: ['momo', 1, ['聖域', '🛡️']], (paused) */
+  l2: DEV ? ['momo', 6, 6, [{ n: 'プリズム', e: '💎', r: 8, c: 4, d: 190, dl: .35, cd: 8 }, { n: 'プリズム', e: '💎', r: 8, c: 5, d: 270, dl: .35, cd: 8 }, { n: 'プリズム', e: '💎', r: 8.5, c: 7, d: 360, dl: .35, cd: 9 }]] : ['momo', 3, 4],
+  d0: DEV ? ['kuro', 5, 5, [{ n: '影縫い', e: '🪡', r: 3, c: 3, d: 260, bt: 1.4, dl: .3, cd: 10 }, { n: '影縫い', e: '🪡', r: 3.4, c: 5, d: 380, bt: 1.7, dl: .3, cd: 10 }, { n: '影縫い', e: '🪡', r: 3.8, c: 7, d: 540, bt: 2, dl: .3, cd: 11 }]] : ['kuro', 0, ['影千本', '🗡️']],
+  d1: DEV ? ['kuro', 6, 6, [{ n: '影領域', e: '🕳️', r: 1.8, t: 3.5, dps: 110, slow: .5, d: 0, dl: .3, cd: 13 }, { n: '影領域', e: '🕳️', r: 2.2, t: 4, dps: 160, slow: .55, d: 0, dl: .3, cd: 13 }, { n: '影領域', e: '🕳️', r: 2.6, t: 4.5, dps: 230, slow: .6, d: 0, dl: .3, cd: 14 }]] : ['kuro', 1, ['影の軍勢', '👥']], // d2: ['kuro', 2, 4], (paused)
 };
 const SPIDS = Object.keys(SPL), MAXSL = 5, MAXLV = 25, START_SP = { shino: 'f0', shiro: 'i0', mike: 'w0', taro: 's0', momo: 'l2', kuro: 'd0' };
 const spEl = id => HEROES[SPL[id][0]].el;
@@ -530,7 +540,9 @@ function castSpell(p, slot, aim) {
   const m = (1 + .06 * S.wave) * SPK * (own ? 1.2 : 1);
   let tg = sp.self ? { x: h.x, y: h.y } : (bestTarget(h, 8) || null);
   if (!sp.self && aim && aim.tx !== undefined && isFinite(aim.tx) && isFinite(aim.ty)) { const R = (sp.len || 8) + .5, dx = aim.tx - h.x, dy = aim.ty - h.y, L = Math.hypot(dx, dy); tg = L > R ? { x: h.x + dx / L * R, y: h.y + dy / L * R } : { x: aim.tx, y: aim.ty }; } // aimed by dragging the skill button
-  if (!tg && (['nuke', 'rain', 'beam', 'blast', 'tornado', 'wblade', 'spikes', 'meteor', 'pull', 'zone', 'chain'].includes(sp.k) || (sp.k === 'freeze' && sp.r))) return msg(p, 'ちかくに てきがいないよ');
+  const gl4 = so.lv >= 4 && ['fox', 'bind', 'barrier', 'prism'].includes(sp.k); // global MAX forms: centred on the hero, no target needed
+  if (!tg && (gl4 || sp.k === 'barrier')) tg = { x: h.x, y: h.y };
+  if (!tg && (['nuke', 'rain', 'beam', 'blast', 'tornado', 'wblade', 'spikes', 'meteor', 'pull', 'zone', 'chain', 'mirror', 'fox', 'prism', 'bind', 'domain'].includes(sp.k) || (sp.k === 'freeze' && sp.r))) return msg(p, 'ちかくに てきがいないよ');
   const src = { spell: 1, hero: p };
   const f = { k: 'spell', h: A.h, s: A.s, lv: so.lv, u: A.u, dl: sp.dl, hero: h.k, r: sp.r, len: sp.len, w: sp.w, p, hx: r2(h.x), hy: r2(h.y), x: tg ? r2(tg.x) : r2(h.x), y: tg ? r2(tg.y) : r2(h.y) };
   switch (sp.k) {
@@ -569,6 +581,35 @@ function castSpell(p, slot, aim) {
     case 'meteor': { // a boulder (MAX: a mountain) falls from a sky circle onto the target: crater, enemies turned to stone; MAX shatters them after
       const mx = so.lv >= 4; S.pend.push({ t: S.time + sp.dl, x: tg.x, y: tg.y, r: sp.r, d: sp.d * m * (mx ? .6 : 1), pet: sp.pet, kb: mx ? 0 : sp.kb, p, mt: mx ? { hp: 2200 * (1 + .1 * S.wave), life: 30, drop: 1 } : undefined }); // MAX 天割り: the fallen mountain stays as a barrier
       if (mx) S.pend.push({ t: S.time + sp.dl + sp.pet - .2, x: tg.x, y: tg.y, r: sp.r + .3, d: sp.d * m * .4, kb: sp.kb, p });
+      break; }
+    case 'mirror': { // ❄️ 氷鏡: six ice mirrors ring the target, Shiro's reflections cut from each (6 quick hits + slow). MAX 千年氷華: a giant ice lotus seals everything in ice coffins, then they shatter
+      if (so.lv < 4) { const n = 6; for (let i = 0; i < n; i++) S.pend.push({ t: S.time + sp.dl + i * .13, x: tg.x, y: tg.y, r: sp.r, d: sp.d * m / n, slow: sp.slow, p }); }
+      else { S.pend.push({ t: S.time + sp.dl, x: tg.x, y: tg.y, r: sp.r, d: sp.d * m * .3, stun: sp.frz, p }); S.pend.push({ t: S.time + sp.dl + sp.frz - .1, x: tg.x, y: tg.y, r: sp.r + .4, d: sp.d * m * .7, kb: sp.kb, p }); f.frz = sp.frz; }
+      break; }
+    case 'fox': { // ❄️ 狐火: ice fox spirits hunt the nearest enemies. MAX 九尾氷神: a nine-tailed ice god freezes time for everything around, then one tail sweep shatters it all
+      if (so.lv < 4) { const ls = enemiesNear(tg, sp.r).sort((a, b) => dist(a, tg) - dist(b, tg)); f.pts = [];
+        for (let i = 0; i < sp.c; i++) { const e = ls[i % Math.max(1, ls.length)]; if (!e) break; const tt = sp.dl + .25 + i * .12 + dist(h, e) * .05; S.pend.push({ t: S.time + tt, eid: e.id, x: e.x, y: e.y, r: .9, d: sp.d * m, slow: sp.slow, p }); f.pts.push([r2(e.x), r2(e.y), r2(tt)]); } }
+      else { S.pend.push({ t: S.time + sp.dl, x: h.x, y: h.y, r: sp.r, d: sp.d * m * .25, stun: sp.frz + .2, p }); S.pend.push({ t: S.time + sp.dl + sp.frz, x: h.x, y: h.y, r: sp.r, d: sp.d * m * .75, kb: sp.kb, p }); f.frz = sp.frz; f.x = r2(h.x); f.y = r2(h.y); }
+      break; }
+    case 'barrier': { // ✨ 月の結界: a crescent-moon dome — pushes enemies out, small holy damage, heals the castle. MAX 月宮: a full moon rises — moonlight strikes every enemy around, full repair + tower buff + a big dome on the castle
+      if (so.lv < 4) { S.zones.push({ x: tg.x, y: tg.y, r: sp.r, until: S.time + sp.t, dps: sp.d * m / 2, push: sp.push, p, c: 0xfff3bf, inv: 1 }); S.hearts = Math.min(40, S.hearts + sp.heal); for (const w of S.walls) if (dist(w, tg) < sp.r + 1) w.hp = Math.min(w.max, w.hp + w.max * .4); for (const t of S.towers) if (dist(t, tg) < sp.r + 1) t.hp = Math.min(t.max, t.hp + t.max * .4); f.t = sp.t; }
+      else { S.pend.push({ t: S.time + sp.dl, x: h.x, y: h.y, r: sp.r, d: sp.d * m, stun: .6, p, heal: sp.heal, buff: sp.buff }); S.zones.push({ x: CASTLE.x, y: CASTLE.y, r: sp.br, t0: S.time + sp.dl, until: S.time + sp.dl + sp.bt, dps: 60 * m, push: 3.4, p, c: 0xfff3bf, inv: 1 }); f.x = r2(h.x); f.y = r2(h.y); f.cx = r2(CASTLE.x); f.cy = r2(CASTLE.y); f.t = sp.bt; }
+      break; }
+    case 'prism': { // ✨ プリズム: a crystal shatters into rainbow lasers that hop enemy to enemy. MAX 天の川: the Milky Way pours across the sky and showers the whole field with comets
+      if (so.lv < 4) { let cur = enemiesNear(tg, 2.5).sort((a, b) => dist(a, tg) - dist(b, tg))[0] || bestTarget(h, sp.r); const done = new Set(); f.pts = [[r2(tg.x), r2(tg.y)]];
+        for (let k = 0; k < sp.c && cur; k++) { done.add(cur); S.pend.push({ t: S.time + sp.dl + k * .08, eid: cur.id, x: cur.x, y: cur.y, r: .8, d: sp.d * m, p }); f.pts.push([r2(cur.x), r2(cur.y)]);
+          let best = null, bd = 3.6; for (const e of S.enemies) { if (done.has(e) || e.hp <= 0) continue; const dd = dist(e, cur); if (dd < bd) { bd = dd; best = e; } } cur = best; } }
+      else { const ls = enemiesNear(h, sp.r); f.pts = [];
+        for (let i = 0; i < sp.c; i++) { const e = ls.length ? ls[(Math.random() * ls.length) | 0] : null, a = Math.random() * 6.28, rr = Math.sqrt(Math.random()) * 6, px = e ? e.x + (Math.random() - .5) : h.x + Math.cos(a) * rr, py = e ? e.y + (Math.random() - .5) : h.y + Math.sin(a) * rr, tt = sp.dl + i * .065;
+          S.pend.push({ t: S.time + tt, x: px, y: py, r: 1.1, d: sp.d * m, p }); f.pts.push([r2(px), r2(py), r2(tt)]); } f.x = r2(h.x); f.y = r2(h.y); }
+      break; }
+    case 'bind': { // 🌑 影縫い: kunai stitch the shadows of the nearest enemies (bound), then shadow hands drag them. MAX 月蝕: an eclipse — Kuro is behind every enemy at once; one sheathe and they all fall
+      const ls = enemiesNear(so.lv < 4 ? tg : h, sp.r).sort((a, b) => dist(a, tg) - dist(b, tg)).slice(0, sp.c); f.pts = ls.map(e => [r2(e.x), r2(e.y)]);
+      for (const e of ls) { affect(e, { stun: sp.dl + sp.bt + .15 }); S.pend.push({ t: S.time + sp.dl + sp.bt, eid: e.id, x: e.x, y: e.y, r: .9, d: sp.d * m, p }); if (so.lv < 4) S.pend.push({ t: S.time + sp.dl, eid: e.id, x: e.x, y: e.y, r: .9, d: sp.d * m * .15, p }); }
+      if (so.lv >= 4) { f.x = r2(h.x); f.y = r2(h.y); } f.bt = sp.bt; break; }
+    case 'domain': { // 🌑 影領域: the ground turns to ink — enemies inside crawl and get cut by shadow blades. MAX 黒猫領域展開: domain expansion, then a giant shadow-cat maw bites the whole thing shut
+      S.zones.push({ x: tg.x, y: tg.y, r: sp.r, t0: S.time + sp.dl, until: S.time + sp.dl + sp.t, dps: sp.dps * m, slow: sp.slow, pull: so.lv >= 4 ? 1 : 0, ps: .5, p, c: 0x7b2cbf, inv: 1 }); f.t = sp.t;
+      if (so.lv >= 4) S.pend.push({ t: S.time + sp.dl + sp.t, x: tg.x, y: tg.y, r: sp.r + .3, d: sp.d * m, stun: 1, kb: 1.5, p });
       break; }
     case 'tornado': { // charge dl, then one tornado: pulls enemies in, lifts the ones near the eye, grinds them, then flings everything out
       let vx = 0, vy = 0; if (sp.mv) { const L = Math.hypot(tg.x - CASTLE.x, tg.y - CASTLE.y) || 1; vx = (tg.x - CASTLE.x) / L * sp.mv; vy = (tg.y - CASTLE.y) / L * sp.mv; } // MAX crawls back up the enemy road
@@ -720,10 +761,10 @@ function step(dt) {
     if (T.boom) { p.cd = (p.cd || 0) - dt; if (p.cd <= 0 && inH.length) { p.cd = T.cd; for (const e of enemiesNear(p, 1.25, 0)) hurt(e, T.boom * m, { trap: 1 }); fx({ k: 'trapboom', x: r2(p.x), y: r2(p.y) }); } }
   }
   // zones & pending hits
-  for (const z of S.zones) { if (z.t0 && S.time < z.t0) continue; if (z.vx || z.vy) { z.x += z.vx * dt; z.y += z.vy * dt; } for (const e of enemiesNear(z, z.r)) { hurt(e, z.dps * dt, { spell: 1, hero: z.p }); if (z.slow) affect(e, { slow: z.slow }); if (z.burn) affect(e, { burn: z.burn }); if (z.lift && !EN[e.ty].boss && dist(e, z) < z.r * .55) { e.liftT = .25; affect(e, { stun: .25 }); } if (z.pull) { const dx = z.x - e.x, dy = z.y - e.y, L = Math.hypot(dx, dy); if (L > .2) { e.x += dx / L * (z.ps || 1.2) * dt; e.y += dy / L * (z.ps || 1.2) * dt; const h0 = hexAt(e.x, e.y); if (h0 && PASS[h0.t] && h0.k !== e.ek) { e.ek = h0.k; e.nk = null; } } } }
+  for (const z of S.zones) { if (z.t0 && S.time < z.t0) continue; if (z.vx || z.vy) { z.x += z.vx * dt; z.y += z.vy * dt; } for (const e of enemiesNear(z, z.r)) { hurt(e, z.dps * dt, { spell: 1, hero: z.p }); if (z.slow) affect(e, { slow: z.slow }); if (z.burn) affect(e, { burn: z.burn }); if (z.lift && !EN[e.ty].boss && dist(e, z) < z.r * .55) { e.liftT = .25; affect(e, { stun: .25 }); } if (z.push && !EN[e.ty].boss) { const dx = e.x - z.x, dy = e.y - z.y, L = Math.hypot(dx, dy) || 1, nx = e.x + dx / L * z.push * dt, ny = e.y + dy / L * z.push * dt, h1 = hexAt(nx, ny); if (h1 && PASS[h1.t]) { e.x = nx; e.y = ny; if (h1.k !== e.ek) { e.ek = h1.k; e.nk = null; } } } if (z.pull) { const dx = z.x - e.x, dy = z.y - e.y, L = Math.hypot(dx, dy); if (L > .2) { e.x += dx / L * (z.ps || 1.2) * dt; e.y += dy / L * (z.ps || 1.2) * dt; const h0 = hexAt(e.x, e.y); if (h0 && PASS[h0.t] && h0.k !== e.ek) { e.ek = h0.k; e.nk = null; } } } }
   } for (const e of S.enemies) if (e.liftT > 0) e.liftT -= dt;
   S.zones = S.zones.filter(z => { if (z.until > S.time) return true; if (z.kb) { const ne = enemiesNear(z, z.r * 1.3); for (const e of ne) { hurt(e, z.ed || 0, { spell: 1, hero: z.p }); e.liftT = 0; } knock(z, ne, z.kb); } return false; });
-  S.pend = S.pend.filter(q => { if (q.t > S.time) return true; if (q.mt) spawnMt(q); if (q.lava) { lavaBurst(q.lava, q.p); return false; } const ne = q.line ? S.enemies.filter(e => { const [lx, ly, ux, uy, len, w] = q.line, t = (e.x - lx) * ux + (e.y - ly) * uy; return t > 0 && t < len && Math.abs((e.x - lx) * uy - (e.y - ly) * ux) <= w / 2 + .3; }) : enemiesNear(q, q.r); for (const e of ne) { hurt(e, q.d, { spell: 1, hero: q.p }); if (q.slow) affect(e, { slow: q.slow }); if (q.burn || q.stun) affect(e, { burn: q.burn, stun: q.stun }); if (q.pet && !EN[e.ty].boss) { e.petT = q.pet; affect(e, { stun: q.pet }); } } if (q.kb) { if (q.line) { for (const e of ne) { if (EN[e.ty].boss) continue; e.kvx = (e.kvx || 0) + q.line[2] * q.kb * 3; e.kvy = (e.kvy || 0) + q.line[3] * q.kb * 3; } } else knock(q, ne, q.kb); } return false; });
+  S.pend = S.pend.filter(q => { if (q.t > S.time) return true; if (q.mt) spawnMt(q); if (q.lava) { lavaBurst(q.lava, q.p); return false; } if (q.heal) { S.hearts = Math.min(40, S.hearts + q.heal); repairAll(); if (q.buff) S.buffT = Math.max(S.buffT || 0, q.buff); } const qe = q.eid !== undefined ? S.enemies.find(e => e.id === q.eid && e.hp > 0) : null; const ne = qe ? [qe] : q.line ? S.enemies.filter(e => { const [lx, ly, ux, uy, len, w] = q.line, t = (e.x - lx) * ux + (e.y - ly) * uy; return t > 0 && t < len && Math.abs((e.x - lx) * uy - (e.y - ly) * ux) <= w / 2 + .3; }) : enemiesNear(q, q.r); for (const e of ne) { hurt(e, q.d, { spell: 1, hero: q.p }); if (q.slow) affect(e, { slow: q.slow }); if (q.burn || q.stun) affect(e, { burn: q.burn, stun: q.stun }); if (q.pet && !EN[e.ty].boss) { e.petT = q.pet; affect(e, { stun: q.pet }); } } if (q.kb) { if (q.line) { for (const e of ne) { if (EN[e.ty].boss) continue; e.kvx = (e.kvx || 0) + q.line[2] * q.kb * 3; e.kvy = (e.kvy || 0) + q.line[3] * q.kb * 3; } } else knock(q, ne, q.kb); } return false; });
   // heroes & clones
   S.heroes.forEach((h, i) => heroAttack(h, i, dt));
   S.clones = S.clones.filter(c => { const o = S.heroes[c.p]; if (o && c.oa !== undefined) { const a = c.oa + S.time * .6; c.x += (o.x + Math.cos(a) * 1.25 - c.x) * Math.min(1, dt * 5); c.y += (o.y + Math.sin(a) * 1.25 - c.y) * Math.min(1, dt * 5); } heroAttack(c, c.p, dt, true); return c.until > S.time; });
@@ -1799,7 +1840,7 @@ class Main extends Phaser.Scene {
     try { return fn(); } finally { for (const k in o) { if (own[k]) A[k] = o[k]; else delete A[k]; } if (dco) T.delayedCall = dc; else delete T.delayedCall; this.m2 = 0; }
   }
   spellFx2(f, sp, col, X, Y, HX, HY) {
-    const ns = on3() && ((f.h === 'shino' && sp.k === 'nuke') || ['blast', 'tornado', 'wblade', 'spikes', 'meteor'].includes(sp.k)); // these have their own designed 3D sounds: skip the old 2D cast/boom sounds
+    const ns = on3() && ((f.h === 'shino' && sp.k === 'nuke') || ['blast', 'tornado', 'wblade', 'spikes', 'meteor', 'mirror', 'fox', 'barrier', 'prism', 'bind', 'domain'].includes(sp.k)); // these have their own designed 3D sounds: skip the old 2D cast/boom sounds
     if (!ns) Snd.play('wave'); if (f.u) this.dim(1100, .16);
         const vc = this.viewC();
     switch (sp.k) {
@@ -1882,10 +1923,11 @@ class Main extends Phaser.Scene {
     const inView = () => S.enemies.filter(e => Math.abs((e.px ?? e.x) - view.x) < view.w * .55 && Math.abs((e.py ?? e.y) - view.y) < view.h * .55).map(e => [e.px ?? e.x, e.py ?? e.y]);
     let en = [];
     if (sp.k === 'freeze') en = f.g ? inView() : near(f.x, f.y, f.r || sp.r);
-    else if (sp.k === 'global') en = inView();
+    else if (sp.k === 'global' || ((f.lv || 1) >= 4 && ['fox', 'bind', 'barrier', 'prism'].includes(sp.k))) en = inView();
+    else if (['mirror', 'domain', 'barrier'].includes(sp.k)) en = near(f.x, f.y, (f.r || sp.r) + 1);
     else if (sp.k === 'meteor' || (sp.k === 'spikes' && (f.lv || 1) >= 4)) en = near(f.x, f.y, (f.r || sp.r) + 1);
     else if (sp.k === 'beam' || sp.k === 'wblade' || sp.k === 'spikes') { const dx = (f.x2 - f.hx), dy = (f.y2 - f.hy), L = Math.hypot(dx, dy) || 1; en = S.enemies.filter(e => { const ex = (e.px ?? e.x) - f.hx, ey = (e.py ?? e.y) - f.hy, t = (ex * dx + ey * dy) / L; return t > 0 && t < L && Math.abs(ex * dy - ey * dx) / L < (f.w || sp.w || 1) * .6 + .3; }).map(e => [e.px ?? e.x, e.py ?? e.y]); }
-    const o = { h: f.h, s: f.s, lv: f.lv || 1, u: f.u, dev: DEV, bt: f.bt, dl: f.dl, pet: sp.pet, x: f.x, y: f.y, hx: f.hx, hy: f.hy, x2: f.x2, y2: f.y2, r: f.r || sp.r || 2, len: f.len || sp.len, w: f.w || sp.w, t: f.t || sp.t, vx: f.vx, vy: f.vy, ft: f.ft, n: f.n, pts: f.pts, en, view, cx: CASTLE.x, cy: CASTLE.y, heroes: S.heroes.map(h => [h.x, h.y]) };
+    const o = { h: f.h, s: f.s, lv: f.lv || 1, u: f.u, dev: DEV, bt: f.bt, dl: f.dl, pet: sp.pet, frz: f.frz, cx2: f.cx, cy2: f.cy, x: f.x, y: f.y, hx: f.hx, hy: f.hy, x2: f.x2, y2: f.y2, r: f.r || sp.r || 2, len: f.len || sp.len, w: f.w || sp.w, t: f.t || sp.t, vx: f.vx, vy: f.vy, ft: f.ft, n: f.n, pts: f.pts, en, view, cx: CASTLE.x, cy: CASTLE.y, heroes: S.heroes.map(h => [h.x, h.y]) };
     const go = () => W3D.vfx('el', o);
     if (f.u) setTimeout(go, 420); else go();
   }
