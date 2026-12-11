@@ -55,7 +55,7 @@ const DEV = /[?&]dev=1/.test(location.search);
 HEROES.shino.sp.push({ n: 'エクスプロージョン', e: '💥', lv: 99, cd: 60, k: 'nuke', dl: 4.22, r: 4.4, d: 2300, burn: 60, stun: 1.2, kb: 6, col: 0xff2a3a });
 HEROES.shino.sp.push({ n: 'ファイアブラスト', e: '🔥', lv: 99, cd: 50, k: 'blast', dl: 2.42, len: 18, w: 3.6, d: 2400, bt: 2, burn: 40, kb: 1.4, col: 0xff3a1a });
 const SPL = { // id: [hero whose spell it is, slot, ultimate: a slot number = that hero's ★ ult, or [name, emoji] = a powered-up form]
-  f0: ['shino', 5, 5, [{ r: 1.6, d: 230, burn: 20, dl: .7, cd: 9, stun: 0, kb: 0 }, { r: 2, d: 360, burn: 25, dl: .85, cd: 9, stun: 0, kb: 1 }, { r: 2.6, d: 560, burn: 30, dl: 1, cd: 10, stun: .3, kb: 2 }]], f1: DEV ? ['shino', 6, 6, [{ len: 5, w: 1, d: 260, bt: .8, dl: .55, cd: 10, kb: .4, burn: 15 }, { len: 6.5, w: 1.25, d: 420, bt: 1, dl: .7, cd: 10, kb: .5, burn: 20 }, { len: 8.5, w: 1.5, d: 650, bt: 1.3, dl: .85, cd: 11, kb: .7, burn: 25 }]] : ['shino', 1, ['ほむらの大牙', '🐺']], f2: ['shino', 2, ['インフェルノ', '🔥']],
+  f0: ['shino', 5, 5, [{ r: 1.6, d: 230, burn: 20, dl: .7, cd: 9, stun: 0, kb: 0 }, { r: 2, d: 360, burn: 25, dl: .85, cd: 9, stun: 0, kb: 1 }, { r: 2.6, d: 560, burn: 30, dl: 1, cd: 10, stun: .3, kb: 2 }]], f1: ['shino', 6, 6, [{ len: 5, w: 1, d: 260, bt: .8, dl: .55, cd: 10, kb: .4, burn: 15 }, { len: 6.5, w: 1.25, d: 420, bt: 1, dl: .7, cd: 10, kb: .5, burn: 20 }, { len: 8.5, w: 1.5, d: 650, bt: 1.3, dl: .85, cd: 11, kb: .7, burn: 25 }]], f2: ['shino', 2, ['インフェルノ', '🔥']],
   i0: ['shiro', 0, ['氷河の牙', '🧊']], i1: ['shiro', 1, 4], i2: ['shiro', 2, ['ダイヤモンドダスト', '💎']],
   w0: ['mike', 0, ['千の風刃', '🌪️']], w1: ['mike', 1, 4], w2: ['mike', 2, ['神風', '💨']],
   s0: ['taro', 0, ['大地割り', '⛰️']], s1: ['taro', 1, ['アースピラーズ', '🗿']], s2: ['taro', 2, 4],
@@ -1704,7 +1704,8 @@ class Main extends Phaser.Scene {
     try { return fn(); } finally { for (const k in o) { if (own[k]) A[k] = o[k]; else delete A[k]; } if (dco) T.delayedCall = dc; else delete T.delayedCall; this.m2 = 0; }
   }
   spellFx2(f, sp, col, X, Y, HX, HY) {
-    Snd.play('wave'); if (f.u) this.dim(1100, .16);
+    const ns = on3() && f.h === 'shino' && (sp.k === 'nuke' || sp.k === 'blast'); // these have their own designed 3D sounds: skip the old 2D cast/boom sounds
+    if (!ns) Snd.play('wave'); if (f.u) this.dim(1100, .16);
         const vc = this.viewC();
     switch (sp.k) {
       case 'nuke':
@@ -1715,7 +1716,7 @@ class Main extends Phaser.Scene {
         } else {
           const tex = f.h === 'mike' ? 'fx_flare_01' : f.h === 'shino' ? 'fx_fire_01' : 'fx_light_03';
           this.time.delayedCall(550, () => ((cb) => cb())(() => {
-            Snd.play('boom'); this.shock(X, Y, sp.r * 1.2, col); this.burst(X, Y, 'fx_flare_01', col, 30, 260, 650, .4); this.burst(X, Y, 'fx_smoke_04', 0x9a8fb0, 10, 80, 900, .5);
+            if (!ns) Snd.play('boom'); this.shock(X, Y, sp.r * 1.2, col); this.burst(X, Y, 'fx_flare_01', col, 30, 260, 650, .4); this.burst(X, Y, 'fx_smoke_04', 0x9a8fb0, 10, 80, 900, .5);
             this.burst(X, Y, 'fx_star_04', 0xffffff, 16, 300, 500, .2); this.cameras.main.shake(260, .012);
           }));
         }
