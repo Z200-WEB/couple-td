@@ -52,10 +52,9 @@ const EE = { fire: '🔥', ice: '❄️', wind: '🌪️', stone: '🪨', light:
 const LOVE = { n: 'ラブパワー', e: '💞' };
 // ---- v40 spell cards: 18 basic spells (3 per element). Level-ups give a pick of 3 cards; the same spell 4 times = its ULTIMATE ----
 const DEV = /[?&]dev=1/.test(location.search);
-HEROES.shino.sp.push(DEV ? { n: 'エクスプロージョン', e: '💥', lv: 99, cd: 60, k: 'nuke', dl: 4.22, r: 4.4, d: 2300, burn: 60, stun: 1.2, kb: 6, col: 0xff2a3a }
-  : { n: 'エクスプロージョン', e: '💥', lv: 99, cd: 60, k: 'nuke', dl: 1.9, r: 3.9, d: 2000, burn: 60, stun: 1.2, kb: 6, col: 0xff4422 });
+HEROES.shino.sp.push({ n: 'エクスプロージョン', e: '💥', lv: 99, cd: 60, k: 'nuke', dl: 4.22, r: 4.4, d: 2300, burn: 60, stun: 1.2, kb: 6, col: 0xff2a3a });
 const SPL = { // id: [hero whose spell it is, slot, ultimate: a slot number = that hero's ★ ult, or [name, emoji] = a powered-up form]
-  f0: DEV ? ['shino', 5, 5, [{ r: 1.6, d: 230, burn: 20, dl: .7, cd: 9, stun: 0, kb: 0 }, { r: 2, d: 360, burn: 25, dl: .85, cd: 9, stun: 0, kb: 1 }, { r: 2.6, d: 560, burn: 30, dl: 1, cd: 10, stun: .3, kb: 2 }]] : ['shino', 0, 5], f1: ['shino', 1, ['ほむらの大牙', '🐺']], f2: ['shino', 2, ['インフェルノ', '🔥']],
+  f0: ['shino', 5, 5, [{ r: 1.6, d: 230, burn: 20, dl: .7, cd: 9, stun: 0, kb: 0 }, { r: 2, d: 360, burn: 25, dl: .85, cd: 9, stun: 0, kb: 1 }, { r: 2.6, d: 560, burn: 30, dl: 1, cd: 10, stun: .3, kb: 2 }]], f1: ['shino', 1, ['ほむらの大牙', '🐺']], f2: ['shino', 2, ['インフェルノ', '🔥']],
   i0: ['shiro', 0, ['氷河の牙', '🧊']], i1: ['shiro', 1, 4], i2: ['shiro', 2, ['ダイヤモンドダスト', '💎']],
   w0: ['mike', 0, ['千の風刃', '🌪️']], w1: ['mike', 1, 4], w2: ['mike', 2, ['神風', '💨']],
   s0: ['taro', 0, ['大地割り', '⛰️']], s1: ['taro', 1, ['アースピラーズ', '🗿']], s2: ['taro', 2, 4],

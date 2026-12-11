@@ -412,38 +412,7 @@ function boomFX(x, y, s = 1, el = 'fire') {
 // o: { h, s, x, y, hx, hy, x2, y2, r, len, w, t, n, pts:[[x,y]], en:[[x,y]], view }
 const SPELLS = {
   // ===== 🔥 SHINO =====
-  shino5: o => { // ★ EXPLOSION: stacked sky circles charge up, a light lance drops, then one huge mushroom blast
-    const R = o.r || 3.9, x = o.x, y = o.y, T = 1.45; // T = moment of impact (damage lands then)
-    rune(o.hx, o.hy, 1.2, 'fire', 2, { spin: 2 });
-    rune(x, y, R * .8, 'fire', T + .5, { spin: .8, under: 1, c: 0xff5a1f });
-    const sky = [[2.6, .62, 0xff3b1f], [4.4, .48, 0xff6a1a], [6.2, .36, 0xffa31a], [7.8, .26, 0xffd84a]];
-    sky.forEach(([h, k, c], i) => later(i * 170, () => { rune(x, y, R * k, 'fire', T + .45 - i * .17, { lift: h, spin: i % 2 ? -1.6 : 1.6, c, k: 1.15, a: .85 }); motes(x, y, 10, c, { r: R * k * 1.6, h, hr: .2, in: 1, spd: 2.2, up: 0, life: .5, size: .22, ember: 1 }); }));
-    // energy pours down into the circle stack
-    for (let i = 0; i < 10; i++) later(150 + i * 110, () => motes(x, y, 8, i % 2 ? 0xffe066 : 0xff7a1a, { r: R * 1.8, h: .4, hr: 7, in: 1, spd: 2.6, up: 0, life: .55, size: .2, ember: 1 }));
-    later(700, () => { beamPillar(x, y, .22, 10, 0xffd08a, .8, { a: .9, k: 1.2 }); beamPillar(x, y, .5, 10, 0xff6a1a, .8, { a: .55 }); shk(700, .003); });
-    later(T * 1000, () => {
-      shk(650, .022);
-      // 1) blinding core
-      orb(x, y, R * .42, { h: .6, dur: .4, in: .02, out: .25, base: .02, c1: 0xffffff, c2: 0xfff6d0, c3: 0xffc65a, grow: u => .25 + 1.2 * (1 - Math.pow(1 - u, 3)) });
-      C.tStar(x, y, 0xfff3bf, R * .9, { h: 1, life: .3, k: 1.1 });
-      // 2) the fireball: big toon flame billows rolling out and up
-      for (let k = 0; k < 4; k++) later(k * 70, () => flames(x, y, 26, { r: R * (.25 + k * .12), h: .3 + k * .5, hr: 1.2, size: 1.7 - k * .15, up: 2.6, spr: 2.4 + k * .4, life: 1.1 }));
-      // 3) the mushroom stem + rising cap made of flame and smoke
-      shell(x, y, R * .2, 6.5, { cone: 1, base: .1, dur: 1.5, in: .04, out: .5, scroll: [0, 3.5], ns: [3, 2.5], spin: 1.5, c1: 0xfff1b8, c2: 0xffa31a, c3: 0xe8431a, grow: u => [1 + u * .5, .3 + .7 * (1 - Math.pow(1 - u, 2)), 1 + u * .5] });
-      let ct = 0; C.list.push(dt => { ct += dt; const u = Math.min(1, ct / 1.3), hh = 1.5 + 5 * (1 - Math.pow(1 - u, 2)), rr = R * (.25 + .4 * u);
-        flames(x, y, 3, { r: rr, h: hh, hr: .8, size: 1.5, up: .4, spr: 1.2, life: .9 }); if (u > .3) smoke(x, y, 1, { c: 0x5a3a2a, r: rr, h: hh + .5, size: 1.8, up: .6, spd: .6, life: 1.8 }); return u < 1; });
-      // 4) shockwaves: one fiery ground wave + crisp toon rings racing out
-      shock(x, y, R * 1.05, { dur: .5, c1: 0xffffff, c2: 0xffd27a });
-      C.tRing(x, y, 0xfff3bf, R * 1.3, { life: .35, k: 1.1 }); later(100, () => C.tRing(x, y, 0xffb347, R * 1.9, { life: .45, k: 1 })); later(220, () => C.tRing(x, y, 0xff7a3a, R * 2.5, { life: .55, k: .9 }));
-      C.tShard(x, y, 0x3b2a26, 26, { size: .14, spd: 7, up: 9 });
-      motes(x, y, 60, [0xffe066, 0xff922b, 0xffffff], { r: R * .6, up: 9, spd: 6, grav: 7, ember: 1, size: .18, life: 1.8 });
-      for (let k = 0; k < 4; k++) { const a = k / 4 * 2 * PI + .4; later(80 + k * 60, () => fireBurst(x + Math.cos(a) * R * .55, y + Math.sin(a) * R * .55, 1)); }
-      // 5) scorched, burning ground + the lingering smoke column
-      mfx('ring', { base: .35, a: .45, x, y, h: .05, s: 2 * R * .8, pitch: -PI / 2, dur: 2.6, in: .03, out: .6, ns: [10, 2], scroll: [.25, -.6], spin: .3 });
-      for (let k = 0; k < 14; k++) later(500 + k * 140, () => { smoke(x, y, 3, { c: k < 6 ? 0x4a3226 : 0x6e6258, r: R * .3, h: 2 + k * .4, size: 1.6 + k * .06, up: 1.3, spd: .4, life: 2.2 }); if (k < 8) flames(x, y, 4, { r: R * .8, size: .9, up: 1.2, life: 1 }); });
-    });
-  },
-  shino5x: o => { // DEV build // EXPLOSION (Lv1-3 grow, Lv4 = full Megumin-style blast): crimson circles stack up in the sky, a lance of light drops through them, BOOM
+  shino5: o => { // EXPLOSION (Lv1-3 grow, Lv4 = full Megumin-style blast): crimson circles stack up in the sky, a lance of light drops through them, BOOM
     const lv = Math.min(4, o.lv || 4), R = o.r || 4.4, x = o.x, y = o.y, mx = lv >= 4;
     const NC = [0, 2, 3, 4, 7][lv], T = [0, .7, .85, 1.0, 3.8][lv], S = mx ? 1.15 : .55 + lv * .12; // circles · charge time (s) · fx scale
     const RED = [0xff0a2a, 0xff1a1a, 0xff2a10, 0xff2a3a, 0xff0a3a, 0xff3a1a, 0xff6a7a];
