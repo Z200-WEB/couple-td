@@ -768,7 +768,7 @@ const SPELLS = {
       }
       // ===== MAX: the slam, then a line of huge spike mountains rushes at the enemy (the castle-sized mountain at the end comes from the 'mt' event) =====
       snd('rock_boom', { v: .8, rate: 1 }); kick(1); shk(380, .016); shock(hx, hy, 2.4, { c1: 0xffffff, c2: 0xffd27a, c3: 0xb07a3a, dur: .5 }); rockBurst(hx, hy, 1.8);
-      const L2 = Math.hypot(o.x2 - hx, o.y2 - hy), N = 9, run = .6, pc = [];
+      const L2 = Math.hypot(o.x2 - hx, o.y2 - hy), N = 18, run = .6, pc = [];
       for (let i = 1; i <= N; i++) { const q = i / N, bx2 = hx + ux * L2 * q, by2 = hy + uy * L2 * q;
         for (let k = 0; k < 3; k++) { const sd = (k - 1) * W * .45 + (Math.random() - .5) * .4; pc.push({ x: bx2 - uy * sd, y: by2 + ux * sd, delay: q * run + k * .02, h: (k === 1 ? 4.2 : 2.8) * (.8 + Math.random() * .4) * (.7 + q * .4), s: (k === 1 ? 2.8 : 2) * (.85 + Math.random() * .3) }); } }
       spikes(pc, 'spike', 0x8b5e34, 0xffc078, { glow: .4, hold: .75, tilt: .45, onPop: p => { C.tShard(p.x, p.y, 0x7a5636, 4, { size: .16, spd: 4, up: 7 }); smoke(p.x, p.y, 2, { c: 0xb59a7a, size: 1.4, h: .1, up: .5, life: 1, spd: 1.5 }); if (Math.random() < .2) { snd('rock_spike', { v: .5, rate: .75 + Math.random() * .3 }); shk(120, .01); } },
@@ -816,12 +816,12 @@ const SPELLS = {
     add('rock', mt, 0, 2.2, 0, 4.2, 5.6, 4.2, .4); add('rock', mt, 1.6, 1.2, .8, 2.8, 3.2, 2.6, 1.3); add('rock', mt, -1.7, 1, -.6, 2.6, 2.8, 2.8, 2.2); add('rock', mt, .4, .8, -1.9, 2.4, 2.2, 2.2, .9);
     add('spike', mt2, 0, 4.4, 0, 2.2, 4.4, 2.2, .2); add('spike', mt2, 1.5, 3, .6, 1.4, 3, 1.4, 1, .25); add('spike', mt2, -1.3, 2.8, -.8, 1.3, 2.8, 1.3, 2, -.25); add('spike', mt2, .2, 2.4, 1.6, 1.1, 2.2, 1.1, .5, .35);
     for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; add('rock', mt, Math.cos(a) * 2.9, .3, Math.sin(a) * 2.9, 1 + Math.random() * .6, .9 + Math.random() * .6, 1 + Math.random() * .6, a); }
-    grp.position.set(wx, gy - 8, wz); C.scene.add(grp); MTS[o.id] = { grp, mats: [mt, mt2], x: o.x, y: o.y };
+    grp.scale.setScalar(1.65); grp.position.set(wx, gy - 14, wz); C.scene.add(grp); MTS[o.id] = { grp, mats: [mt, mt2], x: o.x, y: o.y };
     const SN = typeof Snd !== 'undefined' ? Snd : null; SN && SN.sfx('rock_boom', { v: 1, rate: .7 });
     bigHit(1.3); shk(600, .028); shock(o.x, o.y, 3.4, { c1: 0xffffff, c2: 0xffd27a, c3: 0xb07a3a, dur: .6 }); later(120, () => shock(o.x, o.y, 4.6, { c1: 0xffe8a8, c2: 0xd9a066, c3: 0x8b5e34, dur: .7 }));
     rockBurst(o.x, o.y, 3.2); smoke(o.x, o.y, 22, { c: 0xb59a7a, r: 2.4, size: 2.6, spd: 4.5, up: .5, life: 1.6, h: .2 }); C.tShard(o.x, o.y, 0x7a5636, 26, { size: .22, spd: 6, up: 9 });
     let t = 0; C.list.push(dt => { t += dt; const u = Math.min(1, t / .45), e = u < 1 ? 1 - Math.pow(1 - u, 3) : 1, os = u < 1 ? 0 : Math.max(0, .35 * Math.sin((t - .45) * 18) * Math.exp(-(t - .45) * 6));
-      if (!MTS[o.id] || MTS[o.id].grp !== grp) return false; grp.position.y = gy - 8 + 8 * e + os; grp.rotation.y = Math.sin(t * 40) * .02 * (1 - e); return u < 1 || t < 1.2; });
+      if (!MTS[o.id] || MTS[o.id].grp !== grp) return false; grp.position.y = gy - 14 + 14 * e + os; grp.rotation.y = Math.sin(t * 40) * .02 * (1 - e); return u < 1 || t < 1.2; });
   },
   taromtgone: o => { const M = MTS[o.id]; if (!M) return; delete MTS[o.id]; const { grp, mats } = M, y0 = grp.position.y; let t = 0;
     const SN = typeof Snd !== 'undefined' ? Snd : null; SN && SN.sfx('rock_rumble', { v: .5, rate: 1.2, dur: .9 }); rockBurst(o.x, o.y, 2); smoke(o.x, o.y, 14, { c: 0xb59a7a, r: 2.2, size: 2, spd: 2.5, up: .4, life: 1.4, h: .2 });
@@ -838,8 +838,8 @@ const SPELLS = {
       for (let i = 0; i < 3; i++) later(i * 110, () => shock(x, y, 2.4 + i * 1.1, { c1: 0xffffff, c2: 0xffb030, c3: 0xc0101e, dur: .6 }));
       // the lava pool
       // a flattened, churning dome of molten rock (dark crust + glowing veins), plus a hot glowing core layer
-      mfx('sphere', { x, y, h: -.05, sx: 2 * 2.4, sy: .35, sz: 2 * 2.4, dur: T, in: .04, out: .9, ns: [3, 3], scroll: [.12, -.18], c1: 0xffe680, c2: 0xff6a1a, c3: 0xb02808, base: .02, k: 1.25, grow: u => { const g = .35 + .65 * Math.min(1, u * T / .5); return [g, 1, g]; } });
-      mfx('sphere', { x, y, h: -.02, sx: 2 * 1.7, sy: .3, sz: 2 * 1.7, dur: T, in: .06, out: .88, ns: [5, 5], scroll: [-.2, -.35], add: 1, a: .8, c1: 0xffffff, c2: 0xffd040, c3: 0xff5a1a, base: .15 });
+      mfx('sphere', { x, y, h: -.05, sx: 2 * 2.4, sy: .35, sz: 2 * 2.4, dur: T, in: .04, out: .9, ns: [3, 3], scroll: [.12, -.18], c1: 0xffffb0, c2: 0xffa030, c3: 0xff4a10, base: .02, k: 1.6, grow: u => { const g = .35 + .65 * Math.min(1, u * T / .5); return [g, 1, g]; } });
+      mfx('sphere', { x, y, h: -.02, sx: 2 * 1.7, sy: .3, sz: 2 * 1.7, dur: T, in: .06, out: .88, ns: [5, 5], scroll: [-.2, -.35], add: 1, a: 1, k: 1.4, c1: 0xffffff, c2: 0xffe070, c3: 0xff7a20, base: .1 });
       const nb = Math.round(T / .15); for (let i = 0; i < nb; i++) later(i * 150, () => { const a = Math.random() * 6.283, r = 2.2 * Math.sqrt(Math.random()), px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
         flames(px, py, 2, { r: .3, size: .6, up: .7, life: .6, c1: 0xff4a10, c2: 0xffb030 }); if (i % 3 === 0) smoke(px, py, 1, { c: 0x3a2a24, size: 1.2, up: .5, life: 1.4, h: .2 }); if (i % 2 === 0) motes(px, py, 2, [0xffd040, 0xff6a1a], { r: .3, h: .1, spd: .6, up: 1.6, life: .7, size: .12, ember: 1 }); });
     });

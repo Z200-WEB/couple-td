@@ -505,7 +505,7 @@ function spawnMt(q) { // raise a 大地の怒り mountain on the road round (q.x
   const c = hexAt(q.x, q.y); if (!c) return; const cells = [];
   for (const o of [c, ...c.nb]) { if (!o || !PASS[o.t] || o.t === 'portal' || o.t === 'goal' || OCC.has(o.k)) continue; cells.push([o.q, o.r]); }
   if (!cells.length) return; S.mts = S.mts || [];
-  const mt = { id: ++uid, x: c.x, y: c.y, cells, hp: q.mt.hp, max: q.mt.hp, until: S.time + q.mt.life, rad: 1.6, p: q.p };
+  const mt = { id: ++uid, x: c.x, y: c.y, cells, hp: q.mt.hp, max: q.mt.hp, until: S.time + q.mt.life, rad: 2.4, p: q.p };
   S.mts.push(mt); relink(); fx({ k: 'mt', id: mt.id, x: r2(c.x), y: r2(c.y), life: q.mt.life });
 }
 function lavaBurst(id, p) { // 🔥 + ⛰️: the mountain explodes and leaves a lava pool
@@ -557,7 +557,7 @@ function castSpell(p, slot) {
       else { // MAX 大地の怒り: a line of huge spike mountains runs at the enemy, then a castle-sized mountain bursts up at the end and stays as a barrier
         const L2 = Math.min(L, sp.len), ex = h.x + ux * L2, ey = h.y + uy * L2; f.x2 = r2(ex); f.y2 = r2(ey); const n = 6, run = .6;
         for (let i = 0; i < n; i++) S.pend.push({ t: S.time + sp.dl + (i + .5) * run / n, line: [h.x + ux * L2 * i / n, h.y + uy * L2 * i / n, ux, uy, L2 / n + .3, sp.w], x: h.x, y: h.y, r: 0, d: sp.d * m * .45, stun: 1, kb: 1, p });
-        S.pend.push({ t: S.time + sp.dl + run + .15, x: ex, y: ey, r: 2.2, d: sp.d * m * .3, kb: 4, stun: .6, p, mt: { hp: 1800 * (1 + .1 * S.wave), life: 15 } }); }
+        S.pend.push({ t: S.time + sp.dl + run + .15, x: ex, y: ey, r: 2.2, d: sp.d * m * .3, kb: 4, stun: .6, p, mt: { hp: 1800 * (1 + .1 * S.wave), life: 30 } }); }
       break; }
     case 'meteor': { // a boulder (MAX: a mountain) falls from a sky circle onto the target: crater, enemies turned to stone; MAX shatters them after
       const mx = so.lv >= 4; S.pend.push({ t: S.time + sp.dl, x: tg.x, y: tg.y, r: sp.r, d: sp.d * m * (mx ? .6 : 1), pet: sp.pet, kb: mx ? 0 : sp.kb, p });
