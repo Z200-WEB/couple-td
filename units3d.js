@@ -69,7 +69,8 @@ export function syncMonsters(list, dt) {
       if (!crowd) continue; seen.add(e.id); let C = clive.get(e.id);
       if (!C) { const hd = crowd.add(e.ty); if (!hd) continue; C = { hd, yaw: Math.atan2(-e.x, -e.y), anim: '', born: 0 }; clive.set(e.id, C); }
       const sp = Math.hypot(e.vx, e.vy); if (sp > .02) { const yaw = Math.atan2(e.vx, e.vy); let d = yaw - C.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); C.yaw += d * Math.min(1, dt * 10); }
-      C.born = Math.min(1, C.born + dt * 3); C.x = 2 * e.x; C.z = 2 * e.y; C.y = ground(e.x, e.y) - (1 - C.born) * 1.2;
+      C.born = Math.min(1, C.born + dt * 3); C.lh = (C.lh || 0) + ((e.lift ? 2.2 + Math.sin(performance.now() / 260 + e.id) * .5 : 0) - (C.lh || 0)) * Math.min(1, dt * (e.lift ? 3 : 7)); if (e.lift) C.yaw += dt * 9;
+      C.x = 2 * e.x; C.z = 2 * e.y; C.y = ground(e.x, e.y) - (1 - C.born) * 1.2 + C.lh;
       C.s = MON_H[e.ty] / crowd.types[e.ty].h * (e.elite ? 1.8 : 1); crowd.place(C.hd, C.x, C.y, C.z, C.yaw, C.s);
       const zm = e.ty[0] === 'z', an = e.at ? (e.ty === 'sk_mage' ? 'Spellcast_Shoot' : zm ? 'Punch' : '1H_Melee_Attack_Chop') : sp > .02 ? (e.ty === 'zq_rib' ? 'Crawl' : e.ty === 'sk_rogue' || e.ty === 'zq_arm' ? 'Running_A' : 'Walking_A') : 'Idle';
       if (C.anim !== an) { crowd.play(C.hd, an, true, e.stun ? .001 : (e.slow ? .5 : 1) * (zm && an === 'Walking_A' ? .8 : 1)); C.anim = an; }
@@ -80,7 +81,8 @@ export function syncMonsters(list, dt) {
     if (!MON.has(e.ty)) continue; seen.add(e.id);
     let I = live.get(e.id); if (!I) { I = makeInst(e.ty); live.set(e.id, I); I.grp.scale.setScalar(.01); I.born = 0; }
     I.born = Math.min(1, I.born + dt * 4); const sc = (e.elite ? 1.8 : 1) * I.born; I.grp.scale.setScalar(sc);
-    const g = ground(e.x, e.y), wy = e.fly ? Math.max(0, g) + .8 + Math.sin(performance.now() / 300 + e.id) * .12 : g;
+    I.lh = (I.lh || 0) + ((e.lift ? 2.2 + Math.sin(performance.now() / 260 + e.id) * .5 : 0) - (I.lh || 0)) * Math.min(1, dt * (e.lift ? 3 : 7)); if (e.lift) I.yaw += dt * 9;
+    const g = ground(e.x, e.y), wy = (e.fly ? Math.max(0, g) + .8 + Math.sin(performance.now() / 300 + e.id) * .12 : g) + I.lh;
     I.grp.position.set(2 * e.x, wy, 2 * e.y);
     const sp = Math.hypot(e.vx, e.vy);
     if (sp > .02) { const yaw = Math.atan2(e.vx, e.vy); let d = yaw - I.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); I.yaw += d * Math.min(1, dt * 10); }
