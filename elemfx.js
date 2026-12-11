@@ -492,13 +492,14 @@ const SPELLS = {
     const lv = Math.min(4, o.lv || 4), mx = lv >= 4, T = [0, .55, .7, .85, 2][lv], BT = o.bt || [0, .8, 1, 1.3, 2][lv];
     const hx = o.hx, hy = o.hy, dx = o.x2 - hx, dy = o.y2 - hy, Lg = Math.hypot(dx, dy) || 1, ux = dx / Lg, uy = dy / Lg, W = o.w || 1.5;
     const [ax, , az] = WP(hx, hy), [bx, , bz] = WP(o.x2, o.y2), yaw = Math.atan2(bx - ax, bz - az), fx = Math.sin(yaw), fz = Math.cos(yaw);
-    const GR = [0, .75, .95, 1.15, 2.9][lv], bh = mx ? 2.2 : 1.1, gH = C.ground(hx, hy) + bh, gOff = mx ? 2.2 : 1.3, g0 = [ax + fx * gOff, gH, az + fz * gOff];
+    let gYaw = ((yaw % PI) + PI * 1.5) % PI - PI / 2; gYaw = Math.max(-.9, Math.min(.9, gYaw));
+    const GR = [0, .75, .95, 1.15, 2.3][lv], bh = 2 * GR + .15, gH = C.ground(hx, hy) + bh, gOff = mx ? 2.2 : 1.3, g0 = [ax + fx * gOff, gH, az + fz * gOff];
     const SN = typeof Snd !== 'undefined' ? Snd : null, snd = (n, oo) => SN && SN.sfx(n, oo);
     if (SN) { SN.duck(T + BT + .8); snd('exp_charge2', { v: mx ? .7 : .45, rate: mx ? 1.05 : 1.5, dur: T + .1 }); }
     // the gate: ONE circle per cast, standing up and turned to face the target (leaning back a little so the top-down camera sees it)
-    magicCircle(hx, hy, GR, 0, T + BT + .2, 0xff2a1a, (mx ? 1.4 : 2.2), { glow: .35, disc: 1, yaw, tilt: .55, pos: g0 });
+    magicCircle(hx, hy, GR, 0, T + BT + .2, 0xff2a1a, (mx ? 1.4 : 2.2), { glow: .35, disc: 1, yaw: gYaw, tilt: 0, pos: g0 });
     // charge: a huge soft band of light lying along the whole firing line, squeezing in to a thin bright line
-    const lenW = Lg * 2 - gOff, mid = [g0[0] + fx * lenW / 2, gH, g0[2] + fz * lenW / 2], wide = mx ? 9 : 2.5 + lv;
+    const lenW = Lg * 2 - gOff, Rb = W * (mx ? .95 : .55), mid = [g0[0] + fx * lenW / 2, C.ground(hx + ux * Lg / 2, hy + uy * Lg / 2) + .35, g0[2] + fz * lenW / 2], wide = mx ? Rb * 2.3 : 2.5 + lv; // MAX: starts as wide as the blast itself
     const band = flatBand(mid, yaw, lenW, wide, 0xffcfa8);
     let ct = 0; C.list.push(dt => { ct += dt; const u = Math.min(1, ct / T), e = 1 - Math.pow(1 - u, 2.5);
       band.scale.x = Math.max(.012, (1 - e)) ; band.material.opacity = .32 + .68 * Math.pow(u, 1.4);
@@ -507,17 +508,17 @@ const SPELLS = {
     // FIRE
     later(T * 1000, () => {
       snd('blast_roar', { v: mx ? 1 : .55 + lv * .1, rate: mx ? .95 : 1.15, dur: BT + .1 });
-      const sx = hx + ux * gOff / 2, sy = hy + uy * gOff / 2, R = W * (mx ? .95 : .55);
-      const beam = (rad, dur, cc, add, base) => mfx('cyl', { x: sx, y: sy, h: bh, s: 1, sx: rad, sz: rad, sy: lenW, yaw, pitch: PI / 2, dur, in: .02, out: .84, ns: [6, 6], scroll: [0, -14], base, add, c1: cc[0], c2: cc[1], c3: cc[2], spin: 0, grow: u => { const p = 1 + .12 * Math.sin(u * 70); return [p, Math.min(1, u * (dur / .09)), p]; } }); // shoots out in ~0.09s
+      const sx = hx + ux * gOff / 2, sy = hy + uy * gOff / 2, R = Rb, endH = R * .75, drop = Math.max(0, bh - endH), pB = PI / 2 + Math.atan2(drop, lenW), lenB = Math.hypot(lenW, drop); // the breath angles down from the gate centre to the ground
+      const beam = (rad, dur, cc, add, base) => mfx('cyl', { x: sx, y: sy, h: bh, s: 1, sx: rad, sz: rad, sy: lenB, yaw, pitch: pB, dur, in: .02, out: .84, ns: [6, 6], scroll: [0, -14], base, add, c1: cc[0], c2: cc[1], c3: cc[2], spin: 0, grow: u => { const p = 1 + .12 * Math.sin(u * 70); return [p, Math.min(1, u * (dur / .09)), p]; } }); // shoots out in ~0.09s
       beam(R, BT + .15, [0xffd8c0, 0xff4a1a, 0xc0101e], 0, .12);
       beam(R * .42, BT + .1, [0xffffff, 0xfff0c0, 0xffb060], 1, .05);
       orb(sx, sy, R * .3, { h: bh, dur: BT + .1, in: .03, out: .85, base: .08, c1: 0xffffff, c2: 0xffd0a0, c3: 0xff5a2a, grow: u => 1 + .15 * Math.sin(u * 50) });
       // splash: crescent slashes burst around the muzzle (dual slash look) + speed streaks racing down the beam
       const sl = mx ? 3 : 2; for (let k = 0; k < sl; k++) later(k * 60, () => slash(sx + ux * (.3 + k * .4), sy + uy * (.3 + k * .4), yaw + (k % 2 ? .5 : -.5), { s: (mx ? 4.2 : 1.6 + lv * .3) * (1 - k * .12), tilt: .9, roll: k % 2 ? 1.1 : -1.1, h: bh, dur: .38, flip: k % 2 === 1, c1: 0xffffff, c2: 0xff8a5a, c3: 0xd0201e, core: 0xffe0c0 }));
-      const ns = Math.round(BT / .05); for (let k = 0; k < ns; k++) later(k * 50, () => streak(sx, sy, bh, yaw, lenW, R * (mx ? 1.3 : 1.6), mx ? 3.4 : 1.8, Math.random() < .5 ? 0xffffff : 0xffb070));
+      const ns = Math.round(BT / .05); for (let k = 0; k < ns; k++) later(k * 50, () => streak(sx, sy, (bh + endH) / 2, yaw, lenW, R * (mx ? 1.3 : 1.6), mx ? 3.4 : 1.8, Math.random() < .5 ? 0xffffff : 0xffb070));
       shk(mx ? 300 : 120, mx ? .016 : .004);
       const ticks = Math.round(BT / .1); for (let k = 0; k < ticks; k++) later(k * 100, () => {
-        const q = Math.random(); flames(hx + ux * Lg * q, hy + uy * Lg * q, mx ? 6 : 2, { r: R * .5, h: bh * .5, size: mx ? 1.5 : .8, up: 1.4, life: .6, c1: 0xff3a1a, c2: 0xff7a2a });
+        const q = Math.random(); flames(hx + ux * Lg * q, hy + uy * Lg * q, mx ? 6 : 2, { r: R * .5, h: R * .4, size: mx ? 1.5 : .8, up: 1.4, life: .6, c1: 0xff3a1a, c2: 0xff7a2a });
         if (k % 2 === 0) { fireBurst(o.x2, o.y2, mx ? 2.4 : .6 + lv * .15); C.tRing(o.x2, o.y2, 0xffb070, R * (mx ? 1.2 : 1.6), { life: .3, k: 1 }); }
         if (mx && k % 3 === 0) shk(140, .01);
       });
