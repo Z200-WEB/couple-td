@@ -41,7 +41,7 @@ const HEROES = {
     { n: 'いわおとし', e: '☄️', lv: 8, cd: 22, k: 'rain', r: 2.6, c: 12, d: 170, col: 0x9c7a5b },
     { n: 'ゴーレムスタンプ', e: '🗿', lv: 10, cd: 55, k: 'nuke', r: 3.5, d: 1400, stun: 2.5, col: 0xffc078 },
     { n: '大地の怒り', e: '⛰️', lv: 99, cd: 50, k: 'spikes', dl: 1.6, len: 6, w: 1.6, r: 3.4, d: 2600, stun: 1.6, kb: 3, col: 0xd9a066 },
-    { n: '天星', e: '☄️', lv: 99, cd: 55, k: 'meteor', dl: 3, r: 4.6, d: 3000, pet: 2.4, kb: 2, col: 0xffc94d }] },
+    { n: '天星', e: '☄️', lv: 99, cd: 55, k: 'meteor', dl: 1.8, r: 4.6, d: 3000, pet: 2.4, kb: 2, col: 0xffc94d }] },
   shino: { n: 'シノ', e: '🐺', el: 'fire', role: 'ほのおのおおかみ', desc: 'もえるひのたま', atk: { d: 15, r: 3.6, rt: .75, burn: 6, hs: .8 }, sp: [
     { n: 'ファイアボール', e: '🔥', lv: 2, cd: 9, k: 'nuke', r: 1.5, d: 170, burn: 20, col: 0xff922b },
     { n: 'ほのおのみち', e: '🛤️', lv: 4, cd: 16, k: 'beam', len: 7, w: 1.2, d: 140, burn: 40, col: 0xff6b3d },
@@ -512,7 +512,7 @@ function spawnMt(q) { // raise a 大地の怒り mountain on the road round (q.x
   for (const o of [c, ...c.nb]) { if (!o || !PASS[o.t] || o.t === 'portal' || o.t === 'goal' || OCC.has(o.k)) continue; cells.push([o.q, o.r]); }
   if (!cells.length) return; S.mts = S.mts || [];
   const mt = { id: ++uid, x: c.x, y: c.y, cells, hp: q.mt.hp, max: q.mt.hp, until: S.time + q.mt.life, rad: 2.4, p: q.p };
-  S.mts.push(mt); relink(); fx({ k: 'mt', id: mt.id, x: r2(c.x), y: r2(c.y), life: q.mt.life });
+  S.mts.push(mt); relink(); fx({ k: 'mt', id: mt.id, x: r2(c.x), y: r2(c.y), life: q.mt.life, drop: q.mt.drop });
 }
 function lavaBurst(id, p) { // 🔥 + ⛰️: the mountain explodes and leaves a lava pool
   const i = (S.mts || []).findIndex(m => m.id === id); if (i < 0) return; const mt = S.mts[i]; S.mts.splice(i, 1); relink();
@@ -567,7 +567,7 @@ function castSpell(p, slot, aim) {
         S.pend.push({ t: S.time + sp.dl + run + .15, x: ex, y: ey, r: 2.2, d: sp.d * m * .3, kb: 4, stun: .6, p, mt: { hp: 1800 * (1 + .1 * S.wave), life: 30 } }); }
       break; }
     case 'meteor': { // a boulder (MAX: a mountain) falls from a sky circle onto the target: crater, enemies turned to stone; MAX shatters them after
-      const mx = so.lv >= 4; S.pend.push({ t: S.time + sp.dl, x: tg.x, y: tg.y, r: sp.r, d: sp.d * m * (mx ? .6 : 1), pet: sp.pet, kb: mx ? 0 : sp.kb, p });
+      const mx = so.lv >= 4; S.pend.push({ t: S.time + sp.dl, x: tg.x, y: tg.y, r: sp.r, d: sp.d * m * (mx ? .6 : 1), pet: sp.pet, kb: mx ? 0 : sp.kb, p, mt: mx ? { hp: 2200 * (1 + .1 * S.wave), life: 30, drop: 1 } : undefined }); // MAX 天割り: the fallen mountain stays as a barrier
       if (mx) S.pend.push({ t: S.time + sp.dl + sp.pet - .2, x: tg.x, y: tg.y, r: sp.r + .3, d: sp.d * m * .4, kb: sp.kb, p });
       break; }
     case 'tornado': { // charge dl, then one tornado: pulls enemies in, lifts the ones near the eye, grinds them, then flings everything out
@@ -1885,7 +1885,7 @@ class Main extends Phaser.Scene {
     else if (sp.k === 'global') en = inView();
     else if (sp.k === 'meteor' || (sp.k === 'spikes' && (f.lv || 1) >= 4)) en = near(f.x, f.y, (f.r || sp.r) + 1);
     else if (sp.k === 'beam' || sp.k === 'wblade' || sp.k === 'spikes') { const dx = (f.x2 - f.hx), dy = (f.y2 - f.hy), L = Math.hypot(dx, dy) || 1; en = S.enemies.filter(e => { const ex = (e.px ?? e.x) - f.hx, ey = (e.py ?? e.y) - f.hy, t = (ex * dx + ey * dy) / L; return t > 0 && t < L && Math.abs(ex * dy - ey * dx) / L < (f.w || sp.w || 1) * .6 + .3; }).map(e => [e.px ?? e.x, e.py ?? e.y]); }
-    const o = { h: f.h, s: f.s, lv: f.lv || 1, u: f.u, dev: DEV, bt: f.bt, x: f.x, y: f.y, hx: f.hx, hy: f.hy, x2: f.x2, y2: f.y2, r: f.r || sp.r || 2, len: f.len || sp.len, w: f.w || sp.w, t: f.t || sp.t, vx: f.vx, vy: f.vy, ft: f.ft, n: f.n, pts: f.pts, en, view, cx: CASTLE.x, cy: CASTLE.y, heroes: S.heroes.map(h => [h.x, h.y]) };
+    const o = { h: f.h, s: f.s, lv: f.lv || 1, u: f.u, dev: DEV, bt: f.bt, dl: f.dl, pet: sp.pet, x: f.x, y: f.y, hx: f.hx, hy: f.hy, x2: f.x2, y2: f.y2, r: f.r || sp.r || 2, len: f.len || sp.len, w: f.w || sp.w, t: f.t || sp.t, vx: f.vx, vy: f.vy, ft: f.ft, n: f.n, pts: f.pts, en, view, cx: CASTLE.x, cy: CASTLE.y, heroes: S.heroes.map(h => [h.x, h.y]) };
     const go = () => W3D.vfx('el', o);
     if (f.u) setTimeout(go, 420); else go();
   }
@@ -1929,7 +1929,7 @@ class Main extends Phaser.Scene {
         this.tweens.add({ targets: g, alpha: 0, duration: 220, onComplete: () => g.destroy() }); Snd.play('zap');
         break;
       }
-      case 'mt': if (window.W3D) W3D.vfx('el', { h: 'taro', s: 'mt', id: f.id, x: f.x, y: f.y, t: f.life }); break;
+      case 'mt': if (window.W3D) W3D.vfx('el', { h: 'taro', s: 'mt', id: f.id, x: f.x, y: f.y, t: f.life, drop: f.drop }); break;
       case 'mtgone': if (window.W3D) W3D.vfx('el', { h: 'taro', s: 'mtgone', id: f.id, x: f.x, y: f.y }); break;
       case 'lava': if (window.W3D) W3D.vfx('el', { h: 'taro', s: 'lava', id: f.id, x: f.x, y: f.y, t: f.t }); break;
       case 'spell': { if (f.ex !== undefined && f.p === me) setTimeout(() => { if (local) { local.x = f.ex; local.y = f.ey; } }, ((f.dl || 0) + .15) * 1000 / (window.__vfxTS || 1)); this.spellFx(f); const sp = HEROES[f.h].sp[f.s]; if (window.W3D && f.dl) { if (f.u) elTint(HEROES[f.h].el); setTimeout(() => W3D.flash(f.x, f.y, sp.col, 4.5, 700, 3), f.dl * 1000); } else if (window.W3D) { const glob = sp.k === 'global' || f.g; W3D.flash(glob ? f.hx : f.x, glob ? f.hy : f.y, sp.col, glob ? 5 : 3.5, glob ? 900 : 600, glob ? 5 : 2); if (f.u) elTint(HEROES[f.h].el); } break; }

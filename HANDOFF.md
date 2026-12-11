@@ -20,7 +20,7 @@
 - `vfx3d.js` — VFX core, imports `elemfx.js?v=` and `qfx.js` (three.quarks particles)
 - `elemfx.js` — spell VFX: `SPELLS[hero+slot]` e.g. `shino5`, `mike6`, `taro5`, plus helpers (`mfx`, `magicCircle`, `spikes`, `fall`, `flatBand`, `groundCut`, `bolt3`, `bigHit`, `kick`...)
 - `sound.js` — `Snd.sfx(name,{v,rate,dur})`, `Snd.duck`; ultimate sounds listed in `UFILES`, files in `sfx/*.mp3`
-- **Cache versions must be bumped on every deploy**: elemfx `?v=` inside vfx3d.js → vfx3d `?v=` inside world3d.js → world3d/game/sound `?v=` inside index.html. (Current: game v65, world3d v64, vfx3d v48, elemfx v30, sound v21, units3d v40.)
+- **Cache versions must be bumped on every deploy**: elemfx `?v=` inside vfx3d.js → vfx3d `?v=` inside world3d.js → world3d/game/sound `?v=` inside index.html. (Current: game v66, world3d v65, vfx3d v49, elemfx v31, sound v21, units3d v40.)
 - Deploy = upload changed files at https://github.com/Z200-WEB/couple-td/upload/main (sounds: /upload/main/sfx) → "Commit directly to main" → wait ~100 s for Pages.
 
 ## Spell system
@@ -33,7 +33,7 @@
 |---|---|---|---|
 | 🔥 Shino | Explosion (f0) | Fire Blast (f1) | ✅ in game |
 | 🌪️ Mike | ゴッドトルネード (w0) | かまいたち / MAX 千の風刃 iai dash (w1) | ✅ in game |
-| ⛰️ Taro | ロックウェーブ / MAX 大地の怒り (s0): forward spike mountains + castle-sized barrier mountain (30 s, HP); **🔥 any fire spell on the mountain = explode + lava pool** | メテオロック / MAX 天星 (s1) | s0 ✅ in game · **s1 still DEV-only, user wants changes (next task)** |
+| ⛰️ Taro | ロックウェーブ / MAX 大地の怒り (s0): forward spike mountains + castle-sized barrier mountain (30 s, HP); **🔥 any fire spell on the mountain = explode + lava pool** | メテオロック / MAX 天星→**天割り** (s1): sky dims, gold rift tears open, rune mountain pushes out & slams (dl 1.8 s), gold fissures + spike ring, mountain stays as barrier (same as s0, 🔥 lava works) | s0 ✅ in game · **s1 天割り built in DEV, waiting for user's phone check** |
 | ❄️ Shiro, ✨ Momo, 🌑 Kuro | — | — | not redesigned yet |
 
 ## Recently added gameplay/UI
