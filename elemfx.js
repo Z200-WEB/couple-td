@@ -88,7 +88,7 @@ let BN = null, BA = null, T = 0;
 const WP = (x, y, h = 0) => { const [wx, wz] = C.W(x, y); return [wx, C.ground(x, y) + h, wz]; };
 function flames(x, y, n, o = {}) { const P = PAL.fire, [wx, gy, wz] = WP(x, y), r = o.r ?? .3;
   for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, d = r * Math.sqrt(Math.random());
-    BN.add(wx + Math.cos(a) * d, gy + (o.h ?? .1) + Math.random() * (o.hr ?? .2), wz + Math.sin(a) * d, (Math.random() - .5) * (o.spr ?? .6), rnd(1.6, 3.2) * (o.up ?? 1), (Math.random() - .5) * (o.spr ?? .6), -1.2, col(Math.random() < .5 ? P.b : (o.c2 ?? 0xff8c2a)), 0, rnd(.45, .8) * (o.life ?? 1), rnd(.5, 1) * (o.size ?? .55)); } }
+    BN.add(wx + Math.cos(a) * d, gy + (o.h ?? .1) + Math.random() * (o.hr ?? .2), wz + Math.sin(a) * d, (Math.random() - .5) * (o.spr ?? .6), rnd(1.6, 3.2) * (o.up ?? 1), (Math.random() - .5) * (o.spr ?? .6), -1.2, col(Math.random() < .5 ? (o.c1 ?? P.b) : (o.c2 ?? 0xff8c2a)), 0, rnd(.45, .8) * (o.life ?? 1), rnd(.5, 1) * (o.size ?? .55)); } }
 function smoke(x, y, n, o = {}) { const [wx, gy, wz] = WP(x, y), r = o.r ?? .4;
   for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, d = r * Math.sqrt(Math.random());
     BN.add(wx + Math.cos(a) * d, gy + (o.h ?? .5) + Math.random() * .4, wz + Math.sin(a) * d, Math.cos(a) * (o.spd ?? .6), rnd(.8, 1.6) * (o.up ?? 1), Math.sin(a) * (o.spd ?? .6), -.2, col(o.c ?? 0x5c5560), 1, rnd(1, 1.6) * (o.life ?? 1), rnd(.5, 1) * (o.size ?? .7)); } }
@@ -100,12 +100,12 @@ function shapes(x, y, n, c, mode, o = {}) { const [wx, gy, wz] = WP(x, y), r = o
     BN.add(wx + Math.cos(a) * d, gy + (o.h ?? 2) + Math.random() * (o.hr ?? 1), wz + Math.sin(a) * d, Math.cos(a) * s * (o.out ?? 1) + (o.wx ?? 0), (o.vy ?? -.6) + Math.random() * (o.vyr ?? .4), Math.sin(a) * s * (o.out ?? 1) + (o.wz ?? 0), o.grav ?? .4, col(Array.isArray(c) ? c[i % c.length] : c), mode, rnd(.8, 1.4) * (o.life ?? 1.2), rnd(.7, 1) * (o.size ?? .18), gy + .03); } }
 
 // ---------------------------------------------------------------- rune circles ----
-const RFS = `varying vec2 vUv; uniform vec3 uCol; uniform float uT, uTime, uStyle, uA;
+const RFS = `varying vec2 vUv; uniform vec3 uCol; uniform float uT, uTime, uStyle, uA, uRv;
 float ring(float r, float rad, float w){ return 1. - smoothstep(w * .5, w * .5 + .012, abs(r - rad)); }
 float seg(vec2 p, vec2 a, vec2 b, float w){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0., 1.); return 1. - smoothstep(w, w + .012, length(pa - ba * h)); }
 void main(){
   vec2 p = vUv * 2. - 1.; float r = length(p), an = atan(p.y, p.x), sw = fract((an + 3.14159) / 6.28318 - .25);
-  float rev = smoothstep(sw - .02, sw, uT * 3.5); if (r > 1.) discard;
+  float rev = smoothstep(sw - .02, sw, uT * uRv); if (r > 1.) discard;
   float v = ring(r, .95, .035) + ring(r, .87, .012) * .8 + ring(r, .56, .02);
   int st = int(uStyle + .5);
   if (st == 0) { // fire: flame teeth + 6-point star
@@ -131,15 +131,45 @@ void main(){
 }`;
 const STY = { fire: 0, ice: 1, wind: 2, stone: 3, light: 4, dark: 5 };
 function rune(x, y, r, el, dur = 1.4, o = {}) {
-  const [wx, gy, wz] = WP(x, y), u = { uCol: { value: col(o.c ?? PAL[el].b, o.k ?? 1.05) }, uT: { value: 0 }, uTime: { value: 0 }, uStyle: { value: STY[el] }, uA: { value: o.a ?? 1 } };
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(2 * r * 2, 2 * r * 2), new THREE.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: RFS, transparent: true, depthWrite: false }));
-  m.rotation.x = -PI / 2; m.position.set(wx, gy + .07 + (o.lift || 0), wz); m.renderOrder = 5; C.scene.add(m);
+  const [wx, gy, wz] = WP(x, y), u = { uCol: { value: col(o.c ?? PAL[el].b, o.k ?? 1.05) }, uT: { value: 0 }, uTime: { value: 0 }, uStyle: { value: STY[el] }, uA: { value: o.a ?? 1 }, uRv: { value: o.rv ? dur / o.rv : 3.5 } };
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2 * r * 2, 2 * r * 2), new THREE.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: RFS, transparent: true, depthWrite: false, depthTest: !o.lift }));
+  m.rotation.x = -PI / 2; m.position.set(wx, gy + .07 + (o.lift || 0), wz); m.renderOrder = o.lift ? 20 : 5; C.scene.add(m);
   let under = null; if (el === 'dark' || o.under) { under = new THREE.Mesh(new THREE.CircleGeometry(2 * r * .98, 48), new THREE.MeshBasicMaterial({ color: el === 'dark' ? 0x12061f : PAL[el].d, transparent: true, opacity: 0, depthWrite: false })); under.rotation.x = -PI / 2; under.position.set(wx, gy + .06, wz); under.renderOrder = 4; C.scene.add(under); }
   let t = 0; C.list.push(dt => { t += dt; const k = t / dur; u.uT.value = Math.min(1, k); u.uTime.value = t; m.rotation.z += (o.spin ?? .6) * dt; const s = .7 + .3 * Math.min(1, k * 5); m.scale.set(s, s, 1);
     if (under) under.material.opacity = (el === 'dark' ? .55 : .3) * (k < .1 ? k / .1 : k > .75 ? (1 - k) / .25 : 1);
     if (k >= 1) { C.scene.remove(m); m.geometry.dispose(); m.material.dispose(); if (under) { C.scene.remove(under); under.geometry.dispose(); under.material.dispose(); } return false; } return true; });
 }
 
+// anime magic circle drawn once on a canvas (thick crimson rings, rune band, hexagram) — reads crisply from far away
+let MCT = null;
+function mcTex() {
+  if (MCT) return MCT; const N = 512, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'), c = N / 2;
+  const ring = (r, w) => { g.lineWidth = w; g.beginPath(); g.arc(c, c, r, 0, 2 * PI); g.stroke(); };
+  const draw = () => {
+    ring(244, 12); ring(222, 5); ring(160, 7); ring(146, 3); ring(48, 6);
+    for (let i = 0; i < 48; i++) { const a = i / 48 * 2 * PI; g.save(); g.translate(c + Math.cos(a) * 192, c + Math.sin(a) * 192); g.rotate(a + PI / 2); g.lineWidth = 5;
+      g.beginPath(); const k = i % 4; if (k === 0) { g.moveTo(-8, -12); g.lineTo(0, 12); g.lineTo(8, -12); } else if (k === 1) { g.moveTo(-8, 0); g.lineTo(8, 0); g.moveTo(0, -12); g.lineTo(0, 12); } else if (k === 2) { g.arc(0, 0, 7, 0, 2 * PI); } else { g.moveTo(-8, -10); g.lineTo(8, 10); g.moveTo(8, -10); g.lineTo(-8, 10); } g.stroke(); g.restore(); }
+    for (let t = 0; t < 2; t++) { g.lineWidth = 7; g.beginPath(); for (let i = 0; i <= 3; i++) { const a = -PI / 2 + t * PI + i / 3 * 2 * PI; const px = c + Math.cos(a) * 146, py = c + Math.sin(a) * 146; i ? g.lineTo(px, py) : g.moveTo(px, py); } g.stroke(); }
+    for (let i = 0; i < 6; i++) { const a = i / 6 * 2 * PI + PI / 6; g.lineWidth = 4; g.beginPath(); g.arc(c + Math.cos(a) * 100, c + Math.sin(a) * 100, 16, 0, 2 * PI); g.stroke(); }
+  };
+  g.strokeStyle = '#fff'; g.shadowColor = '#fff'; g.shadowBlur = 18; draw(); g.shadowBlur = 0; draw();
+  MCT = new THREE.CanvasTexture(cv); MCT.colorSpace = THREE.SRGBColorSpace; return MCT;
+}
+function magicCircle(x, y, r, h, dur, c, spin = 1, o = {}) {
+  const [wx, gy, wz] = WP(x, y), G = new THREE.PlaneGeometry(4 * r, 4 * r);
+  const mk = (col, a, add) => { const m = new THREE.Mesh(G, new THREE.MeshBasicMaterial({ map: mcTex(), color: col, transparent: true, opacity: 0, depthWrite: false, depthTest: !h, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending })); m.rotation.x = -PI / 2; m.position.set(wx, gy + .06 + h, wz); m.renderOrder = h ? 21 : 6; m.userData.a = a; C.scene.add(m); return m; };
+  const core = mk(new THREE.Color(c), 1, false), L = [core]; if (o.glow) L.push(mk(new THREE.Color(c), o.glow, true));
+  let t = 0; C.list.push(dt => { t += dt; const k = t / dur, inn = Math.min(1, t / (o.expand ? .35 : .18)), out = k > .85 ? Math.max(0, (1 - k) / .15) : 1, sc = (.3 + .7 * (1 - Math.pow(1 - inn, 3))) * (k > .85 ? 1 + (k - .85) / .15 * (o.expand ? .9 : .22) : 1);
+    for (const m of L) { m.material.opacity = m.userData.a * inn * out * (o.a ?? 1); m.scale.set(sc, sc, 1); m.rotation.z += spin * dt; }
+    if (k >= 1) { for (const m of L) { C.scene.remove(m); m.material.dispose(); } G.dispose(); return false; } return true; });
+}
+// a soft crimson glow disc behind a lifted magic circle, so the circles read clearly against the ground
+function skyDisc(x, y, r, h, dur, c) {
+  const [wx, gy, wz] = WP(x, y), m = new THREE.Mesh(new THREE.CircleGeometry(2 * r * .97, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(.32), transparent: true, opacity: 0, depthWrite: false, depthTest: false }));
+  m.rotation.x = -PI / 2; m.position.set(wx, gy + .05 + h, wz); m.renderOrder = 19; C.scene.add(m); let t = 0;
+  C.list.push(dt => { t += dt; const k = t / dur; m.material.opacity = .5 * (k < .15 ? k / .15 : k > .85 ? Math.max(0, (1 - k) / .15) : 1); const s = .6 + .4 * Math.min(1, k * 6); m.scale.set(s, s, 1);
+    if (k >= 1) { C.scene.remove(m); m.geometry.dispose(); m.material.dispose(); return false; } return true; });
+}
 // ---------------------------------------------------------------- toon solid material ----
 const TVS = `varying vec3 vN; varying vec3 vV; varying vec3 vW;
 void main(){
@@ -411,6 +441,52 @@ const SPELLS = {
       for (let k = 0; k < 14; k++) later(500 + k * 140, () => { smoke(x, y, 3, { c: k < 6 ? 0x4a3226 : 0x6e6258, r: R * .3, h: 2 + k * .4, size: 1.6 + k * .06, up: 1.3, spd: .4, life: 2.2 }); if (k < 8) flames(x, y, 4, { r: R * .8, size: .9, up: 1.2, life: 1 }); });
     });
   },
+  shino5x: o => { // DEV build // EXPLOSION (Lv1-3 grow, Lv4 = full Megumin-style blast): crimson circles stack up in the sky, a lance of light drops through them, BOOM
+    const lv = Math.min(4, o.lv || 4), R = o.r || 4.4, x = o.x, y = o.y, mx = lv >= 4;
+    const NC = [0, 2, 3, 4, 7][lv], T = [0, .7, .85, 1.0, 2.0][lv], S = mx ? 1.15 : .55 + lv * .12; // circles · charge time (s) · fx scale
+    const RED = [0xff0a2a, 0xff1a1a, 0xff2a10, 0xff2a3a, 0xff0a3a, 0xff3a1a, 0xff6a7a];
+    magicCircle(o.hx, o.hy, mx ? 1.1 : .8, 0, T + .25, 0xff1a2a, 2.2, { glow: .2 });
+    if (mx) magicCircle(x, y, R * .6, 0, T + .4, 0xd40a24, .6, { a: .85 });
+    // circles appear ONE BY ONE above the target, nested inside one huge circle (sizes vary: huge → small → bigger → big → medium …), then all expand out at the blast
+    const SIZES = [[1, .34], [1, .34, .62], [1, .34, .55, .78], [1, .3, .46, .82, .62, .2, .92]][lv - 1];
+    for (let i = 0; i < NC; i++) {
+      const st = T * .78 * i / NC, h = (mx ? 3.2 : 2.2) + i * .22, rr = R * (mx ? .62 : .58) * SIZES[i];
+      later(st * 1000, () => { magicCircle(x, y, rr, h, T - st + .08, RED[i % RED.length], (i % 2 ? -1 : 1) * (.9 + i * .25), { glow: .15, expand: 1 });
+        motes(x, y, mx ? 10 : 5, [0xff3355, 0xff8a8a], { r: rr * 1.6, h, hr: .15, in: 1, spd: 2, up: 0, life: .45, size: .2 }); if (mx) shk(120, .002); });
+    }
+    // charge: red sparks pour into the stack, then the lance of light falls through it
+    const pour = Math.round(T / .1); for (let i = 0; i < pour; i++) later(i * 100, () => motes(x, y, mx ? 7 : 3, i % 2 ? 0xff5a5a : 0xffb3b3, { r: R * (mx ? 1.4 : .9), h: .4, hr: (mx ? 9 : 4), in: 1, spd: 2.4, up: 0, life: .5, size: .18 }));
+    if (mx) for (let i = 0; i < 8; i++) later(T * 1000 * (.25 + i * .08), () => smoke(x, y, 3, { c: 0x2a0a10, r: R * 1.6, h: 6 + Math.random() * 3, size: 2.2, up: .1, spd: -.3, life: 1.6 }));
+    later(Math.max(0, T - .28) * 1000, () => { beamPillar(x, y, .16 * S, (mx ? 13 : 6), 0xffe0e0, .5, { a: .95, k: 1.25 }); beamPillar(x, y, .4 * S, (mx ? 13 : 6), 0xff2a3a, .55, { a: .6 }); if (mx) shk(400, .004); });
+    later(T * 1000, () => {
+      shk(mx ? 750 : 200 + lv * 80, mx ? .026 : .006 + lv * .003);
+      for (let i = 0; i < NC; i++) motes(x, y, mx ? 14 : 6, [0xff3355, 0xffd0d8], { r: R * .5, h: 1.4 + i, hr: .3, spd: 3, up: 1, grav: 2, life: .6, size: .22 }); // the circles shatter
+      // 1) hot core + toon star
+      orb(x, y, R * .4 * (mx ? 1.1 : .9), { h: .6, dur: mx ? .45 : .3, in: .02, out: .25, base: .02, c1: 0xffffff, c2: 0xffd6c9, c3: 0xff5a3a, grow: u => .25 + 1.2 * (1 - Math.pow(1 - u, 3)) });
+      C.tStar(x, y, 0xffe3e3, R * (mx ? 1 : .7), { h: 1, life: mx ? .3 : .2, k: 1.1 });
+      // 2) fireball: crimson-orange billows
+      const L = mx ? 5 : Math.min(3, lv + 1);
+      for (let k = 0; k < L; k++) later(k * 60, () => flames(x, y, Math.round((mx ? 30 : 10 + lv * 4)), { r: R * (.22 + k * .1), h: .3 + k * .45, hr: 1, size: (mx ? 1.9 : 1 + lv * .2) - k * .12, up: mx ? 2.8 : 1.8, spr: (mx ? 2.6 : 1.4) + k * .4, life: mx ? 1.2 : .8, c1: 0xff2a1a, c2: k % 2 ? 0xff5a1a : 0xff3a3a }));
+      // 3) mushroom: stem + rising cap (bigger levels only)
+      if (lv >= 2) {
+        const H = mx ? 8 : 2.5 + lv;
+        shell(x, y, R * (mx ? .24 : .16), H, { cone: 1, base: .1, dur: mx ? 1.7 : 1, in: .04, out: .5, scroll: [0, 3.5], ns: [3, 2.5], spin: 1.5, c1: 0xffd6c0, c2: 0xff4a1a, c3: 0xc2141f, grow: u => [1 + u * .5, .3 + .7 * (1 - Math.pow(1 - u, 2)), 1 + u * .5] });
+        let ct = 0; const cd = mx ? 1.5 : .8; C.list.push(dt => { ct += dt; const u = Math.min(1, ct / cd), hh = 1.2 + (H - 1.5) * (1 - Math.pow(1 - u, 2)), rr = R * (mx ? .3 + .45 * u : .2 + .25 * u);
+          flames(x, y, mx ? 4 : 2, { r: rr, h: hh, hr: .8, size: mx ? 1.7 : 1, up: .4, spr: 1.2, life: .9, c1: 0xff3a1a, c2: 0xff7a2a }); if (u > .35) smoke(x, y, 1, { c: 0x3a1a18, r: rr, h: hh + .5, size: mx ? 2 : 1.2, up: .6, spd: .6, life: mx ? 2 : 1.2 }); return u < 1; });
+      }
+      // 4) shockwaves
+      shock(x, y, R * (mx ? 1.1 : 1), { dur: mx ? .5 : .35, c1: 0xffffff, c2: 0xff8a7a, c3: 0xd9221f });
+      C.tRing(x, y, 0xffe3e3, R * 1.3, { life: .35, k: 1.1 });
+      if (lv >= 3) later(100, () => C.tRing(x, y, 0xff5a4a, R * 1.9, { life: .45, k: 1 }));
+      if (mx) { later(220, () => C.tRing(x, y, 0xff2a2a, R * 2.6, { life: .6, k: .9 })); later(380, () => C.tRing(x, y, 0xff7a5a, R * 3.2, { life: .7, k: .8 })); }
+      C.tShard(x, y, 0x2a1414, mx ? 36 : 6 + lv * 4, { size: mx ? .18 : .12, spd: mx ? 8 : 4 + lv, up: mx ? 10 : 6 });
+      motes(x, y, mx ? 80 : 14 + lv * 8, [0xffd0b0, 0xff4a2a, 0xffffff], { r: R * .6, up: mx ? 10 : 5, spd: mx ? 7 : 3.5, grav: 7, ember: 1, size: .18, life: mx ? 2 : 1.2 });
+      if (mx) for (let k = 0; k < 6; k++) { const a = k / 6 * 2 * PI + .4; later(80 + k * 70, () => fireBurst(x + Math.cos(a) * R * .6, y + Math.sin(a) * R * .6, 1.2)); }
+      // 5) scorched ground + lingering smoke
+      mfx('ring', { base: .35, a: mx ? .35 : .25, x, y, h: .05, s: 2 * R * .8, pitch: -PI / 2, dur: mx ? 3 : 1.4, in: .03, out: .6, ns: [10, 2], scroll: [.25, -.6], spin: .3, c1: 0xffb08a, c2: 0xff3a1a, c3: 0x8a1414 });
+      const ns = mx ? 16 : 3 + lv; for (let k = 0; k < ns; k++) later(300 + k * 130, () => { smoke(x, y, mx ? 3 : 2, { c: k < ns / 2 ? 0x3a1a18 : 0x5e5250, r: R * .3, h: (mx ? 2 : 1) + k * (mx ? .45 : .3), size: (mx ? 1.8 : 1) + k * .05, up: 1.2, spd: .4, life: mx ? 2.2 : 1.4 }); if (k < ns / 2) flames(x, y, mx ? 4 : 2, { r: R * .8, size: .8, up: 1.1, life: .9, c1: 0xff2a1a }); });
+    });
+  },
   shino0: o => { // fireball: a burning orb arcs to the target, anime blast on impact
     rune(o.hx, o.hy, .9, 'fire', .9); const dur = .42;
     orb(o.hx, o.hy, .3, { dur, in: .15, out: .9, h: 1, follow: u => [o.hx + (o.x - o.hx) * u, o.hy + (o.y - o.hy) * u, 1 + Math.sin(u * PI) * .9] });
@@ -505,5 +581,6 @@ const SPELLS = {
 };
 export function elemInit(ctx) { C = ctx; BN = new Bill(2400, false); BA = new Bill(1600, true); }
 export function elemUpdate(dt) { if (!BN) return; T += dt; BN.update(T); BA.update(T); }
-export function elemCast(o) { const f = SPELLS[o.h + o.s]; if (f) f(o); }
+export function elemCast(o) { const k = o.h + o.s, f = (o.dev && SPELLS[k + 'x']) || SPELLS[k]; if (f) f(o); }
+window.__EFX = { rune: (...a) => rune(...a), skyDisc: (...a) => skyDisc(...a), magicCircle: (...a) => magicCircle(...a) };
 export const ELEM_FX = { rune, fireBurst, iceBurst, rockBurst, lightBurst, darkBurst, windBurst, flames, motes };

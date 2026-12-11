@@ -51,9 +51,11 @@ const HKEYS = Object.keys(HEROES);
 const EE = { fire: '🔥', ice: '❄️', wind: '🌪️', stone: '🪨', light: '✨', dark: '🌑' };
 const LOVE = { n: 'ラブパワー', e: '💞' };
 // ---- v40 spell cards: 18 basic spells (3 per element). Level-ups give a pick of 3 cards; the same spell 4 times = its ULTIMATE ----
-HEROES.shino.sp.push({ n: 'エクスプロージョン', e: '💥', lv: 99, cd: 60, k: 'nuke', dl: 1.9, r: 3.9, d: 2000, burn: 60, stun: 1.2, kb: 6, col: 0xff4422 });
+const DEV = /[?&]dev=1/.test(location.search);
+HEROES.shino.sp.push(DEV ? { n: 'エクスプロージョン', e: '💥', lv: 99, cd: 60, k: 'nuke', dl: 2.42, r: 4.4, d: 2300, burn: 60, stun: 1.2, kb: 6, col: 0xff2a3a }
+  : { n: 'エクスプロージョン', e: '💥', lv: 99, cd: 60, k: 'nuke', dl: 1.9, r: 3.9, d: 2000, burn: 60, stun: 1.2, kb: 6, col: 0xff4422 });
 const SPL = { // id: [hero whose spell it is, slot, ultimate: a slot number = that hero's ★ ult, or [name, emoji] = a powered-up form]
-  f0: ['shino', 0, 5], f1: ['shino', 1, ['ほむらの大牙', '🐺']], f2: ['shino', 2, ['インフェルノ', '🔥']],
+  f0: DEV ? ['shino', 5, 5, [{ r: 1.6, d: 230, burn: 20, dl: .7, cd: 9, stun: 0, kb: 0 }, { r: 2, d: 360, burn: 25, dl: .85, cd: 9, stun: 0, kb: 1 }, { r: 2.6, d: 560, burn: 30, dl: 1, cd: 10, stun: .3, kb: 2 }]] : ['shino', 0, 5], f1: ['shino', 1, ['ほむらの大牙', '🐺']], f2: ['shino', 2, ['インフェルノ', '🔥']],
   i0: ['shiro', 0, ['氷河の牙', '🧊']], i1: ['shiro', 1, 4], i2: ['shiro', 2, ['ダイヤモンドダスト', '💎']],
   w0: ['mike', 0, ['千の風刃', '🌪️']], w1: ['mike', 1, 4], w2: ['mike', 2, ['神風', '💨']],
   s0: ['taro', 0, ['大地割り', '⛰️']], s1: ['taro', 1, ['アースピラーズ', '🗿']], s2: ['taro', 2, 4],
@@ -64,8 +66,9 @@ const SPIDS = Object.keys(SPL), MAXSL = 5, MAXLV = 25, START_SP = { shino: 'f0',
 const spEl = id => HEROES[SPL[id][0]].el;
 // what a slot casts at a level → { def (scaled numbers), h, s (whose VFX), u (ultimate), big (★), n, e, lv }
 function spAt(id, lv) {
-  const [hk, s, ult] = SPL[id], base = HEROES[hk].sp[s];
+  const [hk, s, ult, LVT] = SPL[id], base = LVT && lv < 4 ? { ...HEROES[hk].sp[s], ...LVT[lv - 1] } : HEROES[hk].sp[s];
   if (lv >= 4 && typeof ult === 'number') { const d = HEROES[hk].sp[ult]; return { def: { ...d, cd: Math.max(d.cd, 45) }, h: hk, s: ult, u: 1, big: 1, n: d.n, e: d.e, lv, col: d.col }; }
+  if (LVT) return { def: { ...base }, h: hk, s, u: 0, big: 0, n: base.n, e: base.e, lv, col: base.col };
   const k = [1, 1, 1.4, 1.85, 3][lv], g = [1, 1, 1.2, 1.4, 1.75][lv], def = { ...base };
   for (const a of ['d', 'dps']) if (def[a]) def[a] = Math.round(def[a] * k);
   for (const a of ['r', 'len', 'w']) if (def[a]) def[a] = +(def[a] * g).toFixed(2);
@@ -499,12 +502,12 @@ function castSpell(p, slot) {
   const so = h.sl && h.sl[slot]; if (!so) return;
   const A = spAt(so.id, so.lv), sp = A.def, own = spEl(so.id) === HEROES[h.k].el;
   if (h.cds[slot] > 0) return;
-  if (S.status !== 'wave' && !['heal', 'shield'].includes(sp.k)) return msg(p, 'Waveちゅうだけ つかえるよ');
+  if (S.status !== 'wave' && !DEV && !['heal', 'shield'].includes(sp.k)) return msg(p, 'Waveちゅうだけ つかえるよ');
   const m = (1 + .06 * S.wave) * SPK * (own ? 1.2 : 1);
   let tg = sp.self ? { x: h.x, y: h.y } : (bestTarget(h, 8) || null);
   if (!tg && (['nuke', 'rain', 'beam', 'pull', 'zone', 'chain'].includes(sp.k) || (sp.k === 'freeze' && sp.r))) return msg(p, 'ちかくに てきがいないよ');
   const src = { spell: 1, hero: p };
-  const f = { k: 'spell', h: A.h, s: A.s, lv: so.lv, u: A.u, hero: h.k, r: sp.r, len: sp.len, w: sp.w, p, hx: r2(h.x), hy: r2(h.y), x: tg ? r2(tg.x) : r2(h.x), y: tg ? r2(tg.y) : r2(h.y) };
+  const f = { k: 'spell', h: A.h, s: A.s, lv: so.lv, u: A.u, dl: sp.dl, hero: h.k, r: sp.r, len: sp.len, w: sp.w, p, hx: r2(h.x), hy: r2(h.y), x: tg ? r2(tg.x) : r2(h.x), y: tg ? r2(tg.y) : r2(h.y) };
   switch (sp.k) {
     case 'nuke': { if (sp.dl) { S.pend.push({ t: S.time + sp.dl, x: tg.x, y: tg.y, r: sp.r, d: sp.d * m, burn: sp.burn, stun: sp.stun, kb: sp.kb, p }); break; } const ne = enemiesNear(tg, sp.r); for (const e of ne) { hurt(e, sp.d * m, src); affect(e, { stun: sp.stun, burn: sp.burn }); } if (sp.kb) knock(tg, ne, sp.kb); break; }
     case 'rain': for (let i = 0; i < sp.c; i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * sp.r; const px = tg.x + Math.cos(a) * r, py = tg.y + Math.sin(a) * r; S.pend.push({ t: S.time + (sp.big ? .7 : .25) + i * (sp.big ? .16 : .09), x: px, y: py, r: sp.big ? 1.2 : .8, d: sp.d * m, slow: sp.slow, burn: sp.burn, p }); (f.pts = f.pts || []).push([r2(px), r2(py)]); } f.c = sp.c; break;
@@ -705,7 +708,7 @@ function step(dt) {
   }
   S.enemies = keep;
   if (S.hearts <= 0) { S.hearts = 0; S.status = 'lose'; S.spawn = []; fx({ k: 'banner', s: '💔 おしろが こわれちゃった', big: 1 }); return; }
-  if (!S.spawn.length && !S.enemies.length) endWave();
+  if (!S.spawn.length && !S.enemies.length && !DEV) endWave();
 }
 function detached(ty, p) { const E = EN[ty], hp = Math.round(E.hp * hpMul(S.wave)), a = Math.random() * 6.28; return { id: ++uid, ty, x: p.x + Math.cos(a) * .4, y: p.y + Math.sin(a) * .4, ox: Math.cos(a) * .2, oy: Math.sin(a) * .2, hp, max: hp, ph: 0, stunT: 0, slowT: 0, slowF: 0, burnT: 0, burnD: 0, vx: 0, vy: 0, spMul: 1, last: -1, af: 0, sh: 0, hT: 0, sT: 99, rem: 99, at: 0, fv: -1 }; }
 
@@ -1780,7 +1783,7 @@ class Main extends Phaser.Scene {
     if (sp.k === 'freeze') en = f.g ? inView() : near(f.x, f.y, f.r || sp.r);
     else if (sp.k === 'global') en = inView();
     else if (sp.k === 'beam') { const dx = (f.x2 - f.hx), dy = (f.y2 - f.hy), L = Math.hypot(dx, dy) || 1; en = S.enemies.filter(e => { const ex = (e.px ?? e.x) - f.hx, ey = (e.py ?? e.y) - f.hy, t = (ex * dx + ey * dy) / L; return t > 0 && t < L && Math.abs(ex * dy - ey * dx) / L < (f.w || sp.w || 1) * .6 + .3; }).map(e => [e.px ?? e.x, e.py ?? e.y]); }
-    const o = { h: f.h, s: f.s, lv: f.lv || 1, u: f.u, x: f.x, y: f.y, hx: f.hx, hy: f.hy, x2: f.x2, y2: f.y2, r: f.r || sp.r || 2, len: f.len || sp.len, w: f.w || sp.w, t: f.t || sp.t, n: f.n, pts: f.pts, en, view, cx: CASTLE.x, cy: CASTLE.y, heroes: S.heroes.map(h => [h.x, h.y]) };
+    const o = { h: f.h, s: f.s, lv: f.lv || 1, u: f.u, dev: DEV, x: f.x, y: f.y, hx: f.hx, hy: f.hy, x2: f.x2, y2: f.y2, r: f.r || sp.r || 2, len: f.len || sp.len, w: f.w || sp.w, t: f.t || sp.t, n: f.n, pts: f.pts, en, view, cx: CASTLE.x, cy: CASTLE.y, heroes: S.heroes.map(h => [h.x, h.y]) };
     const go = () => W3D.vfx('el', o);
     if (f.u) setTimeout(go, 420); else go();
   }
@@ -1824,7 +1827,7 @@ class Main extends Phaser.Scene {
         this.tweens.add({ targets: g, alpha: 0, duration: 220, onComplete: () => g.destroy() }); Snd.play('zap');
         break;
       }
-      case 'spell': { this.spellFx(f); const sp = HEROES[f.h].sp[f.s]; if (window.W3D) { const glob = sp.k === 'global' || f.g; W3D.flash(glob ? f.hx : f.x, glob ? f.hy : f.y, sp.col, glob ? 5 : 3.5, glob ? 900 : 600, glob ? 5 : 2); if (f.u) elTint(HEROES[f.h].el); } break; }
+      case 'spell': { this.spellFx(f); const sp = HEROES[f.h].sp[f.s]; if (window.W3D && f.dl) { if (f.u) elTint(HEROES[f.h].el); setTimeout(() => W3D.flash(f.x, f.y, sp.col, 4.5, 700, 3), f.dl * 1000); } else if (window.W3D) { const glob = sp.k === 'global' || f.g; W3D.flash(glob ? f.hx : f.x, glob ? f.hy : f.y, sp.col, glob ? 5 : 3.5, glob ? 900 : 600, glob ? 5 : 2); if (f.u) elTint(HEROES[f.h].el); } break; }
       case 'pop': { if (U3() && f.id) U3().monsterDie(f.id); combo();
         const [X, Y0] = P(f.x, f.y), Y = Y0 - 14, M = MF.monsters[SPRT(f.ty)], big = (M.fw > 150 || f.el) && !EN[f.ty].horde;
         if (on3() && big) this.cameras.main.shake(260, .006);
@@ -2007,3 +2010,33 @@ $('bShare').onclick = () => {
   else navigator.clipboard.writeText(url).then(() => toast('🔗 リンクをコピーしたよ')).catch(() => toast(url, 5000));
 };
 { const r = new URLSearchParams(location.search).get('r'); if (r && /^[A-Z0-9]{5}$/i.test(r)) { $('iCode').value = r.toUpperCase(); const go = () => scene ? join(r.toUpperCase()) : setTimeout(go, 300); setTimeout(go, 300); } }
+
+// ---------------- developer mode (?dev=1): try any spell at any level, on stationary zombies, in slow motion ----------------
+if (DEV) {
+  TUTX.i = 99;
+  const st = document.createElement('style'); st.textContent = `#devp{position:fixed;left:8px;top:calc(110px + env(safe-area-inset-top));z-index:30;background:rgba(20,10,30,.85);border:2px solid #ff4d6d;border-radius:14px;padding:5px;color:#fff;font:700 11px sans-serif;width:min(250px,46vw);max-height:62vh;overflow:auto;touch-action:pan-y}#devp select{width:100%;font:700 13px sans-serif;padding:5px;border-radius:9px;background:#2a1530;color:#fff;border:1px solid #ff4d6d}
+#devp.min>*:not(.dh){display:none}#devp .dh{font-size:12px;color:#ff8fa3;padding:2px 4px;cursor:pointer}#devp .dr{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
+#devp button{padding:5px 7px;border-radius:9px;background:#ffffff1c;color:#fff;font:700 11px sans-serif;border:0;min-height:0;height:auto;box-shadow:none}#devp button.on{background:#ff4d6d}#devp .cast{flex:1;font-size:15px;padding:9px;background:#ff2a4a}`;
+  document.head.appendChild(st);
+  let dsp = 'f0', dlv = 1; const P = document.createElement('div'); P.id = 'devp'; document.body.appendChild(P);
+  const EL = ['fire', 'ice', 'wind', 'stone', 'light', 'dark'];
+  const render = () => {
+    P.innerHTML = `<div class="dh">🛠 DEV ▾</div><div class="dr"><select id="devSel">${EL.map(el => `<optgroup label="${EE[el]} ${ELN[el]}">${SPIDS.filter(id => spEl(id) === el).map(id => `<option value="${id}"${id === dsp ? ' selected' : ''}>${EE[el]} ${spAt(id, 1).n}</option>`).join('')}</optgroup>`).join('')}</select></div>`
+      + `<div class="dr">${[1, 2, 3, 4].map(l => `<button data-l="${l}" class="${l === dlv ? 'on' : ''}">${l === 4 ? 'MAX' : 'Lv' + l}</button>`).join('')}</div>`
+      + `<div class="dr"><button class="cast" data-c="1">✨ ${spAt(dsp, dlv).n} ${dlv === 4 ? 'MAX' : 'Lv' + dlv}</button></div>`
+      + `<div class="dr"><button data-z="1">🧟+20</button><button data-k="1">🧹</button><button data-w="1">▶Wave</button>${[.25, .5, 1].map(v => `<button data-v="${v}" class="${(window.__vfxTS || 1) === v ? 'on' : ''}">${v}x</button>`).join('')}<button data-zo="1.25">🔍+</button><button data-zo=".8">🔍−</button></div>`;
+  };
+  const spawnDummies = () => { const h = S && S.heroes[me]; if (!h) return; for (let i = 0; i < 20; i++) { const e = spawnEnemy(i % 3 ? 'zq_basic' : 'sk_minion', { x: h.x + 2.6 + Math.random() * 2, y: h.y - 1.2 + Math.random() * 2.4, noSpread: 1 }, Math.max(1, S.wave), true); e.spMul = 0; e.hp = e.max = e.max * 3; } };
+  P.onclick = ev => {
+    const b = ev.target.closest('button,.dh'); if (!b || !S) return; const d = b.dataset;
+    if (b.classList.contains('dh')) { P.classList.toggle('min'); return; }
+    if (d.s) dsp = d.s; if (d.l) dlv = +d.l;
+    if (d.c) { const h = S.heroes[me]; if (!S.enemies.some(e => Math.hypot(e.x - h.x, e.y - h.y) < 8)) spawnDummies(); h.sl = [{ id: dsp, lv: dlv }, ...h.sl.filter(o => o.id !== dsp)].slice(0, MAXSL); h.cds = h.cds.map(() => 0); castSpell(me, 0); }
+    if (d.z) spawnDummies(); if (d.k) { S.enemies = []; S.spawn = []; }
+    if (d.w && S.status === 'build') act({ a: 'ready' });
+    if (d.v) window.__vfxTS = +d.v; if (d.zo && scene) scene.setZoom(scene.lz * +d.zo);
+    render();
+  };
+  P.onchange = ev => { if (ev.target.id === 'devSel') { dsp = ev.target.value; render(); } };
+  render();
+}

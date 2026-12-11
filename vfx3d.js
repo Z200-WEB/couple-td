@@ -1,6 +1,6 @@
 // ===== 3D spell VFX: ground magic circles, light pillars, particles, meteors, ice shards, lightning, beams, vortex =====
 import * as THREE from 'three';
-import { elemInit, elemUpdate, elemCast } from './elemfx.js?v=7';
+import { elemInit, elemUpdate, elemCast } from './elemfx.js?v=8';
 const AB = THREE.AdditiveBlending;
 let scene, camera, renderer, ground = () => 0, list = [];
 const TX = {};
@@ -358,7 +358,7 @@ export function vfxUpdate(dt, view) { dt *= (window.__vfxTS || 1);
   if (QF) QF.qUpdate(dt);
   tTime += dt; for (const T of [TP, TS, TST, TR]) T && T.update(tTime);
   elemUpdate(dt);
-  const cur = list; list = []; const keep = cur.filter(f => f(dt)); list = keep.concat(list);
+  const cur = list; list = []; const keep = cur.filter(f => { try { return f(dt); } catch (e) { if (!window.__vfxErrN || window.__vfxErrN++ < 3) { window.__vfxErrN = window.__vfxErrN || 1; console.warn('vfx', e); window.__vfxErr = String(e && e.stack || e).slice(0, 300); } return false; } }); list = keep.concat(list);
   const pxPerUnit = renderer.domElement.height / Math.max(.001, camera.top - camera.bottom);
   P.update(dt, pxPerUnit);
 }
