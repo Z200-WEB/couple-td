@@ -390,6 +390,32 @@ button:active:not(:disabled){transform:translateY(2px) scale(.9);transition-dura
 .cardx.spc small{font-size:10.5px;line-height:1.35}
 .cardx.cult{box-shadow:0 0 0 3px #ffd36b,0 0 26px #ffbf47aa;animation:glow 1.2s infinite}
 .cardlater{margin-top:6px;padding:8px 18px;border-radius:14px;background:#ffffff22;color:#fff;font-size:13px;grid-column:1/-1}
+
+/* ===== Mobile-Legends style skill cluster (round buttons around the right thumb) ===== */
+#dock{left:auto!important;right:calc(8px + env(safe-area-inset-right))!important;bottom:calc(8px + env(safe-area-inset-bottom))!important;width:250px!important;height:224px;padding:0!important;background:none!important;box-shadow:none!important;border:0!important;transform:none!important;display:block!important;transform-origin:100% 100%;pointer-events:none}
+#spells{position:absolute;inset:0;display:block!important}
+#dock .sp{position:absolute;width:64px;height:64px!important;padding:0!important;border-radius:50%!important;pointer-events:auto;touch-action:none;box-shadow:0 0 0 2.5px #ffe6a8cc,0 4px 10px #0007;justify-content:center}
+#dock .sp small{display:none!important}
+#dock .sp .e .spi{width:40px;height:40px}
+#dock .sp .slv{top:-2px;right:2px}
+#dock .sp .cdt{font-size:17px}
+#dock .sp:nth-child(1){width:80px;height:80px!important;left:166px;top:132px}#dock .sp:nth-child(1) .e .spi{width:52px;height:52px}
+#dock .sp:nth-child(2){left:70px;top:150px}
+#dock .sp:nth-child(3){left:96px;top:66px}
+#dock .sp:nth-child(4){left:174px;top:38px}
+#dock .sp:nth-child(5){left:8px;top:84px}
+#dock .sp:nth-child(6){width:50px;height:50px!important;left:46px;top:12px}#dock .sp:nth-child(6) .e .spi{width:30px;height:30px}
+#dock .sp.aiming{box-shadow:0 0 0 3px #fff,0 0 18px #fff9;transform:scale(1.08)}
+#port{position:absolute!important;left:calc(14px + env(safe-area-inset-left));bottom:calc(150px + env(safe-area-inset-bottom));width:58px!important;height:58px;border-radius:50%!important;pointer-events:auto;z-index:6}
+#port b{bottom:4px!important;font-size:11px!important}
+#bBuild{position:absolute;z-index:6;right:calc(262px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:56px;height:56px;padding:0;border-radius:50%;font-size:26px;background:radial-gradient(circle at 50% 30%,#ffd58a,#c9781e);box-shadow:0 0 0 2.5px #fff6,0 4px 10px #0007}
+#bBuild.on{background:radial-gradient(circle at 50% 30%,#8cf0b0,#1f9a5a);box-shadow:0 0 0 3px #fff,0 0 16px #7cf0a8}
+#bReady{right:auto!important;left:50%!important;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom))!important}
+#joy{bottom:calc(16px + env(safe-area-inset-bottom))!important}
+#follow{left:calc(150px + env(safe-area-inset-left))!important;right:auto!important;bottom:calc(18px + env(safe-area-inset-bottom))!important}
+.tcard.pick{box-shadow:0 0 0 3px #ffe08a,0 0 14px #ffe08a99;transform:translateY(-2px)}
+@media (max-height:430px){#dock{transform:scale(.84)!important}#bBuild{right:calc(222px + env(safe-area-inset-right));width:50px;height:50px;font-size:23px}#port{bottom:calc(134px + env(safe-area-inset-bottom))}}
+@media (orientation:portrait){#joy{bottom:calc(20px + env(safe-area-inset-bottom))!important}#port{bottom:calc(160px + env(safe-area-inset-bottom))}#bReady{bottom:calc(240px + env(safe-area-inset-bottom))!important}#bBuild{right:calc(14px + env(safe-area-inset-right));bottom:calc(240px + env(safe-area-inset-bottom))}}
 </style>
 </head>
 <body>
@@ -467,9 +493,10 @@ button:active:not(:disabled){transform:translateY(2px) scale(.9);transition-dura
   <div id="tut" class="hide panel"></div>
   <div id="joy"><div id="knob"></div></div>
   <button id="follow"></button>
+  <button id="bBuild" title="build">🔨</button>
   <button id="bReady" class="gold">▶ スタート</button>
+<div id="port"><img id="portImg"><b id="portLv">Lv1</b><i id="portXp"></i><span id="portPick" class="hide">🃏</span></div>
   <div id="dock" class="panel">
-    <div id="port"><img id="portImg"><b id="portLv">Lv1</b><i id="portXp"></i><span id="portPick" class="hide">🃏</span></div>
     <div id="spells"></div>
   </div>
 </div>
@@ -491,7 +518,7 @@ button:active:not(:disabled){transform:translateY(2px) scale(.9);transition-dura
 <script src="icons.js?v=12"></script>
 <script src="spglyph.js?v=2"></script>
 <script src="sound.js?v=21"></script>
-<script src="game.js?v=62"></script>
+<script src="game.js?v=63"></script>
 <script>
 document.getElementById('bSpeed').innerHTML = gi('fast');
 document.getElementById('bGift').innerHTML = gi('gift');

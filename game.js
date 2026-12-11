@@ -137,7 +137,7 @@ const EMOS = ['😘', '❤️', '🥰', '😂', '😮', '😡', '👍', '🙏'];
 const MAXW = () => (S && S.maxw) || 50;
 let STAGE = 0;
 let QK = .02, HPK = 1.25, BOSSK = .7, SPK = 1, SPD = .68, EDPS = 1.6, WCOST = 1, FLYK = .66;
-const DIFF = { e: { n: 'やさしい', hp: .65, cnt: .85, lk: .6 }, n: { n: 'ふつう', hp: 1.0, cnt: 1.1, lk: 1 }, h: { n: 'むずかしい', hp: 3.0, cnt: 1.6, lk: 1.4 } };
+const DIFF = { e: { n: 'やさしい', hp: .65, cnt: .85, lk: .6 }, n: { n: 'ふつう', hp: 1.0, cnt: 1.1, lk: 1 }, h: { n: 'むずかしい', hp: 3.0, cnt: 1.6, lk: 1.4 }, x: { n: '😈じごく', hp: 5.5, cnt: 2.3, lk: 1.8 } };
 let diffKey = localStorage.getItem('ctd5-diff') || 'n';
 const D = () => DIFF[(S && S.diff) || diffKey] || DIFF.n;
 const hpMul = w => HPK * D().hp * ((STAGES[STAGE] || {}).hp || 1) * (1 + .12 * (w - 1) + QK * (w - 1) * (w - 1)) * (1 + .08 * Math.max(0, w - 6));
@@ -373,6 +373,12 @@ function makeWave(w) {
   for (let i = 0; i < nh; i++) list.splice(Math.min(list.length, Math.floor(i * list.length / nh) + i), 0, [.02 + Math.random() * .03, hpool[rnd(hpool.length)], PORD[i % np]]);
   if (w % 10 === 0) list.push([3, BOSS[w / 10 - 1], PORD[(w / 10) % np]]);
   else if (w % 5 === 0) list.push([2, MINI[(w - 5) / 10], PORD[(w / 5) % np]]);
+  if (w % 5 === 0 && PORTALS.length) { // boss round: the whole army pours in from ONE side (left / right, alternating), nearly all at once, and bigger
+    const byX = PORD.slice(0, np).filter(i => PORTALS[i]).map(i => [PORTALS[i].x, i]).sort((a, b) => a[0] - b[0]), left = (w / 5) % 2 === 1, side = (left ? byX.filter(v => v[0] <= byX[0][0] + 1) : byX.filter(v => v[0] >= byX[byX.length - 1][0] - 1)).map(v => v[1]); // only portals that are open
+    const extra = Math.round(list.length * .35); for (let i = 0; i < extra; i++) { const src = list[rnd(list.length)]; if (!EN[src[1]].boss) list.push([src[0], src[1], 0]); }
+    list.forEach((e, i) => { e[2] = side[i % side.length]; if (!EN[e[1]].boss) e[0] *= .4; });
+    if (S) S.bossSide = left ? 'L' : 'R';
+  }
   return list;
 }
 function spawnEnemy(ty, pos, w = S.wave, noAffix = false) {
@@ -391,7 +397,7 @@ function spawnEnemy(ty, pos, w = S.wave, noAffix = false) {
   S.enemies.push(e); return e;
 }
 function startWave() {
-  S.wave++; S.status = 'wave'; S.ready = [0, 0]; S.spawn = makeWave(S.wave); U3()?.preloadMonsters([...new Set(S.spawn.map(s => s[1]))]); S.spawnT = 1; S.wt = S.spawn.length;
+  S.wave++; S.status = 'wave'; S.ready = [0, 0]; S.spawn = makeWave(S.wave); if (S.wave % 5 === 0) fx({ k: 'banner', s: `👹 ボスラウンド！\n${S.bossSide === 'L' ? '⬅️ ひだり' : 'みぎ ➡️'}から だいぐんが くるよ！`, big: 1 }); U3()?.preloadMonsters([...new Set(S.spawn.map(s => s[1]))]); S.spawnT = 1; S.wt = S.spawn.length;
   const w = S.wave, b = w % 10 === 0 ? BOSS[w / 10 - 1] : w % 5 === 0 ? MINI[(w - 5) / 10] : null, np = PORTN(w), newP = np > PORTN(w - 1) && w > 1;
   S.np = np;
   fx({ k: 'banner', s: `Wave ${w}` + (newP ? '\n⚠️ あたらしい ほうがくから てきがくる！' : '') + (b ? `\n${EN[b].boss === 2 ? '👑 ボス' : '⚠️ つよいてき'}があらわれる！` : ''), big: !!b || newP });
@@ -514,7 +520,7 @@ function lavaBurst(id, p) { // 🔥 + ⛰️: the mountain explodes and leaves a
   S.zones.push({ x: mt.x, y: mt.y, r: 2.4, until: S.time + 8, dps: 140 * m, slow: .5, burn: 30, p, c: 0xff5a1a, inv: 1 });
   fx({ k: 'lava', id, x: r2(mt.x), y: r2(mt.y), t: 8 });
 }
-function castSpell(p, slot) {
+function castSpell(p, slot, aim) {
   const h = S.heroes[p]; if (!h) return;
   if (slot === 5) return castLove(p);
   const so = h.sl && h.sl[slot]; if (!so) return;
@@ -523,6 +529,7 @@ function castSpell(p, slot) {
   if (S.status !== 'wave' && !DEV && !['heal', 'shield'].includes(sp.k)) return msg(p, 'Waveちゅうだけ つかえるよ');
   const m = (1 + .06 * S.wave) * SPK * (own ? 1.2 : 1);
   let tg = sp.self ? { x: h.x, y: h.y } : (bestTarget(h, 8) || null);
+  if (!sp.self && aim && aim.tx !== undefined && isFinite(aim.tx) && isFinite(aim.ty)) { const R = (sp.len || 8) + .5, dx = aim.tx - h.x, dy = aim.ty - h.y, L = Math.hypot(dx, dy); tg = L > R ? { x: h.x + dx / L * R, y: h.y + dy / L * R } : { x: aim.tx, y: aim.ty }; } // aimed by dragging the skill button
   if (!tg && (['nuke', 'rain', 'beam', 'blast', 'tornado', 'wblade', 'spikes', 'meteor', 'pull', 'zone', 'chain'].includes(sp.k) || (sp.k === 'freeze' && sp.r))) return msg(p, 'ちかくに てきがいないよ');
   const src = { spell: 1, hero: p };
   const f = { k: 'spell', h: A.h, s: A.s, lv: so.lv, u: A.u, dl: sp.dl, hero: h.k, r: sp.r, len: sp.len, w: sp.w, p, hx: r2(h.x), hy: r2(h.y), x: tg ? r2(tg.x) : r2(h.x), y: tg ? r2(tg.y) : r2(h.y) };
@@ -871,6 +878,12 @@ function handle(p, a) {
       S.gold[p] -= B.cost; S.traps.push({ id: ++uid, t: a.t, q: o.q, r: o.r, lv: 1, own: p, spent: B.cost, cd: 0 }); relink(); fx({ k: 'build', x: o.x, y: o.y, w: 1 });
       break;
     }
+    case 'upall': { // upgrade every tower of this type (lowest level first) while the coins last
+      const L = T.filter(t => t.t === a.t && t.lv < 3).sort((x, y) => x.lv - y.lv); let n = 0;
+      for (const tw of L) { const c = upCost(tw); if (S.gold[p] < c) break; const f = tw.hp / tw.max; S.gold[p] -= c; tw.spent += c; tw.lv++; tw.max = towerMax(tw); tw.hp = Math.round(tw.max * f); n++; fx({ k: 'build', x: tw.x, y: tw.y, up: 1 }); }
+      if (n) { relink(); msg(p, `⬆️ ${n}こ レベルアップ！`); } else msg(p, 'コインがたりないよ 🥲');
+      break;
+    }
     case 'up': {
       const tw = T.find(t => t.id === a.id); if (!tw || tw.lv >= 4) return;
       const c = upCost(tw); if (S.gold[p] < c) return msg(p, 'コインがたりないよ 🥲');
@@ -895,7 +908,7 @@ function handle(p, a) {
       break;
     }
     case 'rally': { const tw = T.find(t => t.id === a.id); if (!tw || !TW[tw.t].troops) return; if (Math.hypot(a.x - tw.x, a.y - tw.y) > 3.6) return msg(p, '🚩 もうすこし ちかくに おいてね'); if (!okLand(a.x, a.y)) return msg(p, '🚩 そこには おけないよ'); tw.rx = a.x; tw.ry = a.y; for (const t of S.troops || []) if (t.tw === tw.id) t.tgt = 0; fx({ k: 'rally', x: r2(a.x), y: r2(a.y) }); break; }
-    case 'cast': castSpell(p, a.s); break;
+    case 'cast': castSpell(p, a.s, a); break;
     case 'pick': { const h = S.heroes[p]; if (!h || !h.off || !h.off.includes(a.c)) return; const c = a.c;
       if (c === 'g') addGold(150);
       else { const [t, id] = c.split(':'); const o = h.sl.find(x => x.id === id);
@@ -1078,13 +1091,16 @@ function openBuild(o) {
   }
   const sh = $('sheet'); sh.innerHTML = h; sh.classList.remove('hide');
   sh.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { if (!canBuild(b.dataset.tab, o)) return toast(b.dataset.tab === 't' ? 'タワーは たいらなくさちに たてよう' : 'ここには たてられないよ'); buildTab = b.dataset.tab; openBuild(o); });
+  // tap a card -> its info + a confirm button; only the confirm button builds
+  const confirmBox = (b, html, ok, go) => { sh.querySelectorAll('.tcard').forEach(x => x.classList.toggle('pick', x === b)); let d = sh.querySelector('#tdesc'); if (!d) { d = document.createElement('div'); d.className = 'desc'; d.id = 'tdesc'; sh.appendChild(d); }
+    d.innerHTML = html + `<div class="row"><button class="gold" data-ok ${ok ? '' : 'disabled'}>✅ たてる</button><button data-no>やめる</button></div>`; d.querySelector('[data-ok]').onclick = () => { if (!ok) return; go(); closeSheet(); }; d.querySelector('[data-no]').onclick = () => { sh.querySelectorAll('.tcard').forEach(x => x.classList.remove('pick')); d.innerHTML = 'えらんでね'; }; };
   sh.querySelectorAll('[data-t]').forEach(b => b.onclick = () => {
-    const i = +b.dataset.t, B = TW[i];
-    if (S.gold[me] < twCost(i)) { $('tdesc').textContent = `${B.n}：${B.desc} · コインがたりないよ`; return; }
-    act({ a: 'build', t: i, q: o.q, r: o.r }); closeSheet();
+    const i = +b.dataset.t, B = TW[i], c = twCost(i); let st = null; try { st = stats({ t: i, lv: 1, q: o.q, r: o.r, br: 0 }); } catch (e) {}
+    const inf = []; if (st) { if (st.d) inf.push(`⚔️ ${Math.round(st.d)}`); if (st.r) inf.push(`📏 ${st.r.toFixed(1)}`); if (st.gold) inf.push(`🪙 +${st.gold}/wave`); if (st.tn) inf.push(`💂 ×${st.tn}`); if (st.slow) inf.push(`🐢 ${Math.round(st.slow * 100)}%`); }
+    confirmBox(b, `<b>${esc(B.n)}</b> · 🪙${c}<br>${esc(B.desc)}${inf.length ? '<br>' + inf.join(' · ') : ''}${S.gold[me] < c ? '<br>⚠️ コインがたりないよ' : ''}`, S.gold[me] >= c, () => act({ a: 'build', t: i, q: o.q, r: o.r }));
   });
-  sh.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { act({ a: 'wall', q: o.q, r: o.r }); closeSheet(); });
-  sh.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { act({ a: 'trap', t: +b.dataset.p, q: o.q, r: o.r }); closeSheet(); });
+  sh.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { const c = Math.round(WL[0].cost * WCOST); confirmBox(b, `<b>${WL[0].n}</b> · 🪙${c}<br>てきのみちを ふさぐ`, S.gold[me] >= c, () => act({ a: 'wall', q: o.q, r: o.r })); });
+  sh.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const B = TR[+b.dataset.p]; confirmBox(b, `<b>${B.n}</b> · 🪙${B.cost}<br>${B.desc}`, S.gold[me] >= B.cost, () => act({ a: 'trap', t: +b.dataset.p, q: o.q, r: o.r })); });
 }
 function hpBar(o) { const f = Math.max(0, o.hp / o.max); return `<div class="hpb"><i style="width:${f * 100}%;background:${f > .5 ? '#5fd38d' : f > .25 ? '#fcc419' : '#ff6b6b'}"></i><span>${Math.ceil(o.hp)} / ${o.max}</span></div>`; }
 function openTower(tw) {
@@ -1093,13 +1109,15 @@ function openTower(tw) {
   if (s.d) info.push(`⚔️ ${Math.round(s.d)}`); if (s.r) info.push(`📏 ${s.r.toFixed(1)}${s.hb ? '⛰️' : ''}`); if (s.gold) info.push(`🪙 +${s.gold}/wave`); if (s.tn) info.push(`💂 ×${s.tn} · ❤️${Math.round(s.thp)} · ⚔️${Math.round(s.td)}`); if (s.buff) info.push(`⏩ +${Math.round(s.buff * 100)}%`);
   let h = sheetHead(`${esc(B.n)} · Lv${tw.lv}`, g) + `<div class="tw"><div class="ti" style="${towerIcon(tw.t, lookOf(tw), 64)}"></div><div class="desc">${esc(B.desc)}<br>${info.join(' · ')}${hpBar(tw)}</div></div>`;
   const sell = `<button data-sell>${gi('sell')} うる +${Math.floor(tw.spent * .7)}</button>`;
-  if (tw.lv < 3) h += `<div class="row"><button class="gold" data-up ${g < upCost(tw) ? 'disabled' : ''}>${gi('up')} Lv${tw.lv + 1} · ${upCost(tw)}</button>${sell}</div>`;
+  if (tw.lv < 3) { h += `<div class="row"><button class="gold" data-up ${g < upCost(tw) ? 'disabled' : ''}>${gi('up')} Lv${tw.lv + 1} · ${upCost(tw)}</button>${sell}</div>`;
+    const same = S.towers.filter(t => t.t === tw.t && t.lv < 3); if (same.length > 1) { const tot = same.reduce((a, t) => a + upCost(t), 0); h += `<div class="row"><button class="gold" data-upall>⬆️ おなじタワー ぜんぶ (${same.length}こ) · ${tot}</button></div>`; } }
   else if (tw.lv === 3) h += `<div class="desc">⭐ Lv4 のすがたをえらんでね（🪙${upCost(tw)}）</div><div class="brs">${B.b.map((b, i) => `<button data-br="${i}" ${g < upCost(tw) ? 'disabled' : ''}><div class="ti" style="${towerIcon(tw.t, 3 + i, 48)}"></div>${esc(b)}</button>`).join('')}</div><div class="row">${sell}</div>`;
   else h += `<div class="desc">👑 さいだいレベル！</div><div class="row">${sell}</div>`;
   if (B.troops) h += `<div class="row"><button data-rally>🚩 はたを うごかす</button></div>`;
   const sh = $('sheet'); sh.innerHTML = h; sh.classList.remove('hide');
   const rb = sh.querySelector('[data-rally]'); if (rb) rb.onclick = () => { closeSheet(); rallyMode = tw.id; toast('🚩 はたを おくばしょを タップしてね'); };
   const up = sh.querySelector('[data-up]'); if (up) up.onclick = () => { act({ a: 'up', id: tw.id }); closeSheet(); };
+  const ua = sh.querySelector('[data-upall]'); if (ua) ua.onclick = () => { act({ a: 'upall', t: tw.t }); closeSheet(); };
   sh.querySelectorAll('[data-br]').forEach(b => b.onclick = () => { act({ a: 'up', id: tw.id, br: +b.dataset.br }); closeSheet(); });
   sh.querySelector('[data-sell]').onclick = () => { act({ a: 'sell', id: tw.id }); closeSheet(); };
 }
@@ -1136,11 +1154,14 @@ function pickHex(X, Y) {
   }
   return null;
 }
-let rallyMode = 0;
+let rallyMode = 0, buildMode = false;
+function setBuildMode(on) { buildMode = on; const b = $('bBuild'); if (b) b.classList.toggle('on', on); if (!on) closeSheet(); if (scene) scene.bmSig = ''; toast(on ? '🔨 たてるモード：じめんを タップしてね' : '🔨 たてるモード おわり', 1200); }
+$('bBuild') && ($('bBuild').onclick = () => setBuildMode(!buildMode));
 function onMapTap(X, Y) {
   if (!S || ['lose', 'win'].includes(S.status)) return;
   if (rallyMode) { const id = rallyMode; rallyMode = 0; const [x, y] = unP(X, Y); act({ a: 'rally', id, x: r2(x), y: r2(y) }); return; }
   $('emoBox').classList.add('hide');
+  if (!buildMode && !(TUTX.i >= 1 && TUTX.i <= 2)) { closeSheet(); return; } // the map only builds in 🔨 build mode
   const o = pickHex(X, Y); if (!o) return closeSheet();
   const oc = OCC.get(o.k);
   if (oc) return oc.k === 'm' ? closeSheet() : oc.k === 't' ? openTower(oc.o) : oc.k === 'w' ? openWall(oc.o) : openTrap(oc.o);
@@ -1170,17 +1191,32 @@ function spIcon(key, col, emo, ult) {
 }
 let spBtns = [], spSig = '';
 const hx6 = c => '#' + (c >>> 0).toString(16).padStart(6, '0');
+let AIM = null;
+const LINE_K = ['beam', 'blast', 'wblade', 'spikes'];
+function aimInfo(i) { const h = S && S.heroes[me], o = h && h.sl && h.sl[i]; if (!o) return null; const A = spAt(o.id, o.lv), sp = A.def; return { sp, line: LINE_K.includes(sp.k), R: sp.self ? 0 : LINE_K.includes(sp.k) ? (sp.len || 7) : 7.5, col: sp.col || A.col || 0xffffff }; }
+function aimMove(dx, dy) {
+  const inf = aimInfo(AIM.i); if (!inf || !inf.R) return; const L = Math.hypot(dx, dy); if (L > 16) { AIM.on = true; AIM.b.classList.add('aiming'); }
+  if (!AIM.on) return; const h = S.heroes[me], k = Math.min(1, L / 95), ux = dx / (L || 1), uy = dy / (L || 1) / SN, ul = Math.hypot(ux, uy) || 1;
+  const d = inf.line ? inf.R : inf.R * k; AIM.tx = h.x + ux / ul * d; AIM.ty = h.y + uy / ul * d; AIM.inf = inf;
+}
 function buildSpellBar() {
   const box = $('spells'); box.innerHTML = ''; spSig = '';
   $('portImg').src = `p_${myHero}.webp${V}`;
   spBtns = [0, 1, 2, 3, 4, 5].map(i => {
     const b = document.createElement('button'); b.className = 'sp' + (i === 5 ? ' love' : '');
-    b.onclick = () => {
+    const tapCast = () => {
       if (!S) return; const h = S.heroes[me];
       if (i < 5 && !(h.sl && h.sl[i])) { if (h.pk > 0) { spCardOpen = true; cardKey = ''; renderCards(); } else toast('🃏 レベルアップで まほうを ふやそう！'); return; }
       act({ a: 'cast', s: i });
       if (i === 5 && !S.solo) toast('💞 あいてにも 3びょういないに おしてもらおう！', 2500);
     };
+    // Mobile-Legends style: tap = auto-target, press & drag = aim, release = cast there (pointer events, so it works while the other thumb holds the joystick)
+    b.addEventListener('pointerdown', e => { if (!S) return; e.preventDefault(); b.setPointerCapture(e.pointerId); AIM = { i, pid: e.pointerId, x0: e.clientX, y0: e.clientY, on: false, b }; });
+    b.addEventListener('pointermove', e => { if (!AIM || AIM.pid !== e.pointerId) return; aimMove(e.clientX - AIM.x0, e.clientY - AIM.y0); });
+    b.addEventListener('pointerup', e => { if (!AIM || AIM.pid !== e.pointerId) return; const A = AIM; AIM = null; b.classList.remove('aiming'); b.__tapT = performance.now();
+      if (A.on && A.tx !== undefined) { act({ a: 'cast', s: i, tx: r2(A.tx), ty: r2(A.ty) }); Snd.play('tap'); } else tapCast(); });
+    b.addEventListener('pointercancel', e => { if (AIM && AIM.pid === e.pointerId) { AIM = null; b.classList.remove('aiming'); } });
+    b.onclick = e => { if (b.__tapT && performance.now() - b.__tapT < 700) return; tapCast(); }; // keyboard / fallback
     box.appendChild(b); return b;
   });
   spBtns[5].innerHTML = `<span class="e">${spIcon('love0', 0xff6fae, LOVE.e)}</span><small>${LOVE.n}</small><div class="cd"></div><div class="cdt"></div>`;
@@ -1241,6 +1277,10 @@ $('follow').onclick = () => { if (scene) scene.follow = true; };
 
 // joystick
 const JOY = { x: 0, y: 0, on: false };
+{ let tEl = null, tId = null;
+  document.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; const b = e.target.closest && e.target.closest('button'); if (!b || b.closest('#spells')) return; tEl = b; tId = e.pointerId; }, true);
+  document.addEventListener('pointerup', e => { if (e.pointerId !== tId) return; const b = tEl; tEl = tId = null; if (!b || b.disabled) return; const t = document.elementFromPoint(e.clientX, e.clientY); if (t && b.contains(t) && JOY.on) { b.__syn = performance.now(); b.click(); } }, true);
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && b.__syn && e.isTrusted && performance.now() - b.__syn < 700) { e.stopPropagation(); e.preventDefault(); } }, true); }
 {
   const j = $('joy'), k = $('knob'); let id = null, cx = 0, cy = 0;
   const upd = e => { const R = 46; let dx = e.clientX - cx, dy = e.clientY - cy; const l = Math.hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l; } k.style.transform = `translate(${dx}px,${dy}px)`; JOY.x = dx / R; JOY.y = dy / R; };
@@ -1394,7 +1434,7 @@ class Main extends Phaser.Scene {
       this.anims.create({ key: `m_${k}_${a}`, frames: this.anims.generateFrameNumbers('m_' + k, { start: s, end: s + n - 1 }), frameRate: 9, repeat: -1 });
     this.cameras.main.setBounds(-MAPW * .25, -MAPH * .3, MAPW * 1.5, MAPH * 1.6);
     w3dReady.then(() => { W3D.init($('map')); W3D.resize($('map')); });
-    this.selG = this.add.graphics().setDepth(1);
+    this.selG = this.add.graphics().setDepth(1); this.aimG = this.add.graphics().setDepth(4100); this.bmG = this.add.graphics().setDepth(1); this.bmSig = '';
     this.shadowG = this.add.graphics().setDepth(2);
     this.barG = this.add.graphics().setDepth(5000);
     this.zoneG = this.add.graphics().setDepth(3).setBlendMode(this.BL);
@@ -1947,8 +1987,16 @@ class Main extends Phaser.Scene {
     }
   }
   recoil(id) { if (U3()) U3().towerRecoil(id); const s = id && this.towers.get(id); if (!s || s.rec) return; s.rec = 1; this.tweens.add({ targets: s, scaleY: TSC * .9, duration: 60, yoyo: true, onComplete: () => s.rec = 0 }); }
+  drawAim() { const g = this.aimG; g.clear(); if (!AIM || !AIM.on || !AIM.inf || !S || !S.heroes[me]) return;
+    const h = S.heroes[me], inf = AIM.inf, [hx, hy] = P(h.x, h.y), [tx, ty] = P(AIM.tx, AIM.ty), c = inf.col;
+    g.lineStyle(2, 0xffffff, .35).strokeEllipse(hx, hy, inf.R * CW * 2, inf.R * CH * 2);
+    if (inf.line) { const w = (inf.sp.w || 1.2) * CW; g.lineStyle(w, c, .28).lineBetween(hx, hy, tx, ty); g.lineStyle(3, 0xffffff, .9).lineBetween(hx, hy, tx, ty); const a = Math.atan2(ty - hy, tx - hx); g.fillStyle(0xffffff, .95).fillTriangle(tx + Math.cos(a) * 18, ty + Math.sin(a) * 18, tx + Math.cos(a + 2.5) * 16, ty + Math.sin(a + 2.5) * 16, tx + Math.cos(a - 2.5) * 16, ty + Math.sin(a - 2.5) * 16); }
+    else { const r = Math.max(1, inf.sp.r || 1.6); g.fillStyle(c, .25).fillEllipse(tx, ty, r * CW * 2, r * CH * 2); g.lineStyle(3, 0xffffff, .9).strokeEllipse(tx, ty, r * CW * 2, r * CH * 2); g.lineStyle(2, 0xffffff, .5).lineBetween(hx, hy, tx, ty); } }
+  drawBuildMode() { const g = this.bmG, on = buildMode && S && !['lose', 'win'].includes(S.status); const sig = on ? S.towers.length + ':' + S.walls.length + ':' + S.traps.length + ':' + (S.mts || []).length : '';
+    if (sig === this.bmSig) return; this.bmSig = sig; g.clear(); if (!on) return;
+    for (const o of HEX.values()) { if (!canBuild('w', o)) continue; const pts = this.hexPoly(o, .08); g.fillStyle(canBuild('t', o) ? 0x7cf0a8 : 0xffd27a, .16).fillPoints(pts, true); g.lineStyle(1.5, 0xffffff, .35).strokePoints(pts, true); } }
   update(time, delta) {
-    if (!S || !MAP) return;
+    if (!S || !MAP) return; this.drawAim(); this.drawBuildMode();
     const dt = Math.min(delta / 1000, .1);
     const h = S.heroes[me];
     if (h) {
@@ -1982,7 +2030,7 @@ class Main extends Phaser.Scene {
 // ---------------- tutorial (first island, first time) ----------------
 const TUT = [
   { t: '🕹️ ひだりしたの スティックで キャラを うごかしてみよう', done: () => TUTX.moved > 2.5, at: () => $('joy') },
-  { t: '🏹 じめんを タップして タワーを たててみよう！\nオレンジの やじるしが てきの とおりみちだよ', done: () => S.towers.length > 0, hl: 1 },
+  { t: '🔨 ボタンで たてるモード！ じめんを タップして タワーを たててみよう\nオレンジの やじるしが てきの とおりみちだよ', done: () => S.towers.length > 0, hl: 1 },
   { t: '🧱 「かべ」で みちをふさぐと てきが まわりみちするよ\nかべは こわされることも あるから タワーで まもろう', done: () => S.walls.length > 0, skip: 1 },
   { t: '⚔️ じゅんびができたら「スタート」！', done: () => S.status === 'wave', at: () => $('bReady') },
   { t: '✨ したの まほうボタンを おしてみて！', done: () => S.heroes[me] && S.heroes[me].cds.some(c => c > 0), at: () => document.querySelector('#spells .sp:not(.empty)') },
