@@ -1093,6 +1093,7 @@ function openBuild(o) {
   sh.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { if (!canBuild(b.dataset.tab, o)) return toast(b.dataset.tab === 't' ? 'タワーは たいらなくさちに たてよう' : 'ここには たてられないよ'); buildTab = b.dataset.tab; openBuild(o); });
   // tap a card -> its info + a confirm button; only the confirm button builds
   const confirmBox = (b, html, ok, go) => { sh.querySelectorAll('.tcard').forEach(x => x.classList.toggle('pick', x === b)); let d = sh.querySelector('#tdesc'); if (!d) { d = document.createElement('div'); d.className = 'desc'; d.id = 'tdesc'; sh.appendChild(d); }
+    const tb = sh.querySelector('.tabs'); if (tb && tb.nextSibling !== d) tb.after(d); sh.scrollTop = 0; // info + confirm sit right under the tabs, always in view
     d.innerHTML = html + `<div class="row"><button class="gold" data-ok ${ok ? '' : 'disabled'}>✅ たてる</button><button data-no>やめる</button></div>`; d.querySelector('[data-ok]').onclick = () => { if (!ok) return; go(); closeSheet(); }; d.querySelector('[data-no]').onclick = () => { sh.querySelectorAll('.tcard').forEach(x => x.classList.remove('pick')); d.innerHTML = 'えらんでね'; }; };
   sh.querySelectorAll('[data-t]').forEach(b => b.onclick = () => {
     const i = +b.dataset.t, B = TW[i], c = twCost(i); let st = null; try { st = stats({ t: i, lv: 1, q: o.q, r: o.r, br: 0 }); } catch (e) {}

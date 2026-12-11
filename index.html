@@ -416,6 +416,12 @@ button:active:not(:disabled){transform:translateY(2px) scale(.9);transition-dura
 .tcard.pick{box-shadow:0 0 0 3px #ffe08a,0 0 14px #ffe08a99;transform:translateY(-2px)}
 @media (max-height:430px){#dock{transform:scale(.84)!important}#bBuild{right:calc(222px + env(safe-area-inset-right));width:50px;height:50px;font-size:23px}#port{bottom:calc(134px + env(safe-area-inset-bottom))}}
 @media (orientation:portrait){#joy{bottom:calc(20px + env(safe-area-inset-bottom))!important}#port{bottom:calc(160px + env(safe-area-inset-bottom))}#bReady{bottom:calc(240px + env(safe-area-inset-bottom))!important}#bBuild{right:calc(14px + env(safe-area-inset-right));bottom:calc(240px + env(safe-area-inset-bottom))}}
+
+@media (orientation:landscape){
+  #sheet{left:calc(6px + env(safe-area-inset-left))!important;right:auto!important;top:calc(6px + env(safe-area-inset-top))!important;bottom:calc(6px + env(safe-area-inset-bottom))!important;margin:0!important;width:min(430px,56vw);max-width:none!important;max-height:none!important;border-radius:20px!important;padding:8px 10px!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  #sheet .grid5{grid-template-columns:repeat(5,1fr);gap:5px}#sheet .tcard{padding:4px 2px}#sheet .tcard .ti{transform:scale(.8);margin:-6px auto}
+  #bReady{left:calc(206px + env(safe-area-inset-left))!important;transform:none!important}
+}
 </style>
 </head>
 <body>
@@ -518,7 +524,7 @@ button:active:not(:disabled){transform:translateY(2px) scale(.9);transition-dura
 <script src="icons.js?v=12"></script>
 <script src="spglyph.js?v=2"></script>
 <script src="sound.js?v=21"></script>
-<script src="game.js?v=63"></script>
+<script src="game.js?v=64"></script>
 <script>
 document.getElementById('bSpeed').innerHTML = gi('fast');
 document.getElementById('bGift').innerHTML = gi('gift');
