@@ -375,8 +375,7 @@ function impactInit(el, cv) {
   LCV = document.createElement('canvas'); LCV.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;display:none'; el.appendChild(LCV); LCX = LCV.getContext('2d');
   // hit stop: the world freezes for a beat (sim + vfx), then carries on
   window.__hitStop = ms => { window.__hsUntil = Math.max(window.__hsUntil || 0, performance.now() + ms); };
-  // impact frame: the 3D view flips to stark inverted black & white for a couple of frames, then a short high-contrast tail
-  window.__impact = (ms = 70) => { cv.style.filter = 'grayscale(1) invert(1) contrast(3)'; setTimeout(() => { cv.style.filter = 'grayscale(1) contrast(2.2) brightness(1.15)'; setTimeout(() => { cv.style.filter = ''; }, ms * .7); }, ms); };
+  window.__impact = () => {}; // impact frame (black & white flash) removed at the player's request
   // camera punch: a quick zoom-in kick that eases back out
   window.__punch = (k = .08, ms = 260) => { PUNCH = { k, t0: performance.now(), ms }; };
   // speed lines: white streaks rushing in from the screen edges
