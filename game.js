@@ -15,7 +15,7 @@ const HEROES = {
     { n: 'エアロレイン', e: '🍃', lv: 8, cd: 22, k: 'rain', r: 2.8, c: 18, d: 95, col: 0xb2f2bb },
     { n: 'ハリケーン', e: '🌪️', lv: 10, cd: 60, k: 'global', d: 950, kb: 3, col: 0x20c997 },
     { n: 'ゴッドトルネード', e: '🌪️', lv: 99, cd: 50, k: 'tornado', dl: 2.2, r: 4.2, t: 5, d: 2600, kb: 7, ps: 2.6, mv: .45, lift: 1, col: 0x38d9a9 },
-    { n: '千の風刃', e: '🌪️', lv: 99, cd: 45, k: 'wblade', dl: 1.4, len: 15, w: 4.2, d: 2400, kb: 2.5, spd: 16, col: 0x63e6be }] },
+    { n: '千の風刃', e: '🌪️', lv: 99, cd: 45, k: 'wblade', dl: 1.4, len: 15, w: 3.6, d: 2400, kb: 2.5, spd: 16, col: 0x63e6be }] },
   shiro: { n: 'シロ', e: '🦊', el: 'ice', role: 'こおりのきつね', desc: 'てきを こおらせて おそくする', atk: { d: 10, r: 3.2, rt: .5, slow: .35, hs: .8 }, sp: [
     { n: 'つららのみち', e: '🧊', lv: 2, cd: 11, k: 'beam', len: 7, w: 1.2, d: 160, slow: .55, col: 0x74c0fc },
     { n: 'フリーズ', e: '❄️', lv: 4, cd: 22, k: 'freeze', r: 3, t: 3, d: 80, col: 0xa5d8ff },
@@ -527,10 +527,11 @@ function castSpell(p, slot) {
     case 'wblade': { // a wind blade flies down the line (hits each enemy as it passes); MAX: one giant blade + a fan of a thousand little ones + an X burst at the end
       const dx = tg.x - h.x, dy = tg.y - h.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, ft = sp.len / sp.spd, mx = so.lv >= 4, n = 6;
       f.x2 = r2(h.x + ux * sp.len); f.y2 = r2(h.y + uy * sp.len); f.ft = ft;
-      const md = mx ? .45 : 1; // main blade share of damage
-      for (let i = 0; i < n; i++) S.pend.push({ t: S.time + sp.dl + (i + .5) * ft / n, line: [h.x + ux * sp.len * i / n, h.y + uy * sp.len * i / n, ux, uy, sp.len / n + .3, sp.w], x: h.x, y: h.y, r: 0, d: sp.d * m * md, kb: sp.kb, p });
-      if (mx) { const A0 = Math.atan2(uy, ux); for (let k = 0; k < 5; k++) for (let j = -2; j <= 2; j++) { const a = A0 + j * .22, vx = Math.cos(a), vy = Math.sin(a); S.pend.push({ t: S.time + sp.dl + .25 + k * .12 + ft * .5, line: [h.x, h.y, vx, vy, sp.len * .9, sp.w * .45], x: h.x, y: h.y, r: 0, d: sp.d * m * .3 / 25, p }); }
-        S.pend.push({ t: S.time + sp.dl + ft + .9, x: f.x2, y: f.y2, r: 3, d: sp.d * m * .25, kb: 4, stun: .6, p }); }
+      if (mx) { // 居合: Mike dashes the line as wind (dl), a beat of stillness, then every cut lands at once (3 quick ticks) and the whole line bursts
+        const t0 = S.time + sp.dl + .15 + .55, ln = [h.x, h.y, ux, uy, sp.len, sp.w];
+        for (let k = 0; k < 3; k++) S.pend.push({ t: t0 + k * .1, line: ln, x: h.x, y: h.y, r: 0, d: sp.d * m * .2, stun: .5, p });
+        S.pend.push({ t: t0 + .55, line: ln, x: h.x, y: h.y, r: 0, d: sp.d * m * .4, kb: sp.kb * 1.6, p });
+      } else for (let i = 0; i < n; i++) S.pend.push({ t: S.time + sp.dl + (i + .5) * ft / n, line: [h.x + ux * sp.len * i / n, h.y + uy * sp.len * i / n, ux, uy, sp.len / n + .3, sp.w], x: h.x, y: h.y, r: 0, d: sp.d * m, kb: sp.kb, p });
       break; }
     case 'tornado': { // charge dl, then one tornado: pulls enemies in, lifts the ones near the eye, grinds them, then flings everything out
       let vx = 0, vy = 0; if (sp.mv) { const L = Math.hypot(tg.x - CASTLE.x, tg.y - CASTLE.y) || 1; vx = (tg.x - CASTLE.x) / L * sp.mv; vy = (tg.y - CASTLE.y) / L * sp.mv; } // MAX crawls back up the enemy road
@@ -1803,7 +1804,7 @@ class Main extends Phaser.Scene {
     let en = [];
     if (sp.k === 'freeze') en = f.g ? inView() : near(f.x, f.y, f.r || sp.r);
     else if (sp.k === 'global') en = inView();
-    else if (sp.k === 'beam') { const dx = (f.x2 - f.hx), dy = (f.y2 - f.hy), L = Math.hypot(dx, dy) || 1; en = S.enemies.filter(e => { const ex = (e.px ?? e.x) - f.hx, ey = (e.py ?? e.y) - f.hy, t = (ex * dx + ey * dy) / L; return t > 0 && t < L && Math.abs(ex * dy - ey * dx) / L < (f.w || sp.w || 1) * .6 + .3; }).map(e => [e.px ?? e.x, e.py ?? e.y]); }
+    else if (sp.k === 'beam' || sp.k === 'wblade') { const dx = (f.x2 - f.hx), dy = (f.y2 - f.hy), L = Math.hypot(dx, dy) || 1; en = S.enemies.filter(e => { const ex = (e.px ?? e.x) - f.hx, ey = (e.py ?? e.y) - f.hy, t = (ex * dx + ey * dy) / L; return t > 0 && t < L && Math.abs(ex * dy - ey * dx) / L < (f.w || sp.w || 1) * .6 + .3; }).map(e => [e.px ?? e.x, e.py ?? e.y]); }
     const o = { h: f.h, s: f.s, lv: f.lv || 1, u: f.u, dev: DEV, bt: f.bt, x: f.x, y: f.y, hx: f.hx, hy: f.hy, x2: f.x2, y2: f.y2, r: f.r || sp.r || 2, len: f.len || sp.len, w: f.w || sp.w, t: f.t || sp.t, vx: f.vx, vy: f.vy, ft: f.ft, n: f.n, pts: f.pts, en, view, cx: CASTLE.x, cy: CASTLE.y, heroes: S.heroes.map(h => [h.x, h.y]) };
     const go = () => W3D.vfx('el', o);
     if (f.u) setTimeout(go, 420); else go();

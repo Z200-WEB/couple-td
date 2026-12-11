@@ -174,6 +174,11 @@ function bolt3(x, y, H, R) {
   const L = [mk(.05, 0xffffff, 1), mk(.18, 0x9ff8ff, .45)]; let t = 0;
   C.list.push(dt => { t += dt; const f = Math.random() > .3 ? 1 : .3; for (const m of L) m.material.opacity *= f > .5 ? 1 : .6; if (t > .14) { for (const m of L) { C.scene.remove(m); m.geometry.dispose(); m.material.dispose(); } return false; } return true; });
 }
+// a thin cut scar left on the ground (fades after life seconds)
+function groundCut(x, y, a, len, life) {
+  const [wx, gy, wz] = WP(x, y), m = flatBand([wx, gy + .05, wz], a, len * 2, .16, 0xeafff6); m.renderOrder = 7; let t = 0;
+  C.list.push(dt => { t += dt; const u = t / life; m.scale.y = Math.min(1, t / .06); m.material.opacity = u < .15 ? .95 : Math.max(0, .95 * (1 - (u - .15) / .85)); if (u >= 1) { C.scene.remove(m); m.material.dispose(); m.geometry.dispose(); return false; } return true; });
+}
 // a soft band of light lying flat along a direction (bright centre line, soft edges)
 let BDT = null;
 function bandTex() { if (BDT) return BDT; const cv = document.createElement('canvas'); cv.width = 64; cv.height = 4; const g = cv.getContext('2d'), gr = g.createLinearGradient(0, 0, 64, 0);
@@ -670,21 +675,46 @@ const SPELLS = {
         if (main) { const nt = Math.max(3, Math.round(ft / .03)); for (let i = 0; i < nt; i++) later(i * ft * 1000 / nt, () => { const [px, py] = at(i / nt); mfx('slash', { ...base, follow: undefined, x: px, y: py, h: hh, s: sc * .92, dur: .16, out: .1, add: 1, a: .35, base: .35, c1: 0xffffff, c2: 0x8ff5d0, c3: 0x20c997 });
           streak(px, py, hh, yaw, sc * 2.5, sc * .6, sc * 1.4, Math.random() < .5 ? 0xffffff : 0x96f2d7); if (i % 2 === 0) shapes(px, py, mx ? 4 : 2, [0x8ce99a, 0x51cf66, 0xc9a86a], 2, { r: sc * .4, h: .1, hr: .3, spd: 3, out: 1, vy: 2.2, grav: .5, life: .7, size: .14 }); }); }
       };
-      const sc = mx ? W * 1.15 : .6 + W * .55, hh = mx ? 1.4 : .8;
+      if (!mx) {
+      const sc = .6 + W * .55, hh = .8;
       blade(yaw, LEN, sc, FT, hh, 1);
-      // a cut mark scored into the ground along the path
-      const [mxw, , mzw] = WP(hx + ux * LEN / 2, hy + uy * LEN / 2), cut = flatBand([mxw, C.ground(hx + ux * LEN / 2, hy + uy * LEN / 2) + .06, mzw], yaw, LEN * 2, mx ? .7 : .3, 0xd8fff0); let ct = 0;
-      C.list.push(dt => { ct += dt; const u = ct / (FT + .9); cut.scale.y = Math.min(1, ct / FT); cut.position.set(WP(hx + ux * LEN * Math.min(1, ct / FT) / 2, hy + uy * LEN * Math.min(1, ct / FT) / 2)[0], cut.position.y, WP(hx + ux * LEN * Math.min(1, ct / FT) / 2, hy + uy * LEN * Math.min(1, ct / FT) / 2)[2]); cut.material.opacity = .8 * (1 - Math.max(0, (u - .4) / .6)); if (u >= 1) { C.scene.remove(cut); cut.material.dispose(); cut.geometry.dispose(); return false; } return true; });
-      // X-shaped cut flashes popping along the path as it passes
-      const nh = mx ? 10 : 3 + lv; for (let i = 0; i < nh; i++) later((i + 1) / (nh + 1) * FT * 1000, () => { const q = (i + 1) / (nh + 1), px = hx + ux * LEN * q + (Math.random() - .5) * W * .6, py = hy + uy * LEN * q + (Math.random() - .5) * W * .6;
-        for (const r of [.8, -.8]) slash(px, py, yaw + r, { s: mx ? 1 : .55, h: .7, tilt: 1.2, dur: .22, sweep: .5, out: .4, el: 'wind', c1: 0xffffff, c2: 0x96f2d7, c3: 0x12b886, core: 0xffffff, core2: 0x63e6be }); if (i % 2 === 0) snd('wb_slice', { v: .25, rate: .9 + Math.random() * .4 }); });
-      shk(mx ? 200 : 70, mx ? .012 : .004);
-      if (mx) { // the thousand blades: waves of small blades fanning out behind the giant one
-        for (let k = 0; k < 5; k++) later(250 + k * 120, () => { snd('wb_swing', { v: .35, rate: 1.3 + Math.random() * .3 });
-          for (let j = -6; j <= 6; j++) { const a = yaw + j * .085 + (Math.random() - .5) * .04; later(Math.abs(j) * 12, () => blade(a, LEN * (.75 + Math.random() * .2), .95 + Math.random() * .5, FT * 1.1, .6 + Math.random() * 1.4, 0)); } });
-        // the final X burst at the end of the line
-        later((FT + .9) * 1000, () => { const ex = o.x2, ey = o.y2; for (const r of [.78, -.78]) slash(ex, ey, yaw + r, { s: W * 1.4, h: 1.2, tilt: 1.1, dur: .45, sweep: .25, out: .5, el: 'wind', c1: 0xffffff, c2: 0x63e6be, c3: 0x087f5b, core: 0xffffff, core2: 0x96f2d7 });
-          later(120, () => { windBurst(ex, ey, 2.6); shock(ex, ey, 3.2, { el: 'wind', dur: .6 }); C.tRing(ex, ey, 0xffffff, 3.4, { life: .45, k: 1 }); smoke(ex, ey, 10, { c: 0xc2d8c8, r: 2, size: 1.6, spd: 4, up: .6, life: 1, h: .2 }); shk(380, .02); snd('wind_boom', { v: .8, rate: 1.2 }); }); });
+      const [mxw, , mzw] = WP(hx + ux * LEN / 2, hy + uy * LEN / 2), cut = flatBand([mxw, C.ground(hx + ux * LEN / 2, hy + uy * LEN / 2) + .06, mzw], yaw, LEN * 2, .3, 0xd8fff0); let ct = 0;
+      C.list.push(dt => { ct += dt; const u = ct / (FT + .9), q = Math.min(1, ct / FT), [cx2, , cz2] = WP(hx + ux * LEN * q / 2, hy + uy * LEN * q / 2); cut.scale.y = Math.max(.001, q); cut.position.set(cx2, cut.position.y, cz2); cut.material.opacity = .8 * (1 - Math.max(0, (u - .4) / .6)); if (u >= 1) { C.scene.remove(cut); cut.material.dispose(); cut.geometry.dispose(); return false; } return true; });
+      const nh = 3 + lv; for (let i = 0; i < nh; i++) later((i + 1) / (nh + 1) * FT * 1000, () => { const q = (i + 1) / (nh + 1), px = hx + ux * LEN * q + (Math.random() - .5) * W * .6, py = hy + uy * LEN * q + (Math.random() - .5) * W * .6;
+        for (const r of [.8, -.8]) slash(px, py, yaw + r, { s: .55, h: .7, tilt: 1.2, dur: .22, sweep: .5, out: .4, el: 'wind', c1: 0xffffff, c2: 0x96f2d7, c3: 0x12b886, core: 0xffffff, core2: 0x63e6be }); if (i % 2 === 0) snd('wb_slice', { v: .25, rate: .9 + Math.random() * .4 }); });
+      shk(70, .004);
+      } else { // ===== 居合 IAI: dash as wind -> a beat of stillness -> every cut lands at once -> the whole line bursts =====
+        const DT = .15, PAUSE = .55, path = q => [hx + ux * LEN * q, hy + uy * LEN * q];
+        // the dash: a white-hot comet of wind tears down the line, afterimages and a wind tunnel behind it
+        mfx('sphere', { x: hx, y: hy, h: 1, s: 1.1, dur: DT + .05, in: 0, out: .7, ns: [4, 4], scroll: [0, -6], add: 1, c1: 0xffffff, c2: 0xe6fff6, c3: 0x63e6be, follow: u => [...path(Math.min(1, u * (DT + .05) / DT)), 1] });
+        const nA = 14; for (let i = 0; i < nA; i++) later(i / nA * DT * 1000, () => { const [px, py] = path(i / nA);
+          mfx('sphere', { x: px, y: py, h: 1, s: .7, sy: 1.6, dur: .55, in: 0, out: .2, ns: [3, 3], scroll: [0, -3], add: 1, a: .55, base: .2, c1: 0xffffff, c2: 0x8ff5d0, c3: 0x20c997 }); // ghost of Mike
+          streak(px, py, .3 + Math.random() * 1.6, yaw, 6, W * .5, 4, Math.random() < .5 ? 0xffffff : 0x96f2d7);
+          shapes(px, py, 6, [0x8ce99a, 0x51cf66, 0xc9a86a, 0x7a6a50], 2, { r: W * .5, h: .1, hr: .3, spd: 4.5, out: 1, vy: 3.5, grav: .7, life: 1.1, size: .22 });
+          smoke(px, py, 3, { c: 0xc8bfa4, r: W * .45, size: 1.4, spd: 3.2, up: .4, life: 1.2, h: .1 }); });
+        mfx('cyl', { x: hx, y: hy, h: 1, s: 1, sx: W * .55, sz: W * .55, sy: LEN * 2, yaw, pitch: PI / 2, dur: DT + .45, in: .02, out: .3, ns: [4, 6], scroll: [3, -18], add: 1, a: .8, base: .15, c1: 0xffffff, c2: 0x96f2d7, c3: 0x12b886,
+          grow: u => { const g = Math.min(1, u * (DT + .45) / DT); return [1 - u * .7, g, 1 - u * .7]; } }); // wind tunnel
+        snd('wb_swing', { v: 1, rate: .7 }); later(60, () => snd('wind_boom', { v: .5, rate: 1.6 })); shk(160, .012);
+        // a torn trench of light scored down the line + shock rings along it
+        const [mxw, , mzw] = WP(hx + ux * LEN / 2, hy + uy * LEN / 2), gy0 = C.ground(hx + ux * LEN / 2, hy + uy * LEN / 2), trench = flatBand([mxw, gy0 + .06, mzw], yaw, LEN * 2, W * .9, 0xd8fff0); let tt = 0;
+        C.list.push(dt => { tt += dt; const q = Math.min(1, tt / DT), [cx2, , cz2] = WP(hx + ux * LEN * q / 2, hy + uy * LEN * q / 2); trench.scale.y = Math.max(.001, q); trench.position.set(cx2, trench.position.y, cz2);
+          const fin = DT + PAUSE + .55; trench.material.opacity = tt < fin ? .55 + .25 * Math.sin(tt * 30) * (tt > DT + PAUSE ? 1 : 0) : Math.max(0, .8 * (1 - (tt - fin) / 1.6)); if (tt > fin) trench.scale.x = 1 + (tt - fin) * 1.5;
+          if (tt > fin + 1.6) { C.scene.remove(trench); trench.material.dispose(); trench.geometry.dispose(); return false; } return true; });
+        for (let i = 0; i < 6; i++) later(i / 6 * DT * 1000, () => { const [px, py] = path(i / 6); C.tRing(px, py, 0xe6fcf5, W * .7, { life: .4, k: .8 }); });
+        // ... stillness ... then every cut lands: X cuts on every enemy that was on the line + cuts all along it, and cut scars stay on the ground
+        later((DT + PAUSE) * 1000, () => {
+          const pts = (o.en || []).slice(0, 40).map(([x, y]) => [x, y]); const nr = 34; for (let i = 0; i < nr; i++) { const q = Math.random(); const [px, py] = path(q); pts.push([px + (Math.random() - .5) * W * .9 * uy * 2, py - (Math.random() - .5) * W * .9 * ux * 2]); }
+          pts.forEach(([px, py], i) => later(i * 9, () => { const a = yaw + (Math.random() - .5) * 2.4;
+            slash(px, py, a, { s: .8 + Math.random() * .7, h: .5 + Math.random() * .6, tilt: 1 + Math.random() * .4, dur: .26, sweep: .5, out: .4, el: 'wind', c1: 0xffffff, c2: 0xb2f2bb, c3: 0x12b886, core: 0xffffff, core2: 0x63e6be });
+            if (i % 2 === 0) slash(px, py, a + 1.4, { s: .7 + Math.random() * .5, h: .6, tilt: 1.1, dur: .24, sweep: .5, out: .4, el: 'wind', c1: 0xffffff, c2: 0xb2f2bb, c3: 0x12b886, core: 0xffffff, core2: 0x63e6be });
+            groundCut(px, py, a, 1 + Math.random() * 1.4, 3.2); if (i % 4 === 0) snd('wb_slice', { v: .35, rate: .8 + Math.random() * .6 }); }));
+          shk(220, .016);
+          // the whole line bursts
+          later(550, () => { mfx('cyl', { x: hx, y: hy, h: .8, s: 1, sx: W * .75, sz: W * .75, sy: LEN * 2, yaw, pitch: PI / 2, dur: .45, in: .02, out: .25, ns: [6, 4], scroll: [6, -10], add: 1, base: .1, c1: 0xffffff, c2: 0xe6fff6, c3: 0x63e6be, grow: u => [1 + u * .8, 1, 1 + u * .8] });
+            for (let i = 0; i <= 5; i++) later(i * 40, () => { const [px, py] = path(i / 5); windBurst(px, py, 2); shock(px, py, W * .9, { el: 'wind', dur: .55 }); smoke(px, py, 6, { c: 0xc8d8cc, r: W * .6, size: 1.8, spd: 4.5, up: .6, life: 1.2, h: .2 }); });
+            for (const r of [.78, -.78]) slash(o.x2, o.y2, yaw + r, { s: W * 1.5, h: 1.2, tilt: 1.1, dur: .45, sweep: .25, out: .5, el: 'wind', c1: 0xffffff, c2: 0x63e6be, c3: 0x087f5b, core: 0xffffff, core2: 0x96f2d7 });
+            shk(520, .026); snd('wind_boom', { v: 1, rate: 1 }); snd('wb_swing', { v: .7, rate: .6 }); });
+        });
       }
     });
   },
