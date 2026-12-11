@@ -448,7 +448,7 @@ const SPELLS = {
     const NC = [0, 2, 3, 4, 7][lv], T = [0, .7, .85, 1.0, 3.8][lv], S = mx ? 1.15 : .55 + lv * .12; // circles · charge time (s) · fx scale
     const RED = [0xff0a2a, 0xff1a1a, 0xff2a10, 0xff2a3a, 0xff0a3a, 0xff3a1a, 0xff6a7a];
     const SN = typeof Snd !== 'undefined' ? Snd : null, snd = (n, o) => SN && SN.sfx(n, o);
-    if (SN) { SN.duck(T + (mx ? 3 : 1.2)); if (mx) snd('exp_charge', { v: .7 }); }
+    if (SN) { SN.duck(T + (mx ? 3 : 1.2)); if (mx) snd('exp_charge2', { v: .75 }); }
     magicCircle(o.hx, o.hy, mx ? 1.1 : .8, 0, T + .25, 0xff1a2a, 2.2, { glow: .2 });
     // circles appear ONE BY ONE above the target, nested inside one huge circle (sizes vary: huge → small → bigger → big → medium …), then all expand out at the blast
     const SIZES = [[1, .34], [1, .34, .62], [1, .34, .55, .78], [1, .3, .46, .82, .62, .2, .92]][lv - 1];
@@ -456,7 +456,7 @@ const SPELLS = {
       // ULT: a tower of circles rising from the bottom up, one every 0.5s (the older ones dim a little when the next appears); lower levels: nested circles
       const u = NC > 1 ? i / (NC - 1) : 0, st = mx ? i * .5 : T * .78 * i / NC, h = mx ? i * 1.55 : 2.2 + i * .22, rr = mx ? R * .34 * (1 - u * .5) : R * .58 * SIZES[i];
       later(st * 1000, () => { magicCircle(x, y, rr, h, T - st + .08, RED[i % RED.length], (i % 2 ? -1 : 1) * (.9 + i * .25), { glow: mx ? .25 : .15, expand: 1, disc: mx });
-        motes(x, y, mx ? 10 : 5, [0xff3355, 0xff8a8a], { r: rr * 1.6, h, hr: .15, in: 1, spd: 2, up: 0, life: .45, size: .2 }); if (mx) shk(120, .002); snd('exp_ting', { v: mx ? .55 : .4, rate: Math.pow(2, (i * 2 + (mx ? 0 : 3)) / 12) }); });
+        motes(x, y, mx ? 10 : 5, [0xff3355, 0xff8a8a], { r: rr * 1.6, h, hr: .15, in: 1, spd: 2, up: 0, life: .45, size: .2 }); if (mx) shk(120, .002); snd('exp_pulse', { v: mx ? .6 : .45, rate: Math.pow(2, (i * 1.5 + (mx ? 0 : 2)) / 12) }); });
     }
     // charge: red sparks pour into the stack, then the lance of light falls through it
     const pour = Math.round(T / .1); for (let i = 0; i < pour; i++) later(i * 100, () => motes(x, y, mx ? 7 : 3, i % 2 ? 0xff5a5a : 0xffb3b3, { r: R * (mx ? 1.4 : .9), h: .4, hr: (mx ? 9 : 4), in: 1, spd: 2.4, up: 0, life: .5, size: .18 }));
