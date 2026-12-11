@@ -1156,7 +1156,7 @@ function pickHex(X, Y) {
   return null;
 }
 let rallyMode = 0, buildMode = false;
-function setBuildMode(on) { buildMode = on; const b = $('bBuild'); if (b) b.classList.toggle('on', on); if (!on) closeSheet(); if (scene) scene.bmSig = ''; toast(on ? '🔨 たてるモード：じめんを タップしてね' : '🔨 たてるモード おわり', 1200); }
+function setBuildMode(on) { buildMode = on; const b = $('bBuild'); if (b) b.classList.toggle('on', on); if (!on) closeSheet(); if (scene) scene.bmSig = null; toast(on ? '🔨 たてるモード：じめんを タップしてね' : '🔨 たてるモード おわり', 1200); }
 $('bBuild') && ($('bBuild').onclick = () => setBuildMode(!buildMode));
 function onMapTap(X, Y) {
   if (!S || ['lose', 'win'].includes(S.status)) return;
