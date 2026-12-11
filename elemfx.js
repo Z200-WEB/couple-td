@@ -470,6 +470,23 @@ function sinkMount(M, x, y) { const { grp, mats } = M, y0 = grp.position.y; let 
   const SN = typeof Snd !== 'undefined' ? Snd : null; SN && SN.sfx('rock_rumble', { v: .5, rate: 1.2, dur: .9 }); rockBurst(x, y, 2); smoke(x, y, 14, { c: 0xb59a7a, r: 2.2, size: 2, spd: 2.5, up: .4, life: 1.4, h: .2 });
   C.list.push(dt => { t += dt; const u = Math.min(1, t / .9); grp.position.y = y0 - 9 * u * u; grp.position.x += Math.sin(t * 60) * .03; if (Math.random() < .5) C.tShard(x + (Math.random() - .5) * 3, y + (Math.random() - .5) * 3, 0x7a5636, 2, { size: .16, spd: 2, up: 4 });
     if (u >= 1) { C.scene.remove(grp); mats.forEach(m => m.dispose()); return false; } return true; }); }
+// the 天割り sky-boulder: a craggy faceted rock with glowing gold veins (3D voronoi cracks), not spiky like 大地の怒り
+const MEFS = `varying vec3 vN; varying vec3 vV; varying vec3 vP; uniform vec3 uCol, uRim, uHot; uniform float uGlow, uA, uHeat, uClip;
+vec3 h3(vec3 p){ p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6))); return fract(sin(p) * 43758.5453); }
+float vor(vec3 p){ vec3 i = floor(p), f = fract(p); float d1 = 8., d2 = 8.; for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec3 g = vec3(float(x), float(y), float(z)), r = g + h3(i + g) - f; float d = dot(r, r); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; } return sqrt(d2) - sqrt(d1); }
+void main(){ vec3 n = normalize(vN); float d = dot(n, normalize(vec3(.4, .85, .35))); float sh = d > .45 ? 1. : d > -.05 ? .76 : .55;
+  float f = 1. - max(dot(n, normalize(vV)), 0.); vec3 c = uCol * sh + uRim * smoothstep(.55, .85, f) * uGlow; c *= mix(1., .6, smoothstep(.86, .97, f));
+  float e = vor(vP * 2.1), cr = 1. - smoothstep(.015, .075, e), halo = (1. - smoothstep(.0, .22, e)) * .35;
+  c = mix(c, uHot * (1.2 + 1.6 * uHeat), clamp(cr * uHeat + halo * uHeat * .6, 0., 1.)); gl_FragColor = vec4(c, uA); }`;
+const MEVS = `varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ vP = position; vec4 w = modelMatrix * vec4(position, 1.); vN = normalize(mat3(modelMatrix) * normal); vV = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+function meteorGeo(seed) { const g = new THREE.IcosahedronGeometry(1, 3), p = g.attributes.position, v = new THREE.Vector3(), k = [rnd(1, 3), rnd(1, 3), rnd(1, 3), rnd(0, 6), rnd(0, 6), rnd(0, 6)];
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); const n = .16 * Math.sin(v.x * k[0] * 2.3 + k[3]) * Math.sin(v.y * k[1] * 2.1 + k[4]) + .1 * Math.sin(v.z * k[2] * 3.1 + k[5] + seed) + .05 * Math.sin((v.x + v.y + v.z) * 7 + seed);
+    const fl = v.y < -.35 ? .82 + (v.y + 1) * .27 : 1; v.multiplyScalar((1 + n) * fl); p.setXYZ(i, v.x, v.y, v.z); } // a little flattened underneath so it sits in its crater
+  g.computeVertexNormals(); return g; } // non-indexed → flat faceted toon facets
+function mkMeteor() { const grp = new THREE.Group(), mat = new THREE.ShaderMaterial({ uniforms: { uCol: { value: col(0x6e5846) }, uRim: { value: col(0xffd27a) }, uHot: { value: col(0xffb43a) }, uGlow: { value: 1 }, uA: { value: 1 }, uHeat: { value: 1 }, uClip: { value: 999 } }, vertexShader: MEVS, fragmentShader: MEFS });
+  const add = (s, x, y, z, sx, sy, sz, r) => { const m = new THREE.Mesh(meteorGeo(s), mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.set(r, r * 1.7, r * .6); m.castShadow = true; grp.add(m); return m; };
+  add(1, 0, 2.3, 0, 3.4, 2.9, 3.3, .3); add(2, 2.2, 1.3, .9, 1.6, 1.4, 1.5, 1.1); add(3, -2.1, 1.2, -.7, 1.5, 1.3, 1.6, 2.2); add(4, .4, 1, -2.2, 1.3, 1.1, 1.2, .7); add(5, -.6, 4.4, .5, 1.5, 1.3, 1.4, 1.9);
+  return { grp, mats: [mat] }; }
 let RFT = null;
 function riftTex() { if (RFT) return RFT; const S = 512, mkc = () => { const cv = document.createElement('canvas'); cv.width = S; cv.height = S; return cv; };
   // a jagged lens-shaped tear (void) and branching gold cracks round it (glow)
@@ -853,9 +870,10 @@ const SPELLS = {
     });
   },
   taroten: o => { // MAX 天割り: the sky goes dark, a golden rift tears open above the enemies, a rune-lit mountain slowly pushes out of it, then SLAMS down — crater, gold fissures, spike ring — and stays as a barrier
-    const x = o.x, y = o.y, R = o.r || 4.6, T = o.dl || 1.8, GC = 0xffc94d, HC = 6, [wx, gy, wz] = WP(x, y);
+    const x = o.x, y = o.y, R = o.r || 4.6, T = o.dl || 1.8, GC = 0xffc94d, HC = 14, DZ = 3, S1 = 1.3, [wx, gy, wz] = WP(x, y);
     const SN = typeof Snd !== 'undefined' ? Snd : null, snd = (n, oo) => SN && SN.sfx(n, oo);
-    const tE = .55, tS = T - .32; // emerge from the rift / start of the slam
+    window.__pull && window.__pull(.4, 350, T * 1000 - 150, 750); // the camera pulls back so the whole drop from the sky fits on screen
+    const tE = .5, tS = T - .42; // emerge from the rift / start of the slam
     const EV = [], at = (ms, fn) => EV.push([tt + ms / 1000, fn]); let tt = 0; // one dt-driven timeline (stays in sync with hit-stop & slow-mo)
     C.list.push(dt => { tt += dt; for (let i = EV.length - 1; i >= 0; i--) if (tt >= EV[i][0]) { const f = EV[i][1]; EV.splice(i, 1); f(); } return EV.length > 0 || tt < 6; });
     if (SN) { SN.duck(T + 3.4); snd('rock_rumble', { v: .9, rate: .6, dur: T + .3 }); at(120, () => snd('exp_charge2', { v: .55, rate: .55, dur: 1.1 })); at(tS * 1000, () => snd('meteor_fall', { v: 1, rate: .7, dur: .5 })); }
@@ -870,25 +888,26 @@ const SPELLS = {
     sh.rotation.x = -PI / 2; sh.position.set(wx, gy + .08, wz); sh.renderOrder = 6; C.scene.add(sh); let ts = 0;
     C.list.push(dt => { ts += dt; const u = Math.min(1, ts / T), s = R * 1.6 * (.25 + .75 * u * u); sh.scale.set(s, s, 1); sh.material.opacity = .55 * u;
       if (ts >= T) { C.scene.remove(sh); sh.geometry.dispose(); sh.material.dispose(); return false; } return true; });
-    // 3) the rift: a camera-facing tear in the sky (dark void + gold crack glow), opening from a line
-    const rift = riftMesh(), [vo, gl] = rift.children; rift.position.set(wx, gy + HC, wz); C.scene.add(rift); let tr = 0;
-    C.list.push(dt => { tr += dt; const op = Math.min(1, tr / .35), cl = tr > T + .2 ? Math.max(0, 1 - (tr - T - .2) / .5) : 1, w = 11 * (.15 + .85 * (1 - Math.pow(1 - op, 3))), h = 6 * Math.min(1, Math.max(.04, (tr - .15) / .5)) * cl;
-      rift.scale.set(w, Math.max(.01, h), 1); vo.material.opacity = .95 * cl; gl.material.opacity = (.75 + .25 * Math.sin(tr * 30)) * cl; rift.position.x = wx + (tr < T ? (Math.random() - .5) * .12 : 0);
+    // 3) the rift: a huge camera-facing tear high in the sky (dark void + gold crack glow), opening from a line
+    const rift = riftMesh(), [vo, gl] = rift.children; rift.position.set(wx, gy + HC, wz + DZ); C.scene.add(rift); let tr = 0;
+    C.list.push(dt => { tr += dt; const op = Math.min(1, tr / .35), cl = tr > T + .2 ? Math.max(0, 1 - (tr - T - .2) / .5) : 1, w = 20 * (.15 + .85 * (1 - Math.pow(1 - op, 3))), h = 11 * Math.min(1, Math.max(.04, (tr - .15) / .5)) * cl;
+      rift.scale.set(w, Math.max(.01, h), 1); vo.material.opacity = .95 * cl; gl.material.opacity = (.75 + .25 * Math.sin(tr * 30)) * cl; rift.position.x = wx + (tr < T ? (Math.random() - .5) * .2 : 0);
       if (cl <= 0) { C.scene.remove(rift); for (const q of [vo, gl]) { q.geometry.dispose(); q.material.dispose(); } return false; } return true; });
-    at(150, () => { shk(T * 1000, .006); for (let i = 0; i < 7; i++) at(i * 190, () => skyBolt(wx + rnd(-5, 5), gy + HC + rnd(-1, 1.5), wz + rnd(-1, 1), wx + rnd(-R, R) * 1.2, gy, wz + rnd(-R, R) * 1.2)); });
+    at(150, () => { shk(T * 1000, .006); for (let i = 0; i < 7; i++) at(i * 190, () => skyBolt(wx + rnd(-8, 8), gy + HC + rnd(-2, 2), wz + DZ + rnd(-1, 1), wx + rnd(-R, R) * 1.2, gy, wz + rnd(-R, R) * 1.2)); });
     for (let i = 0; i < 5; i++) at(200 + i * 280, () => { const a = Math.random() * 6.283, r = R * Math.random() * .9; beamPillar(x + Math.cos(a) * r, y + Math.sin(a) * r, .12, HC, GC, .5, { a: .55, k: 1.1 }); });
     // rock crumbs pour out of the rift while it opens
-    let tc = 0, acc = 0; C.list.push(dt => { tc += dt; acc += dt; while (acc > .06) { acc -= .06; C.tShard(x + rnd(-2.5, 2.5), y + rnd(-.6, .6), 0x6e5440, 1, { size: .2, spd: .6, up: -2, y0: HC }); } return tc < tS; });
-    // 4) the mountain itself: clipped at the rift so it truly comes OUT of the sky, gold rune-glow, then a slam
-    const M = mkMount(true), { grp, mats } = M, S1 = 1.65; grp.position.set(wx, gy + HC, wz + .5); grp.scale.setScalar(.001); C.scene.add(grp);
+    let tc = 0, acc = 0; C.list.push(dt => { tc += dt; acc += dt; while (acc > .04) { acc -= .04; C.tShard(x + rnd(-4, 4), y + DZ / 2 + rnd(-.8, .8), 0x6e5440, 1, { size: .26, spd: .6, up: -2, y0: HC }); } return tc < tS; });
+    // 4) the sky-boulder: grows out of the rift (rune veins blazing gold), then drops the whole way down and SLAMS
+    const M = mkMeteor(), { grp, mats } = M, mat = mats[0]; grp.scale.setScalar(.001); C.scene.add(grp);
+    const P0 = [wx, gy + HC - .5, wz + DZ], P1 = [wx, gy + HC - 3, wz + DZ * .92];
     let tm = 0, landed = false, acc2 = 0;
-    C.list.push(dt => { tm += dt; let by = gy + HC - 1.5, sc = .001;
-      if (tm >= tE && tm < tS) { const u = (tm - tE) / (tS - tE), e = 1 - Math.pow(1 - u, 3); sc = S1 * (.12 + .38 * e); by = gy + HC - 1.2 - sc * 2.2; grp.rotation.z = Math.sin(tm * 35) * .015; grp.rotation.y = .4 * (1 - e); } // pushes out of the rift (grows toward us)
-      else if (tm >= tS) { const u = Math.min(1, (tm - tS) / (T - tS)), e = u * u * u; sc = S1 * (.5 + .5 * u); const b0 = gy + HC - 1.2 - S1 * .5 * 2.2; by = b0 + (gy - b0) * e; grp.rotation.set(0, 0, 0);
-        acc2 += dt; while (acc2 > .02) { acc2 -= .02; const hh = by - gy; flames(x + rnd(-1.5, 1.5), y + rnd(-1, 1), 3, { r: 1.2, h: hh + 1, hr: 2, size: 2.2, up: 2.5, spr: .8, life: .45, c1: 0xff5a1a, c2: 0xffc94d }); smoke(x + rnd(-2, 2), y, 1, { c: 0x4a3c34, r: 1.4, size: 2.6, spd: .2, up: 2, life: .9, h: hh + 3 }); } }
-      grp.scale.setScalar(sc); grp.position.set(wx, by, wz + .5 * (1 - Math.min(1, Math.max(0, (tm - tS) / (T - tS)))));
-      const gl2 = tm < tS ? 1.1 + .6 * Math.sin(tm * 12) : 2; mats.forEach(m => { m.uniforms.uGlow.value = gl2; });
-      if (tm >= T && !landed) { landed = true; grp.position.set(wx, gy, wz); grp.scale.setScalar(S1); DROPMT.push({ x, y, grp, mats });
+    C.list.push(dt => { tm += dt; let p = P0, sc = .001;
+      if (tm >= tE && tm < tS) { const u = (tm - tE) / (tS - tE), e = 1 - Math.pow(1 - u, 3); sc = S1 * (.1 + .35 * e); p = [P0[0], P0[1] + (P1[1] - P0[1]) * e - sc * 2.5, P0[2] + (P1[2] - P0[2]) * e]; grp.rotation.set(Math.sin(tm * 30) * .02, tm * .6, 0); mat.uniforms.uHeat.value = .6 + .4 * Math.sin(tm * 14); }
+      else if (tm >= tS) { const u = Math.min(1, (tm - tS) / (T - tS)), e = u * u * u; sc = S1 * (.45 + .55 * u); const b0 = P1[1] - S1 * .45 * 2.5; p = [P1[0], b0 + (gy - b0) * e, P1[2] + (wz - P1[2]) * e]; grp.rotation.x = -(1 - u) * .5; grp.rotation.y += dt * 2; mat.uniforms.uHeat.value = 1.3;
+        acc2 += dt; while (acc2 > .016) { acc2 -= .016; const px = p[0] / 2, py = p[2] / 2, hh = p[1] - C.ground(px, py); flames(px + rnd(-1.2, 1.2), py + rnd(-1, 1), 4, { r: 1.4, h: hh + 2.5, hr: 2.5, size: 2.6, up: 3, spr: .8, life: .5, c1: 0xff5a1a, c2: 0xffc94d }); smoke(px + rnd(-1.5, 1.5), py, 2, { c: 0x4a3c34, r: 1.6, size: 3, spd: .2, up: 2.4, life: 1, h: hh + 4 }); } }
+      grp.scale.setScalar(sc); grp.position.set(p[0], p[1], p[2]);
+      if (tm >= T && !landed) { landed = true; grp.position.set(wx, gy - .35 * S1, wz); grp.rotation.set(0, grp.rotation.y, 0); grp.scale.setScalar(S1); DROPMT.push({ x, y, grp, mats });
+        let th = 0; C.list.push(dt2 => { th += dt2; mat.uniforms.uHeat.value = Math.max(.25, 1.3 - th * .5); return th < 2; }); // the veins cool to a soft glow
         at(700, () => { const i = DROPMT.findIndex(d => d.grp === grp); if (i >= 0) { DROPMT.splice(i, 1); sinkMount(M, x, y); } }); // no road cell to hold it (no barrier) → it crumbles away
         return false; } return true; });
     at(tS * 1000, () => { C.lines && C.lines(520, { col: '255,214,140', n: 60 }); kick(.8); });
@@ -900,10 +919,11 @@ const SPELLS = {
       C.tRing(x, y, 0xfff0c0, R * 1.6, { life: .5, k: 1.2 }); dome(x, y, R * 1.6, 0xffb84d, .35, { a: .3 });
       rockBurst(x, y, 4); C.tShard(x, y, 0x7a5636, 40, { size: .3, spd: 9, up: 12 }); flames(x, y, 50, { r: R * .6, size: 1.8, up: 1.6, spr: 4, life: .9, c1: 0xff5a1a, c2: 0xffc94d });
       smoke(x, y, 36, { c: 0xb59a7a, r: R * .7, size: 3, spd: 7, up: .4, life: 1.8, h: .3 }); // the dust wall racing outward
-      for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 + rnd(-.2, .2); crack(x, y, a, R * rnd(1.1, 1.7), .25, .22, 0xffb84d, 3.2, R * .45); } // molten gold fissures
+      const cra = new THREE.Mesh(new THREE.CircleGeometry(R * 2.1, 48), new THREE.MeshBasicMaterial({ color: 0x1a120c, transparent: true, opacity: .6, depthWrite: false })); cra.rotation.x = -PI / 2; cra.position.set(wx, gy + .06, wz); cra.renderOrder = 5; C.scene.add(cra); let tcr = 0; // the scorched crater
+      C.list.push(dt => { tcr += dt; cra.material.opacity = .6 * Math.max(0, 1 - Math.max(0, tcr - 2.5) / 1.5); if (tcr > 4) { C.scene.remove(cra); cra.geometry.dispose(); cra.material.dispose(); return false; } return true; });
+      for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + rnd(-.15, .15), r = R * rnd(.8, 1.1); rockBurst(x + Math.cos(a) * r, y + Math.sin(a) * r, rnd(1.2, 1.8)); } // the crater rim blown outward
       beamPillar(x, y, R * .45, 16, GC, .6, { a: .55, k: 1.1 });
-      const pc = []; for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283, r = R * (.85 + Math.random() * .4); pc.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, delay: .04 + r * .02, h: 2.2 + Math.random() * 1.6, s: 1.5 + Math.random() * .6 }); }
-      spikes(pc, 'spike', 0x8b5e34, 0xffc078, { glow: .6, hold: 1.5, tilt: .9, onPop: p => C.tShard(p.x, p.y, 0x7a5636, 3, { size: .14, spd: 3, up: 6 }) });
+      C.tShard(x, y, 0x5a4636, 30, { size: .45, spd: 11, up: 9 }); // big boulder chunks flung out
       at(((o.pet || 2.4) - .2) * 1000, () => { snd('rock_spike', { v: 1, rate: .75 }); kick(1.1); shk(380, .016); for (let i = 0; i < 14; i++) { const a = Math.random() * 6.283, r = R * Math.sqrt(Math.random()) * 1.1; rockBurst(x + Math.cos(a) * r, y + Math.sin(a) * r, 1.2); } shock(x, y, R * 1.3, { c1: 0xffffff, c2: 0xd9c8b0, c3: 0x8b6a4e, dur: .5 }); });
     });
   },
@@ -912,8 +932,8 @@ const SPELLS = {
     if (o.drop) { // 天割り: adopt the mountain that just fell nearby; the game can be a little ahead of the VFX (slow-mo, lag), so wait for it to land (≤2.5 s), else place one
       let tw = 0; const take = () => { let bi = -1, bd = 3.5; DROPMT.forEach((d, i) => { const dd = Math.hypot(d.x - o.x, d.y - o.y); if (dd < bd) { bd = dd; bi = i; } }); return bi >= 0 ? DROPMT.splice(bi, 1)[0] : null; };
       const adopt = M => { const { grp, mats } = M, p0 = grp.position.clone(); MTS[o.id] = { grp, mats, x: o.x, y: o.y }; let t = 0;
-        C.list.push(dt => { t += dt; const u = Math.min(1, t / .25); if (!MTS[o.id] || MTS[o.id].grp !== grp) return false; grp.position.set(p0.x + (wx - p0.x) * u, gy, p0.z + (wz - p0.z) * u); const g = 1.8 - 1.4 * Math.min(1, t / 2.5); mats.forEach(m => { m.uniforms.uGlow.value = g; m.uniforms.uClip.value = 999; }); return t < 2.5; }); };
-      C.list.push(dt => { tw += dt; const M = take(); if (M) { adopt(M); return false; } if (tw > 2.5) { const m = mkMount(true); m.grp.position.set(wx, gy, wz); m.grp.scale.setScalar(1.65); C.scene.add(m.grp); adopt(m); return false; } return true; });
+        C.list.push(dt => { t += dt; const u = Math.min(1, t / .25); if (!MTS[o.id] || MTS[o.id].grp !== grp) return false; grp.position.set(p0.x + (wx - p0.x) * u, p0.y, p0.z + (wz - p0.z) * u); const g = 1.8 - 1.4 * Math.min(1, t / 2.5); mats.forEach(m => { m.uniforms.uGlow.value = g; m.uniforms.uClip.value = 999; }); return t < 2.5; }); };
+      C.list.push(dt => { tw += dt; const M = take(); if (M) { adopt(M); return false; } if (tw > 2.5) { const m = mkMeteor(); m.grp.position.set(wx, gy - .45, wz); m.grp.scale.setScalar(1.3); m.mats[0].uniforms.uHeat.value = .25; C.scene.add(m.grp); adopt(m); return false; } return true; });
       return; }
     const { grp, mats } = mkMount(false); grp.scale.setScalar(1.65); grp.position.set(wx, gy - 14, wz); C.scene.add(grp); MTS[o.id] = { grp, mats, x: o.x, y: o.y };
     const SN = typeof Snd !== 'undefined' ? Snd : null; SN && SN.sfx('rock_boom', { v: 1, rate: .7 });

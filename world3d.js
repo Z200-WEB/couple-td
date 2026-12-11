@@ -8,7 +8,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { vfxInit, vfx, vfxUpdate, vfxGround } from './vfx3d.js?v=49';
+import { vfxInit, vfx, vfxUpdate, vfxGround } from './vfx3d.js?v=50';
 import * as U from './units3d.js?v=40';
 
 const V = '?v=22';
@@ -381,7 +381,11 @@ function impactInit(el, cv) {
   // speed lines: white streaks rushing in from the screen edges
   window.__lines = (ms = 600, o = {}) => { LINES = { t0: performance.now(), ms, n: o.n || 46, col: o.col || '255,255,255', a: o.a ?? .85 }; LCV.style.display = 'block'; };
 }
-function punchK() { if (!PUNCH) return 1; const u = (performance.now() - PUNCH.t0) / PUNCH.ms; if (u >= 1) { PUNCH = null; return 1; } const e = u < .18 ? u / .18 : 1 - (u - .18) / .82; return 1 + PUNCH.k * e * e; }
+let PULL = null; // cinematic camera pull-back for ultimates: ease out, hold, ease back
+window.__pull = (k = .3, a = 300, h = 1000, o = 500) => { PULL = { k, a, h, o, t0: performance.now() }; };
+function pullK() { if (!PULL) return 1; const t = performance.now() - PULL.t0, { k, a, h, o } = PULL; if (t >= a + h + o) { PULL = null; return 1; } const s = x => x * x * (3 - 2 * x), e = t < a ? s(t / a) : t < a + h ? 1 : s(1 - (t - a - h) / o); return 1 / (1 + k * e); }
+function punchK() { return punchK0() * pullK(); }
+function punchK0() { if (!PUNCH) return 1; const u = (performance.now() - PUNCH.t0) / PUNCH.ms; if (u >= 1) { PUNCH = null; return 1; } const e = u < .18 ? u / .18 : 1 - (u - .18) / .82; return 1 + PUNCH.k * e * e; }
 function drawLines() {
   if (!LINES) return; const u = (performance.now() - LINES.t0) / LINES.ms; const W = LCV.clientWidth, H = LCV.clientHeight;
   if (u >= 1) { LINES = null; LCX.clearRect(0, 0, LCV.width, LCV.height); LCV.style.display = 'none'; return; }

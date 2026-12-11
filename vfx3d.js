@@ -1,6 +1,6 @@
 // ===== 3D spell VFX: ground magic circles, light pillars, particles, meteors, ice shards, lightning, beams, vortex =====
 import * as THREE from 'three';
-import { elemInit, elemUpdate, elemCast } from './elemfx.js?v=31';
+import { elemInit, elemUpdate, elemCast } from './elemfx.js?v=32';
 const AB = THREE.AdditiveBlending;
 let scene, camera, renderer, ground = () => 0, list = [];
 const TX = {};
