@@ -8,7 +8,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { vfxInit, vfx, vfxUpdate, vfxGround } from './vfx3d.js?v=43';
+import { vfxInit, vfx, vfxUpdate, vfxGround } from './vfx3d.js?v=44';
 import * as U from './units3d.js?v=39';
 
 const V = '?v=22';
@@ -315,7 +315,7 @@ function init(el) {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   const cv = renderer.domElement; cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:0';
-  el.prepend(cv);
+  el.prepend(cv); impactInit(el, cv);
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; console.warn('3D context lost'); }, false);
   cv.addEventListener('webglcontextrestored', () => { lost = false; holder = null; if (lastMap) build(lastMap, lastTheme).catch(() => {}); }, false);
   scene = new THREE.Scene();
@@ -369,12 +369,35 @@ function resize(el) {
   renderer.setPixelRatio(targetPR(w, h)); renderer.setSize(w, h, false); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); const pr = renderer.getPixelRatio(); tilt.uniforms.uRes.value.set(w * pr, h * pr);
   bloom.resolution.set(w * pr / 2, h * pr / 2);
 }
+// ===== IMPACT KIT: hit stop, impact frame, camera punch, anime speed lines (used by the big spells) =====
+let PUNCH = null, LINES = null, LCV = null, LCX = null;
+function impactInit(el, cv) {
+  LCV = document.createElement('canvas'); LCV.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;display:none'; el.appendChild(LCV); LCX = LCV.getContext('2d');
+  // hit stop: the world freezes for a beat (sim + vfx), then carries on
+  window.__hitStop = ms => { window.__hsUntil = Math.max(window.__hsUntil || 0, performance.now() + ms); };
+  // impact frame: the 3D view flips to stark inverted black & white for a couple of frames, then a short high-contrast tail
+  window.__impact = (ms = 70) => { cv.style.filter = 'grayscale(1) invert(1) contrast(3)'; setTimeout(() => { cv.style.filter = 'grayscale(1) contrast(2.2) brightness(1.15)'; setTimeout(() => { cv.style.filter = ''; }, ms * .7); }, ms); };
+  // camera punch: a quick zoom-in kick that eases back out
+  window.__punch = (k = .08, ms = 260) => { PUNCH = { k, t0: performance.now(), ms }; };
+  // speed lines: white streaks rushing in from the screen edges
+  window.__lines = (ms = 600, o = {}) => { LINES = { t0: performance.now(), ms, n: o.n || 46, col: o.col || '255,255,255', a: o.a ?? .85 }; LCV.style.display = 'block'; };
+}
+function punchK() { if (!PUNCH) return 1; const u = (performance.now() - PUNCH.t0) / PUNCH.ms; if (u >= 1) { PUNCH = null; return 1; } const e = u < .18 ? u / .18 : 1 - (u - .18) / .82; return 1 + PUNCH.k * e * e; }
+function drawLines() {
+  if (!LINES) return; const u = (performance.now() - LINES.t0) / LINES.ms; const W = LCV.clientWidth, H = LCV.clientHeight;
+  if (u >= 1) { LINES = null; LCX.clearRect(0, 0, LCV.width, LCV.height); LCV.style.display = 'none'; return; }
+  if (LCV.width !== W || LCV.height !== H) { LCV.width = W; LCV.height = H; }
+  LCX.clearRect(0, 0, W, H); const cx = W / 2, cy = H / 2, R = Math.hypot(cx, cy), env = u < .15 ? u / .15 : 1 - (u - .15) / .85;
+  for (let i = 0; i < LINES.n; i++) { const a = Math.random() * Math.PI * 2, r0 = R * (.5 + Math.random() * .25), w = 1 + Math.random() * 4;
+    const ca = Math.cos(a), sa = Math.sin(a); LCX.fillStyle = `rgba(${LINES.col},${LINES.a * env * (.4 + Math.random() * .6)})`;
+    LCX.beginPath(); LCX.moveTo(cx + ca * R * 1.1 - sa * w * 3, cy + sa * R * 1.1 + ca * w * 3); LCX.lineTo(cx + ca * R * 1.1 + sa * w * 3, cy + sa * R * 1.1 - ca * w * 3); LCX.lineTo(cx + ca * r0, cy + sa * r0); LCX.fill(); }
+}
 // view = { cx, cy, w, h } in Phaser logical pixels
 function render(view, dt) {
   if (!renderer || !MAP) return;
   uTime.value = (uTime.value + dt) % 600; if (lost) return;
   const PPU = MAP.ppu, tx = (view.cx - MAP.w / 2) / PPU + MAP.cx, tz = MAP.cz + (view.cy - MAP.h / 2) / PPU / SN;
-  const hw = view.w / PPU / 2, hh = view.h / PPU / 2;
+  const pk = punchK(), hw = view.w / PPU / 2 / pk, hh = view.h / PPU / 2 / pk; drawLines();
   camera.left = -hw; camera.right = hw; camera.top = hh; camera.bottom = -hh; camera.updateProjectionMatrix();
   camera.position.set(tx, Math.sin(EL) * 60, tz + Math.cos(EL) * 60); camera.lookAt(tx, 0, tz);
   // shadow camera follows the view

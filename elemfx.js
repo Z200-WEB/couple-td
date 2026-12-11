@@ -347,6 +347,9 @@ function darkBurst(x, y, s = 1) { smoke(x, y, Math.round(8 * s), { c: 0x2b1640, 
 function windBurst(x, y, s = 1) { shapes(x, y, Math.round(12 * s), [PAL.wind.b, 0xb2f2bb, 0x8ce99a], 2, { r: .5 * s, h: .4, hr: .6, spd: 4 * s, vy: 1.6, grav: .4, life: 1, size: .2 }); C.tRing(x, y, PAL.wind.a, 1.1 * s, { life: .3, k: .8 }); smoke(x, y, Math.round(3 * s), { c: 0xe6fcf5, size: .6, h: .3, up: .3, life: .6 }); }
 const lineDo = (x1, y1, x2, y2, n, fn) => { for (let i = 0; i <= n; i++) { const u = i / n; fn(x1 + (x2 - x1) * u, y1 + (y2 - y1) * u, i, u); } };
 const shk = (ms, k) => C.shake && C.shake(ms, k);
+// impact kit: hit stop + impact frame + camera punch (s = strength 0..1.5)
+const bigHit = (s = 1, frame = 1) => { C.hitStop && C.hitStop(Math.round(70 + 60 * s)); if (frame) C.impact && C.impact(55 + 25 * s); C.punch && C.punch(.05 + .06 * s, 260 + 120 * s); };
+const kick = s => { C.punch && C.punch(.02 + .03 * s, 200); };
 
 // ---------------------------------------------------------------- MASTER SHADER mesh VFX (anime/Genshin style) ----
 // One unlit shader on simple shapes (crescent / open cylinder / ground ring / sphere / cone).
@@ -465,7 +468,7 @@ const SPELLS = {
     later(Math.max(0, T - .28) * 1000, () => { snd('exp_beam', { v: mx ? .8 : .5, rate: mx ? 1 : 1.2 }); beamPillar(x, y, .16 * S, (mx ? 16 : 6), 0xffe0e0, .5, { a: .95, k: 1.25 }); beamPillar(x, y, .4 * S, (mx ? 16 : 6), 0xff2a3a, .55, { a: .6 }); if (mx) shk(400, .004); });
     later(T * 1000, () => {
       shk(mx ? 750 : 200 + lv * 80, mx ? .026 : .006 + lv * .003);
-      snd('exp_boom', { v: mx ? 1 : .45 + lv * .1, rate: mx ? 1 : 1.35 - lv * .08 }); if (mx) snd('exp_fire', { v: .3, delay: .35 });
+      snd('exp_boom', { v: mx ? 1 : .45 + lv * .1, rate: mx ? 1 : 1.35 - lv * .08 }); if (mx) bigHit(1.4); else if (lv >= 3) bigHit(.3, 0); else kick(lv * .4); if (mx) snd('exp_fire', { v: .3, delay: .35 });
       for (let i = 0; i < NC; i++) motes(x, y, mx ? 14 : 6, [0xff3355, 0xffd0d8], { r: R * .5, h: 1.4 + i, hr: .3, spd: 3, up: 1, grav: 2, life: .6, size: .22 }); // the circles shatter
       // 1) hot core + toon star
       orb(x, y, R * .4 * (mx ? 1.1 : .9), { h: .6, dur: mx ? .45 : .3, in: .02, out: .25, base: .02, c1: 0xffffff, c2: 0xffd6c9, c3: 0xff5a3a, grow: u => .25 + 1.2 * (1 - Math.pow(1 - u, 3)) });
@@ -525,7 +528,7 @@ const SPELLS = {
     for (let i = 0; i < Math.round(T / .07); i++) later(i * 70, () => motes(hx, hy, mx ? 5 : 3, [0xffe0c0, 0xff8a4a], { r: CR * 2.2, h: .1, hr: CH[2], in: 1, spd: 1.6, up: .6, life: .4, size: .16 }));
     // FIRE
     later(T * 1000, () => {
-      snd('blast_roar', { v: mx ? 1 : .55 + lv * .1, rate: mx ? .95 : 1.15, dur: BT + .1 });
+      snd('blast_roar', { v: mx ? 1 : .55 + lv * .1, rate: mx ? .95 : 1.15, dur: BT + .1 }); if (mx) { bigHit(1); C.lines && C.lines(700); } else kick(lv * .35);
       // each layer sits in a group aimed down the line, so the mesh itself can spin around the beam's own axis (reads as a round, 3D tube)
       const layer = (rad, dur, cc, add, base, spin, scr) => { const m = mfx('flare', { mode: 1, x: sx, y: sy, h: h0, s: 1, sx: rad, sz: rad, sy: lenB, yaw, pitch: pB, dur, in: .02, out: .84, ns: [5, 5], scroll: scr, base, add, c1: cc[0], c2: cc[1], c3: cc[2], grow: u => { const p = 1 + .1 * Math.sin(u * 70); return [p, Math.min(1, u * (dur / .09)), p]; } });
         const g = new THREE.Group(); g.position.copy(m.position); g.rotation.order = 'YXZ'; g.rotation.copy(m.rotation); C.scene.add(g); g.add(m); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0);
@@ -617,7 +620,7 @@ const SPELLS = {
     if (mx) { for (let i = 0; i < 10; i++) later(i * (T + DUR) * 80, () => { const [cx, cy] = at(i * (T + DUR) * .08 - T); smoke(cx, cy, 6, { c: 0x3a4250, r: R * 1.1, size: 3.2, spd: 1.6, up: .1, life: 2.4, h: H - 1 }); }); }
     // GO
     later(T * 1000, () => {
-      snd('wind_roar', { v: mx ? 1 : .55 + lv * .1, rate: mx ? .9 : 1.15, dur: DUR + .1 });
+      snd('wind_roar', { v: mx ? 1 : .55 + lv * .1, rate: mx ? .9 : 1.15, dur: DUR + .1 }); if (mx) kick(1.3); else kick(lv * .3);
       shk(mx ? 450 : 160, mx ? .02 : .006);
       const GT = mx ? 1.8 : .5 + lv * .2, gro = tt => { const u = Math.min(1, tt / GT); return u * u * (3 - 2 * u); }; // grows from small to full over GT seconds
       const follow = k => { const [px, py] = at(k * DUR); return [px, py, 0]; };
@@ -643,7 +646,7 @@ const SPELLS = {
       if (mx) for (let i = 0; i < 14; i++) later(150 + i * DUR * 1000 / 15, () => { const [cx, cy] = at(.15 + i * DUR / 15); bolt3(cx, cy, H, R); if (i % 3 === 0) snd('exp_ting', { v: .15, rate: .6 }); });
       // end: the funnel bursts and flings everything out
       later(DUR * 1000, () => { const [ex, ey] = at(DUR); windBurst(ex, ey, mx ? 3.2 : 1 + lv * .3); shock(ex, ey, R * (mx ? 2.4 : 1.8), { el: 'wind', dur: .7 }); C.tRing(ex, ey, 0xffffff, R * 2.2, { life: .5, k: 1 });
-        smoke(ex, ey, mx ? 18 : 6, { c: 0xc2b694, r: R * 1.4, size: mx ? 2.4 : 1.2, spd: mx ? 5 : 3, up: .6, life: 1.3, h: .2 }); shk(mx ? 400 : 140, mx ? .02 : .006); snd('wind_boom', { v: mx ? 1 : .55 }); });
+        smoke(ex, ey, mx ? 18 : 6, { c: 0xc2b694, r: R * 1.4, size: mx ? 2.4 : 1.2, spd: mx ? 5 : 3, up: .6, life: 1.3, h: .2 }); shk(mx ? 400 : 140, mx ? .02 : .006); snd('wind_boom', { v: mx ? 1 : .55 }); if (mx) bigHit(1.1); else kick(lv * .4); });
     });
   },
   mike6: o => { // WIND BLADE: a wind circle under Mike while a crescent of wind forms at his side, then ONE fast 3D blade tears down the line (bigger each level). MAX "千の風刃": blades whirl around Mike, a giant blade, a fan of a thousand little ones, an X burst at the end
@@ -676,7 +679,7 @@ const SPELLS = {
           streak(px, py, hh, yaw, sc * 2.5, sc * .6, sc * 1.4, Math.random() < .5 ? 0xffffff : 0x96f2d7); if (i % 2 === 0) shapes(px, py, mx ? 4 : 2, [0x8ce99a, 0x51cf66, 0xc9a86a], 2, { r: sc * .4, h: .1, hr: .3, spd: 3, out: 1, vy: 2.2, grav: .5, life: .7, size: .14 }); }); }
       };
       if (!mx) {
-      const sc = .6 + W * .55, hh = .8;
+      const sc = .6 + W * .55, hh = .8; kick(lv * .3);
       blade(yaw, LEN, sc, FT, hh, 1);
       const [mxw, , mzw] = WP(hx + ux * LEN / 2, hy + uy * LEN / 2), cut = flatBand([mxw, C.ground(hx + ux * LEN / 2, hy + uy * LEN / 2) + .06, mzw], yaw, LEN * 2, .3, 0xd8fff0); let ct = 0;
       C.list.push(dt => { ct += dt; const u = ct / (FT + .9), q = Math.min(1, ct / FT), [cx2, , cz2] = WP(hx + ux * LEN * q / 2, hy + uy * LEN * q / 2); cut.scale.y = Math.max(.001, q); cut.position.set(cx2, cut.position.y, cz2); cut.material.opacity = .8 * (1 - Math.max(0, (u - .4) / .6)); if (u >= 1) { C.scene.remove(cut); cut.material.dispose(); cut.geometry.dispose(); return false; } return true; });
@@ -694,7 +697,7 @@ const SPELLS = {
           smoke(px, py, 3, { c: 0xc8bfa4, r: W * .45, size: 1.4, spd: 3.2, up: .4, life: 1.2, h: .1 }); });
         mfx('cyl', { x: hx, y: hy, h: 1, s: 1, sx: W * .55, sz: W * .55, sy: LEN * 2, yaw, pitch: PI / 2, dur: DT + .45, in: .02, out: .3, ns: [4, 6], scroll: [3, -18], add: 1, a: .8, base: .15, c1: 0xffffff, c2: 0x96f2d7, c3: 0x12b886,
           grow: u => { const g = Math.min(1, u * (DT + .45) / DT); return [1 - u * .7, g, 1 - u * .7]; } }); // wind tunnel
-        snd('wb_swing', { v: 1, rate: .7 }); later(60, () => snd('wind_boom', { v: .5, rate: 1.6 })); shk(160, .012);
+        snd('wb_swing', { v: 1, rate: .7 }); later(60, () => snd('wind_boom', { v: .5, rate: 1.6 })); shk(160, .012); kick(1.2); C.lines && C.lines(450, { n: 60 });
         // a torn trench of light scored down the line + shock rings along it
         const [mxw, , mzw] = WP(hx + ux * LEN / 2, hy + uy * LEN / 2), gy0 = C.ground(hx + ux * LEN / 2, hy + uy * LEN / 2), trench = flatBand([mxw, gy0 + .06, mzw], yaw, LEN * 2, W * .9, 0xd8fff0); let tt = 0;
         C.list.push(dt => { tt += dt; const q = Math.min(1, tt / DT), [cx2, , cz2] = WP(hx + ux * LEN * q / 2, hy + uy * LEN * q / 2); trench.scale.y = Math.max(.001, q); trench.position.set(cx2, trench.position.y, cz2);
@@ -708,12 +711,12 @@ const SPELLS = {
             slash(px, py, a, { s: .8 + Math.random() * .7, h: .5 + Math.random() * .6, tilt: 1 + Math.random() * .4, dur: .26, sweep: .5, out: .4, el: 'wind', c1: 0xffffff, c2: 0xb2f2bb, c3: 0x12b886, core: 0xffffff, core2: 0x63e6be });
             if (i % 2 === 0) slash(px, py, a + 1.4, { s: .7 + Math.random() * .5, h: .6, tilt: 1.1, dur: .24, sweep: .5, out: .4, el: 'wind', c1: 0xffffff, c2: 0xb2f2bb, c3: 0x12b886, core: 0xffffff, core2: 0x63e6be });
             groundCut(px, py, a, 1 + Math.random() * 1.4, 3.2); if (i % 4 === 0) snd('wb_slice', { v: .35, rate: .8 + Math.random() * .6 }); }));
-          shk(220, .016);
+          shk(220, .016); bigHit(1.2);
           // the whole line bursts
           later(550, () => { mfx('cyl', { x: hx, y: hy, h: .8, s: 1, sx: W * .75, sz: W * .75, sy: LEN * 2, yaw, pitch: PI / 2, dur: .45, in: .02, out: .25, ns: [6, 4], scroll: [6, -10], add: 1, base: .1, c1: 0xffffff, c2: 0xe6fff6, c3: 0x63e6be, grow: u => [1 + u * .8, 1, 1 + u * .8] });
             for (let i = 0; i <= 5; i++) later(i * 40, () => { const [px, py] = path(i / 5); windBurst(px, py, 2); shock(px, py, W * .9, { el: 'wind', dur: .55 }); smoke(px, py, 6, { c: 0xc8d8cc, r: W * .6, size: 1.8, spd: 4.5, up: .6, life: 1.2, h: .2 }); });
             for (const r of [.78, -.78]) slash(o.x2, o.y2, yaw + r, { s: W * 1.5, h: 1.2, tilt: 1.1, dur: .45, sweep: .25, out: .5, el: 'wind', c1: 0xffffff, c2: 0x63e6be, c3: 0x087f5b, core: 0xffffff, core2: 0x96f2d7 });
-            shk(520, .026); snd('wind_boom', { v: 1, rate: 1 }); snd('wb_swing', { v: .7, rate: .6 }); });
+            shk(520, .026); bigHit(.8, 0); snd('wind_boom', { v: 1, rate: 1 }); snd('wb_swing', { v: .7, rate: .6 }); });
         });
       }
     });
@@ -758,6 +761,6 @@ const SPELLS = {
 };
 export function elemInit(ctx) { C = ctx; BN = new Bill(2400, false); BA = new Bill(1600, true); }
 export function elemUpdate(dt) { if (!BN) return; T += dt; BN.update(T); BA.update(T); }
-export function elemCast(o) { const k = o.h + o.s, f = (o.dev && SPELLS[k + 'x']) || SPELLS[k]; if (f) f(o); }
+export function elemCast(o) { const k = o.h + o.s, f = (o.dev && SPELLS[k + 'x']) || SPELLS[k]; if (f) { if ((o.lv || 1) >= 4 && C.lines) C.lines(900); f(o); } }
 window.__EFX = { rune: (...a) => rune(...a), skyDisc: (...a) => skyDisc(...a), magicCircle: (...a) => magicCircle(...a) };
 export const ELEM_FX = { rune, fireBurst, iceBurst, rockBurst, lightBurst, darkBurst, windBurst, flames, motes };

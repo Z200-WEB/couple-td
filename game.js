@@ -1925,7 +1925,7 @@ class Main extends Phaser.Scene {
     }
       if (S.status !== 'wave') { for (const h of S.heroes) h.atkT = 0; for (const c of S.clones) c.atkT = 0; } // attacks never linger between waves
   if (isAuth() && S.status === 'build') { stepTroops(dt); teamStep(dt); }
-  if (isAuth() && S.status === 'wave') { let left = dt * S.speed; while (left > 0) { const s = Math.min(.05, left); step(s); left -= s; if (S.status !== 'wave') break; } }
+  if (isAuth() && S.status === 'wave' && !(performance.now() < (window.__hsUntil || 0))) { let left = dt * S.speed; while (left > 0) { const s = Math.min(.05, left); step(s); left -= s; if (S.status !== 'wave') break; } }
     if (role === 'host') { this.netT -= dt; if (this.netT <= 0) { this.netT = .1; send(snapshot()); } }
     else if (role === 'solo') fxq.length = 0;
     this.barG.clear();
