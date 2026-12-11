@@ -17,7 +17,14 @@ const Snd = (() => {
   }
   // ---- real recorded SFX (Kenney RPG Audio, CC0) layered over the synth ----
   const SMP = {}, SFILES = ['metalLatch','drawKnife2','handleCoins','handleCoins2','chop','dropLeather','doorClose_2','bookFlip2','cloth1','knifeSlice','metalClick','creak1'];
-  function loadSamples() { SFILES.forEach(n => fetch('sfx/' + n + '.mp3').then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(buf => { SMP[n] = buf; }).catch(() => {})); }
+  // ---- ultimate spell layers (generated for this game): loud, on their own bus so other sfx can duck under them ----
+  const UFILES = ['exp_ting', 'exp_charge', 'exp_beam', 'exp_boom', 'exp_fire']; let ultBus = null, duckT = 0;
+  function sfx(n, o = {}) {
+    if (!ac || muted || !SMP[n]) return; if (!ultBus) { ultBus = ac.createGain(); ultBus.gain.value = .9; ultBus.connect(master); }
+    const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = SMP[n]; s.playbackRate.value = o.rate || 1; g.gain.value = o.v ?? .8; s.connect(g); g.connect(ultBus); s.start(ac.currentTime + (o.delay || 0));
+  }
+  function duck(sec) { if (!ac) return; const t = ac.currentTime; sfxBus.gain.cancelScheduledValues(t); sfxBus.gain.setTargetAtTime(.18, t, .08); sfxBus.gain.setTargetAtTime(.55, t + sec, .4); }
+  function loadSamples() { UFILES.forEach(n => fetch('sfx/' + n + '.mp3?v=1').then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(buf => { SMP[n] = buf; }).catch(() => {})); SFILES.forEach(n => fetch('sfx/' + n + '.mp3').then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(buf => { SMP[n] = buf; }).catch(() => {})); }
   function smp(n, v = .5, rate = 1, delay = 0) {
     if (!ac || !SMP[n]) return; const s = ac.createBufferSource(), g = ac.createGain();
     s.buffer = SMP[n]; s.playbackRate.value = rate * (.94 + Math.random() * .12); g.gain.value = v; s.connect(g); g.connect(sfxBus); s.start(ac.currentTime + delay);
@@ -138,5 +145,5 @@ const Snd = (() => {
   function setMuted(m) { muted = m; try { localStorage.setItem('ctd-mute', m ? '1' : '0'); } catch (e) {} if (master) master.gain.value = m ? 0 : 1; }
   document.addEventListener('pointerdown', init, { passive: true });
   document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) ac.suspend(); else ac.resume(); });
-  return { play, init, setMuted, setSong, setIntensity, get muted() { return muted; } };
+  return { play, sfx, duck, init, setMuted, setSong, setIntensity, get muted() { return muted; } };
 })();

@@ -447,6 +447,8 @@ const SPELLS = {
     const lv = Math.min(4, o.lv || 4), R = o.r || 4.4, x = o.x, y = o.y, mx = lv >= 4;
     const NC = [0, 2, 3, 4, 7][lv], T = [0, .7, .85, 1.0, 3.8][lv], S = mx ? 1.15 : .55 + lv * .12; // circles · charge time (s) · fx scale
     const RED = [0xff0a2a, 0xff1a1a, 0xff2a10, 0xff2a3a, 0xff0a3a, 0xff3a1a, 0xff6a7a];
+    const SN = typeof Snd !== 'undefined' ? Snd : null, snd = (n, o) => SN && SN.sfx(n, o);
+    if (SN) { SN.duck(T + (mx ? 3 : 1.2)); if (mx) snd('exp_charge', { v: .7 }); }
     magicCircle(o.hx, o.hy, mx ? 1.1 : .8, 0, T + .25, 0xff1a2a, 2.2, { glow: .2 });
     // circles appear ONE BY ONE above the target, nested inside one huge circle (sizes vary: huge → small → bigger → big → medium …), then all expand out at the blast
     const SIZES = [[1, .34], [1, .34, .62], [1, .34, .55, .78], [1, .3, .46, .82, .62, .2, .92]][lv - 1];
@@ -454,14 +456,15 @@ const SPELLS = {
       // ULT: a tower of circles rising from the bottom up, one every 0.5s (the older ones dim a little when the next appears); lower levels: nested circles
       const u = NC > 1 ? i / (NC - 1) : 0, st = mx ? i * .5 : T * .78 * i / NC, h = mx ? i * 1.55 : 2.2 + i * .22, rr = mx ? R * .34 * (1 - u * .5) : R * .58 * SIZES[i];
       later(st * 1000, () => { magicCircle(x, y, rr, h, T - st + .08, RED[i % RED.length], (i % 2 ? -1 : 1) * (.9 + i * .25), { glow: mx ? .25 : .15, expand: 1, disc: mx });
-        motes(x, y, mx ? 10 : 5, [0xff3355, 0xff8a8a], { r: rr * 1.6, h, hr: .15, in: 1, spd: 2, up: 0, life: .45, size: .2 }); if (mx) shk(120, .002); });
+        motes(x, y, mx ? 10 : 5, [0xff3355, 0xff8a8a], { r: rr * 1.6, h, hr: .15, in: 1, spd: 2, up: 0, life: .45, size: .2 }); if (mx) shk(120, .002); snd('exp_ting', { v: mx ? .55 : .4, rate: Math.pow(2, (i * 2 + (mx ? 0 : 3)) / 12) }); });
     }
     // charge: red sparks pour into the stack, then the lance of light falls through it
     const pour = Math.round(T / .1); for (let i = 0; i < pour; i++) later(i * 100, () => motes(x, y, mx ? 7 : 3, i % 2 ? 0xff5a5a : 0xffb3b3, { r: R * (mx ? 1.4 : .9), h: .4, hr: (mx ? 9 : 4), in: 1, spd: 2.4, up: 0, life: .5, size: .18 }));
     if (mx) for (let i = 0; i < 8; i++) later(T * 1000 * (.25 + i * .08), () => smoke(x, y, 3, { c: 0x2a0a10, r: R * 1.6, h: 6 + Math.random() * 3, size: 2.2, up: .1, spd: -.3, life: 1.6 }));
-    later(Math.max(0, T - .28) * 1000, () => { beamPillar(x, y, .16 * S, (mx ? 16 : 6), 0xffe0e0, .5, { a: .95, k: 1.25 }); beamPillar(x, y, .4 * S, (mx ? 16 : 6), 0xff2a3a, .55, { a: .6 }); if (mx) shk(400, .004); });
+    later(Math.max(0, T - .28) * 1000, () => { snd('exp_beam', { v: mx ? .8 : .5, rate: mx ? 1 : 1.2 }); beamPillar(x, y, .16 * S, (mx ? 16 : 6), 0xffe0e0, .5, { a: .95, k: 1.25 }); beamPillar(x, y, .4 * S, (mx ? 16 : 6), 0xff2a3a, .55, { a: .6 }); if (mx) shk(400, .004); });
     later(T * 1000, () => {
       shk(mx ? 750 : 200 + lv * 80, mx ? .026 : .006 + lv * .003);
+      snd('exp_boom', { v: mx ? 1 : .45 + lv * .1, rate: mx ? 1 : 1.35 - lv * .08 }); if (mx) snd('exp_fire', { v: .3, delay: .35 });
       for (let i = 0; i < NC; i++) motes(x, y, mx ? 14 : 6, [0xff3355, 0xffd0d8], { r: R * .5, h: 1.4 + i, hr: .3, spd: 3, up: 1, grav: 2, life: .6, size: .22 }); // the circles shatter
       // 1) hot core + toon star
       orb(x, y, R * .4 * (mx ? 1.1 : .9), { h: .6, dur: mx ? .45 : .3, in: .02, out: .25, base: .02, c1: 0xffffff, c2: 0xffd6c9, c3: 0xff5a3a, grow: u => .25 + 1.2 * (1 - Math.pow(1 - u, 3)) });
