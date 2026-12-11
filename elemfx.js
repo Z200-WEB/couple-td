@@ -146,22 +146,24 @@ function mcTex() {
   if (MCT) return MCT; const N = 512, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'), c = N / 2;
   const ring = (r, w) => { g.lineWidth = w; g.beginPath(); g.arc(c, c, r, 0, 2 * PI); g.stroke(); };
   const draw = () => {
-    ring(244, 12); ring(222, 5); ring(160, 7); ring(146, 3); ring(48, 6);
-    for (let i = 0; i < 48; i++) { const a = i / 48 * 2 * PI; g.save(); g.translate(c + Math.cos(a) * 192, c + Math.sin(a) * 192); g.rotate(a + PI / 2); g.lineWidth = 5;
+    ring(240, 20); ring(214, 8); ring(158, 12); ring(142, 5); ring(48, 9);
+    for (let i = 0; i < 48; i++) { const a = i / 48 * 2 * PI; g.save(); g.translate(c + Math.cos(a) * 192, c + Math.sin(a) * 192); g.rotate(a + PI / 2); g.lineWidth = 8;
       g.beginPath(); const k = i % 4; if (k === 0) { g.moveTo(-8, -12); g.lineTo(0, 12); g.lineTo(8, -12); } else if (k === 1) { g.moveTo(-8, 0); g.lineTo(8, 0); g.moveTo(0, -12); g.lineTo(0, 12); } else if (k === 2) { g.arc(0, 0, 7, 0, 2 * PI); } else { g.moveTo(-8, -10); g.lineTo(8, 10); g.moveTo(8, -10); g.lineTo(-8, 10); } g.stroke(); g.restore(); }
-    for (let t = 0; t < 2; t++) { g.lineWidth = 7; g.beginPath(); for (let i = 0; i <= 3; i++) { const a = -PI / 2 + t * PI + i / 3 * 2 * PI; const px = c + Math.cos(a) * 146, py = c + Math.sin(a) * 146; i ? g.lineTo(px, py) : g.moveTo(px, py); } g.stroke(); }
-    for (let i = 0; i < 6; i++) { const a = i / 6 * 2 * PI + PI / 6; g.lineWidth = 4; g.beginPath(); g.arc(c + Math.cos(a) * 100, c + Math.sin(a) * 100, 16, 0, 2 * PI); g.stroke(); }
+    for (let t = 0; t < 2; t++) { g.lineWidth = 11; g.beginPath(); for (let i = 0; i <= 3; i++) { const a = -PI / 2 + t * PI + i / 3 * 2 * PI; const px = c + Math.cos(a) * 146, py = c + Math.sin(a) * 146; i ? g.lineTo(px, py) : g.moveTo(px, py); } g.stroke(); }
+    for (let i = 0; i < 6; i++) { const a = i / 6 * 2 * PI + PI / 6; g.lineWidth = 6; g.beginPath(); g.arc(c + Math.cos(a) * 100, c + Math.sin(a) * 100, 16, 0, 2 * PI); g.stroke(); }
   };
   g.strokeStyle = '#fff'; g.shadowColor = '#fff'; g.shadowBlur = 18; draw(); g.shadowBlur = 0; draw();
   MCT = new THREE.CanvasTexture(cv); MCT.colorSpace = THREE.SRGBColorSpace; return MCT;
 }
 function magicCircle(x, y, r, h, dur, c, spin = 1, o = {}) {
   const [wx, gy, wz] = WP(x, y), G = new THREE.PlaneGeometry(4 * r, 4 * r);
-  const mk = (col, a, add) => { const m = new THREE.Mesh(G, new THREE.MeshBasicMaterial({ map: mcTex(), color: col, transparent: true, opacity: 0, depthWrite: false, depthTest: !h, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending })); m.rotation.x = -PI / 2; m.position.set(wx, gy + .06 + h, wz); m.renderOrder = h ? 21 : 6; m.userData.a = a; C.scene.add(m); return m; };
-  const core = mk(new THREE.Color(c), 1, false), L = [core]; if (o.glow) L.push(mk(new THREE.Color(c), o.glow, true));
+  const mk = (col, a, add) => { const m = new THREE.Mesh(G, new THREE.MeshBasicMaterial({ map: mcTex(), color: col, transparent: true, opacity: 0, depthWrite: false, depthTest: !h, toneMapped: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending })); m.rotation.x = -PI / 2; m.position.set(wx, gy + .06 + h, wz); m.renderOrder = h ? 21 : 6; m.userData.a = a; C.scene.add(m); return m; };
+  const L = [];
+  if (o.disc) { const d = new THREE.Mesh(new THREE.CircleGeometry(2 * r * .96, 48), new THREE.MeshBasicMaterial({ color: 0x2a0008, transparent: true, opacity: 0, depthWrite: false, depthTest: !h })); d.rotation.x = -PI / 2; d.position.set(wx, gy + .05 + h, wz); d.renderOrder = h ? 20 : 5; d.userData.a = .24; d.userData.disc = 1; C.scene.add(d); L.push(d); }
+  const core = mk(new THREE.Color(c), 1, false); L.push(core); if (o.glow) L.push(mk(new THREE.Color(c), o.glow, true));
   let t = 0; C.list.push(dt => { t += dt; const k = t / dur, inn = Math.min(1, t / (o.expand ? .35 : .18)), out = k > .85 ? Math.max(0, (1 - k) / .15) : 1, sc = (.3 + .7 * (1 - Math.pow(1 - inn, 3))) * (k > .85 ? 1 + (k - .85) / .15 * (o.expand ? .9 : .22) : 1);
-    for (const m of L) { m.material.opacity = m.userData.a * inn * out * (o.a ?? 1); m.scale.set(sc, sc, 1); m.rotation.z += spin * dt; }
-    if (k >= 1) { for (const m of L) { C.scene.remove(m); m.material.dispose(); } G.dispose(); return false; } return true; });
+    const dm = o.dim && t > o.dim ? Math.max(.7, 1 - (t - o.dim) * 1.2) : 1; for (const m of L) { m.material.opacity = m.userData.a * inn * out * dm * (o.a ?? 1); m.scale.set(sc, sc, 1); m.rotation.z += spin * dt; }
+    if (k >= 1) { for (const m of L) { C.scene.remove(m); m.material.dispose(); if (m.userData.disc) m.geometry.dispose(); } G.dispose(); return false; } return true; });
 }
 // a soft crimson glow disc behind a lifted magic circle, so the circles read clearly against the ground
 function skyDisc(x, y, r, h, dur, c) {
@@ -443,21 +445,21 @@ const SPELLS = {
   },
   shino5x: o => { // DEV build // EXPLOSION (Lv1-3 grow, Lv4 = full Megumin-style blast): crimson circles stack up in the sky, a lance of light drops through them, BOOM
     const lv = Math.min(4, o.lv || 4), R = o.r || 4.4, x = o.x, y = o.y, mx = lv >= 4;
-    const NC = [0, 2, 3, 4, 7][lv], T = [0, .7, .85, 1.0, 2.0][lv], S = mx ? 1.15 : .55 + lv * .12; // circles · charge time (s) · fx scale
+    const NC = [0, 2, 3, 4, 7][lv], T = [0, .7, .85, 1.0, 3.8][lv], S = mx ? 1.15 : .55 + lv * .12; // circles · charge time (s) · fx scale
     const RED = [0xff0a2a, 0xff1a1a, 0xff2a10, 0xff2a3a, 0xff0a3a, 0xff3a1a, 0xff6a7a];
     magicCircle(o.hx, o.hy, mx ? 1.1 : .8, 0, T + .25, 0xff1a2a, 2.2, { glow: .2 });
-    if (mx) magicCircle(x, y, R * .6, 0, T + .4, 0xd40a24, .6, { a: .85 });
     // circles appear ONE BY ONE above the target, nested inside one huge circle (sizes vary: huge → small → bigger → big → medium …), then all expand out at the blast
     const SIZES = [[1, .34], [1, .34, .62], [1, .34, .55, .78], [1, .3, .46, .82, .62, .2, .92]][lv - 1];
     for (let i = 0; i < NC; i++) {
-      const st = T * .78 * i / NC, h = (mx ? 3.2 : 2.2) + i * .22, rr = R * (mx ? .62 : .58) * SIZES[i];
-      later(st * 1000, () => { magicCircle(x, y, rr, h, T - st + .08, RED[i % RED.length], (i % 2 ? -1 : 1) * (.9 + i * .25), { glow: .15, expand: 1 });
+      // ULT: a tower of circles rising from the bottom up, one every 0.5s (the older ones dim a little when the next appears); lower levels: nested circles
+      const u = NC > 1 ? i / (NC - 1) : 0, st = mx ? i * .5 : T * .78 * i / NC, h = mx ? 1.6 + i * 1.5 : 2.2 + i * .22, rr = mx ? R * .34 * (1 - u * .5) : R * .58 * SIZES[i];
+      later(st * 1000, () => { magicCircle(x, y, rr, h, T - st + .08, RED[i % RED.length], (i % 2 ? -1 : 1) * (.9 + i * .25), { glow: mx ? .25 : .15, expand: 1, disc: mx });
         motes(x, y, mx ? 10 : 5, [0xff3355, 0xff8a8a], { r: rr * 1.6, h, hr: .15, in: 1, spd: 2, up: 0, life: .45, size: .2 }); if (mx) shk(120, .002); });
     }
     // charge: red sparks pour into the stack, then the lance of light falls through it
     const pour = Math.round(T / .1); for (let i = 0; i < pour; i++) later(i * 100, () => motes(x, y, mx ? 7 : 3, i % 2 ? 0xff5a5a : 0xffb3b3, { r: R * (mx ? 1.4 : .9), h: .4, hr: (mx ? 9 : 4), in: 1, spd: 2.4, up: 0, life: .5, size: .18 }));
     if (mx) for (let i = 0; i < 8; i++) later(T * 1000 * (.25 + i * .08), () => smoke(x, y, 3, { c: 0x2a0a10, r: R * 1.6, h: 6 + Math.random() * 3, size: 2.2, up: .1, spd: -.3, life: 1.6 }));
-    later(Math.max(0, T - .28) * 1000, () => { beamPillar(x, y, .16 * S, (mx ? 13 : 6), 0xffe0e0, .5, { a: .95, k: 1.25 }); beamPillar(x, y, .4 * S, (mx ? 13 : 6), 0xff2a3a, .55, { a: .6 }); if (mx) shk(400, .004); });
+    later(Math.max(0, T - .28) * 1000, () => { beamPillar(x, y, .16 * S, (mx ? 16 : 6), 0xffe0e0, .5, { a: .95, k: 1.25 }); beamPillar(x, y, .4 * S, (mx ? 16 : 6), 0xff2a3a, .55, { a: .6 }); if (mx) shk(400, .004); });
     later(T * 1000, () => {
       shk(mx ? 750 : 200 + lv * 80, mx ? .026 : .006 + lv * .003);
       for (let i = 0; i < NC; i++) motes(x, y, mx ? 14 : 6, [0xff3355, 0xffd0d8], { r: R * .5, h: 1.4 + i, hr: .3, spd: 3, up: 1, grav: 2, life: .6, size: .22 }); // the circles shatter
@@ -473,6 +475,13 @@ const SPELLS = {
         shell(x, y, R * (mx ? .24 : .16), H, { cone: 1, base: .1, dur: mx ? 1.7 : 1, in: .04, out: .5, scroll: [0, 3.5], ns: [3, 2.5], spin: 1.5, c1: 0xffd6c0, c2: 0xff4a1a, c3: 0xc2141f, grow: u => [1 + u * .5, .3 + .7 * (1 - Math.pow(1 - u, 2)), 1 + u * .5] });
         let ct = 0; const cd = mx ? 1.5 : .8; C.list.push(dt => { ct += dt; const u = Math.min(1, ct / cd), hh = 1.2 + (H - 1.5) * (1 - Math.pow(1 - u, 2)), rr = R * (mx ? .3 + .45 * u : .2 + .25 * u);
           flames(x, y, mx ? 4 : 2, { r: rr, h: hh, hr: .8, size: mx ? 1.7 : 1, up: .4, spr: 1.2, life: .9, c1: 0xff3a1a, c2: 0xff7a2a }); if (u > .35) smoke(x, y, 1, { c: 0x3a1a18, r: rr, h: hh + .5, size: mx ? 2 : 1.2, up: .6, spd: .6, life: mx ? 2 : 1.2 }); return u < 1; });
+      }
+      // 3b) ULT splash: a tall crimson fire cylinder bursts up and widens from the centre out to the edge of the blast
+      if (mx) {
+        const ease = u => 1 - Math.pow(1 - u, 2.4);
+        shell(x, y, R, 6, { base: .12, dur: 1.3, in: .02, out: .55, spin: 1.8, scroll: [.25, -2.6], ns: [9, 2.6], c1: 0xffd6c8, c2: 0xff3a2a, c3: 0xc0101e, grow: u => [.08 + .92 * ease(u), .35 + .65 * Math.min(1, u * 3), .08 + .92 * ease(u)] });
+        later(90, () => shell(x, y, R * 1.06, 4.2, { base: .2, dur: 1.4, in: .02, out: .5, spin: -1.4, scroll: [-.2, -2], ns: [7, 2], c1: 0xff6a5a, c2: 0xd0141f, c3: 0x6a0a12, grow: u => [.08 + .92 * ease(u), .3 + .7 * Math.min(1, u * 2.5), .08 + .92 * ease(u)] }));
+        for (let k = 0; k < 10; k++) later(k * 90, () => { const rr = R * (.15 + .85 * ease(k / 10)); for (let j = 0; j < 8; j++) { const a = j / 8 * 2 * PI + k; flames(x + Math.cos(a) * rr, y + Math.sin(a) * rr, 2, { r: .3, size: 1.1, up: 2.2, life: .7, c1: 0xff2a1a, c2: 0xff5a2a }); } });
       }
       // 4) shockwaves
       shock(x, y, R * (mx ? 1.1 : 1), { dur: mx ? .5 : .35, c1: 0xffffff, c2: 0xff8a7a, c3: 0xd9221f });
