@@ -6,7 +6,7 @@ import * as THREE from 'three';
 let C = null; // ctx from vfx3d: { scene, list, W, ground, tPuff, tShard, tStar, tSparks, tRing, shake }
 const PI = Math.PI;
 const rnd = (a, b) => a + Math.random() * (b - a);
-const later = (ms, fn) => setTimeout(fn, ms);
+const later = (ms, fn) => setTimeout(fn, ms / (window.__vfxTS || 1));
 export const PAL = {
   fire: { a: 0xffd43b, b: 0xff6b1a, c: 0xc92a2a, d: 0x4a1f1a },
   ice: { a: 0xf1fbff, b: 0x74c0fc, c: 0x1c7ed6, d: 0x0b3d66 },
@@ -223,12 +223,13 @@ function crescentFly(x1, y1, x2, y2, el, o = {}) {
 function fall(x, y, kind, o = {}) {
   const el = o.el, P = PAL[el], [wx, gy, wz] = WP(x, y), dur = o.dur ?? .5, H = o.H ?? 14, sx = wx - (o.dx ?? 5), sz = wz - (o.dz ?? 3);
   let m;
-  if (kind === 'meteor') { m = new THREE.Mesh(geo('rock'), toonMat(0x6b2c1f, 0xff8c2a, 1.6)); m.scale.setScalar(o.s ?? 1); }
+  if (kind === 'meteor') { m = new THREE.Group(); const ms = o.s ?? 1; // a blazing core instead of a rock
+    orb(x, y, .42 * ms, { dur, in: .05, out: .97, base: .05, c1: 0xffffff, c2: 0xffe066, c3: 0xff7a1a, follow: u => { const e = u * u; const px = sx + (wx - sx) * e, pz = sz + (wz - sz) * e; return [px / 2, pz / 2, gy + H * (1 - e) - C.ground(px / 2, pz / 2)]; } }); }
   else if (kind === 'boulder') { m = new THREE.Mesh(geo('rock'), toonMat(0x9c7a5b, 0xffe8cc, .5)); m.scale.setScalar(o.s ?? 1); }
   else if (kind === 'ice') { m = new THREE.Mesh(geo('crystal'), toonMat(0xa5d8ff, 0xffffff, 1.2)); m.scale.setScalar(o.s ?? 1); m.rotation.x = PI; }
   else if (kind === 'spear') { m = new THREE.Mesh(geo('spear'), toonMat(0xfff3bf, 0xffd43b, 1.5)); m.scale.setScalar(o.s ?? 1); }
   else if (kind === 'blade') { m = crescentMesh(P.b, P.a, .7, .3, 2.4); }
-  m.renderOrder = 7; C.scene.add(m); const im = m.isInstancedMesh ? null : m;
+  m.renderOrder = 7; C.scene.add(m); m.material = m.material || { dispose() {} }; const im = m.isInstancedMesh ? null : m;
   let t = 0, acc = 0; const dir = new THREE.Vector3(wx - sx, -H, wz - sz).normalize();
   if (kind === 'spear') m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().negate());
   C.list.push(dt => { t += dt; const u = Math.min(1, t / dur), e = u * u;
@@ -284,25 +285,135 @@ function windBurst(x, y, s = 1) { shapes(x, y, Math.round(12 * s), [PAL.wind.b, 
 const lineDo = (x1, y1, x2, y2, n, fn) => { for (let i = 0; i <= n; i++) { const u = i / n; fn(x1 + (x2 - x1) * u, y1 + (y2 - y1) * u, i, u); } };
 const shk = (ms, k) => C.shake && C.shake(ms, k);
 
+// ---------------------------------------------------------------- MASTER SHADER mesh VFX (anime/Genshin style) ----
+// One unlit shader on simple shapes (crescent / open cylinder / ground ring / sphere / cone).
+// Procedural fbm noise scrolls over the UVs, a 3-band colour ramp gives crisp toon colour,
+// and erosion (dissolve) with a hot edge makes things burn in and burn out.
+const MVS = `varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`;
+const MFS = `uniform float uT; uniform float uTime; uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uC3; uniform vec2 uScroll; uniform vec2 uNS;
+uniform float uIn; uniform float uOut; uniform float uMode; uniform float uA; uniform float uSeed; uniform float uSweep; uniform float uEdgeW; uniform float uBase;
+varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+float fbm(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 4; i++) { s += a * n2(p); p = p * 2.03 + 7.1; a *= .5; } return s; }
+void main(){
+  vec2 uv = vUv; float m = 1.;
+  vec2 q = vec2(uv.x * uNS.x, uv.y * uNS.y) + uScroll * uTime + uSeed;
+  if (uMode > 3.5) q = vec2(uv.x * uNS.x, uv.y * uNS.y - uTime * uScroll.y) + uSeed; // cone/flame: scroll upward
+  float n = fbm(q);
+  if (uMode < .5) { // crescent slash: u along the swing, v across (0 inner .. 1 outer)
+    float head = uSweep > 0. ? min(1., uT / uSweep) : 1.;
+    float body = pow(sin(3.14159 * clamp(uv.x, 0., 1.)), .55);
+    float across = 1. - abs(uv.y - .62) / .62; across = clamp(across, 0., 1.);
+    float thick = body * (.35 + .65 * uv.x); // thicker toward the head
+    m = smoothstep(1. - thick, 1. - thick + .25, across) * smoothstep(head + .02, head - .12, uv.x);
+    m *= .55 + .45 * smoothstep(.0, .5, uv.x);
+  } else if (uMode < 1.5) { // open cylinder shell: v = height
+    m = pow(1. - uv.y, 1.1) * smoothstep(0., .08, uv.y); n = fbm(vec2(uv.x * uNS.x, uv.y * uNS.y * .35) + vec2(uScroll.x * uTime, uScroll.y * uTime) + uSeed);
+  } else if (uMode < 2.5) { // ground ring: v = radial 0 inner .. 1 outer
+    m = smoothstep(.5, .8, uv.y) * smoothstep(1., .88, uv.y) + .22 * smoothstep(.1, .7, uv.y) * smoothstep(1., .75, uv.y);
+  } else if (uMode < 3.5) { // sphere: fresnel shell + body
+    float fr = 1. - abs(dot(normalize(vN), normalize(vV))); m = pow(fr, 1.4) * 1.15;
+  } else { // cone / flame tongue
+    m = pow(1. - uv.y, .9) * (.6 + .4 * sin(uv.x * 6.283 * 3. + uTime * 4.));
+  }
+  float k = m * (1.25 * n - .05);
+  float er = max(uIn > 0. ? 1. - uT / uIn : 0., uT > uOut ? (uT - uOut) / max(.001, 1. - uOut) : 0.);
+  er = clamp(er, 0., 1.) * 1.05 + uBase;
+  float a = smoothstep(er, er + .05, k);
+  if (a < .01) discard;
+  vec3 c = k > .92 ? uC1 : k > .58 ? uC2 : uC3; a *= k > .58 ? 1. : .7;
+  c = mix(c, uC1, smoothstep(er + uEdgeW, er, k) * step(.08, er) * .8); // burning edge while dissolving
+  gl_FragColor = vec4(c, a * uA);
+}`;
+const MG = {};
+const MPAL = { fire: { a: 0xffe9a0, b: 0xff9a2e, c: 0xe8431a } };
+function mgeo(kind) {
+  if (MG[kind]) return MG[kind]; let g;
+  if (kind === 'slash') { const R = 1, w = .42, arc = 2.6; g = new THREE.RingGeometry(R - w, R, 40, 3, -arc / 2, arc); const pos = g.attributes.position, uv = g.attributes.uv;
+    for (let i = 0; i < pos.count; i++) { const px = pos.getX(i), py = pos.getY(i), an = Math.atan2(py, px), rr = Math.hypot(px, py); uv.setXY(i, (an + arc / 2) / arc, (rr - (R - w)) / w); } }
+  else if (kind === 'cyl') { g = new THREE.CylinderGeometry(1, 1, 1, 36, 1, true); g.translate(0, .5, 0); g.attributes.uv.array.forEach((v, i, A) => { if (i % 2) A[i] = v; }); }
+  else if (kind === 'cone') { g = new THREE.CylinderGeometry(.08, 1, 1, 32, 6, true); g.translate(0, .5, 0); }
+  else if (kind === 'ring') { g = new THREE.RingGeometry(.0, 1, 64, 2); const pos = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < pos.count; i++) { const px = pos.getX(i), py = pos.getY(i); uv.setXY(i, (Math.atan2(py, px) + PI) / (2 * PI), Math.hypot(px, py)); } }
+  else if (kind === 'sphere') g = new THREE.SphereGeometry(1, 32, 20);
+  return MG[kind] = g;
+}
+// o: x,y (game), h (height above ground, world), s (world scale) or sx/sy/sz, yaw, pitch, roll, dur, el / c1 c2 c3, mode,
+//    ns [x,y], scroll [x,y], in, out, sweep, add, grow (fn u->scale mult), spin, follow (fn u -> [x,y,h]), a, edge
+function mfx(kind, o) {
+  const P = MPAL[o.el || 'fire'] || PAL[o.el || 'fire'], mode = o.mode ?? { slash: 0, cyl: 1, ring: 2, sphere: 3, cone: 4 }[kind];
+  const u = { uT: { value: 0 }, uTime: { value: 0 }, uC1: { value: col(o.c1 ?? P.a, o.k ?? 1.05) }, uC2: { value: col(o.c2 ?? P.b, o.k ?? 1) }, uC3: { value: col(o.c3 ?? P.c, o.k ?? .95) },
+    uScroll: { value: new THREE.Vector2(...(o.scroll || [0, 0])) }, uNS: { value: new THREE.Vector2(...(o.ns || [4, 2])) }, uIn: { value: o.in ?? .12 }, uOut: { value: o.out ?? .5 },
+    uMode: { value: mode }, uA: { value: o.a ?? 1 }, uSeed: { value: Math.random() * 50 }, uSweep: { value: o.sweep ?? 0 }, uEdgeW: { value: o.edge ?? .12 }, uBase: { value: o.base ?? .06 } };
+  const m = new THREE.Mesh(mgeo(kind), new THREE.ShaderMaterial({ uniforms: u, vertexShader: MVS, fragmentShader: MFS, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending }));
+  m.renderOrder = o.ro ?? 10; m.rotation.order = 'YXZ'; m.frustumCulled = false;
+  const place = (x, y, hh) => { const [wx, gy, wz] = WP(x, y, hh); m.position.set(wx, gy, wz); };
+  place(o.x, o.y, o.h ?? 0); m.rotation.set(o.pitch ?? 0, o.yaw ?? 0, o.roll ?? 0);
+  const S = o.s ?? 1, sx = (o.sx ?? 1) * S, sy = (o.sy ?? 1) * S, sz = (o.sz ?? 1) * S; m.scale.set(sx, sy, sz); C.scene.add(m);
+  const dur = o.dur ?? .6; let t = 0;
+  C.list.push(dt => { t += dt; const k = Math.min(1, t / dur); u.uT.value = k; u.uTime.value = t;
+    if (o.grow) { const g = o.grow(k); m.scale.set(sx * (g[0] ?? g), sy * (g[1] ?? g), sz * (g[2] ?? g)); }
+    if (o.spin) m.rotation.y += o.spin * dt; if (o.follow) { const f = o.follow(k); place(f[0], f[1], f[2]); }
+    if (t >= dur) { C.scene.remove(m); m.material.dispose(); return false; } return true; });
+  return m;
+}
+// world yaw from game direction (W maps game x,y -> world x,z)
+const yawTo = (x1, y1, x2, y2) => { const [ax, az] = C.W(x1, y1), [bx, bz] = C.W(x2, y2); return Math.atan2(bx - ax, bz - az); };
+// a slash standing up, facing the direction, swinging horizontally (tilt = lean)
+// yaw = direction the cut travels toward; the crescent bulges that way. Two layers: toon body + additive hot core.
+function slash(x, y, yaw, o = {}) { const base = { x, y, h: o.h ?? .9, s: o.s ?? 2, sy: 1, yaw: yaw - PI / 2 + (o.flip ? PI : 0), pitch: -PI / 2 + (o.tilt ?? .25), roll: (o.roll ?? 0), dur: o.dur ?? .42, sweep: o.sweep ?? .35, in: 0, out: o.out ?? .5, ns: [6, 1.5], scroll: [-3, 0], el: o.el, c1: o.c1, c2: o.c2, c3: o.c3, k: o.k, edge: .15, grow: u => 1 + u * .18 };
+  const m = mfx('slash', { ...base, add: o.add });
+  if (!o.noCore) mfx('slash', { ...base, s: (o.s ?? 2) * .97, add: 1, a: .75, base: .3, c1: 0xffffff, c2: o.core ?? 0xfff3bf, c3: o.core2 ?? (o.c1 ?? (MPAL[o.el || 'fire'] || PAL[o.el || 'fire']).a), ro: 11 });
+  return m; }
+function shock(x, y, r, o = {}) { return mfx('ring', { k: 1, base: .22,  x, y, h: o.h ?? .06, s: 2 * r, pitch: -PI / 2, dur: o.dur ?? .55, in: 0, out: .25, ns: [16, 3], scroll: [.3, -1.5], el: o.el, c1: o.c1, c2: o.c2, c3: o.c3, add: o.add, grow: u => .25 + .75 * (1 - Math.pow(1 - u, 3)), edge: .2 }); }
+function shell(x, y, r, hgt, o = {}) { return mfx(o.cone ? 'cone' : 'cyl', { k: 1, base: o.base ?? .34,  x, y, h: o.h ?? 0, s: 1, sx: 2 * r, sz: 2 * r, sy: hgt, dur: o.dur ?? .8, in: o.in ?? .15, out: o.out ?? .45, ns: o.ns ?? [6, 2.5], scroll: o.scroll ?? [.2, -1.6], el: o.el, c1: o.c1, c2: o.c2, c3: o.c3, add: o.add, spin: o.spin ?? 2, grow: o.grow, edge: .15 }); }
+function orb(x, y, r, o = {}) { return mfx('sphere', { k: .8, base: o.base ?? .18,  x, y, h: o.h ?? .8, s: 2 * r, dur: o.dur ?? .6, in: o.in ?? .1, out: o.out ?? .6, ns: [5, 4], scroll: [.6, -1.2], el: o.el, c1: o.c1, c2: o.c2, c3: o.c3, add: o.add ?? 1, grow: o.grow, follow: o.follow, spin: o.spin ?? 3 }); }
+// big anime impact: ground shockwave + rising flame cone + expanding dome + toon flames
+function boomFX(x, y, s = 1, el = 'fire') {
+  shock(x, y, 1.6 * s, { el, dur: .55 }); shock(x, y, 1.1 * s, { el, dur: .4, c1: 0xffe066 });
+  shell(x, y, .55 * s, 2.6 * s, { el, cone: 1, dur: .7, in: .08, out: .3, scroll: [0, 3], ns: [3, 2], grow: u => [1 + u * .5, .5 + u * .8, 1 + u * .5] });
+  orb(x, y, .7 * s, { el, h: .3, dur: .55, in: .05, out: .25, grow: u => .4 + .9 * (1 - Math.pow(1 - u, 2)) });
+}
+
 // ---------------------------------------------------------------- the 30 spells ----
 // o: { h, s, x, y, hx, hy, x2, y2, r, len, w, t, n, pts:[[x,y]], en:[[x,y]], view }
 const SPELLS = {
   // ===== 🔥 SHINO =====
-  shino0: o => { rune(o.hx, o.hy, .9, 'fire', .9); crescentFly(o.hx, o.hy, o.x, o.y, 'fire', { R: .35, w: .3, arc: 6, dur: .35, s: 1.2, spin: 20, onEnd: () => { fireBurst(o.x, o.y, 1.3); rune(o.x, o.y, o.r, 'fire', 1.2); flames(o.x, o.y, 22, { r: o.r * .9, size: .6, life: 1.4, up: .8 }); shk(160, .006); } }); },
-  shino1: o => { rune(o.hx, o.hy, 1, 'fire', 1.1); lineDo(o.hx, o.hy, o.x2, o.y2, 10, (x, y, i) => later(i * 55, () => { flames(x, y, 9, { r: .35, size: .7, up: 1.4, life: 1.1 }); C.tRing(x, y, PAL.fire.b, .55, { life: .3, k: .9 }); for (let k = 1; k < 5; k++) later(k * 300, () => flames(x, y, 3, { r: .3, size: .5, life: .9 })); })); later(600, () => shk(140, .004)); },
-  shino2: o => { rune(o.x, o.y, o.r, 'fire', o.t || 5, { spin: 1 }); beamPillar(o.x, o.y, o.r * .9, 7, PAL.fire.c, o.t || 5, { a: .32, taper: .6, k: .8 }); const n = Math.round((o.t || 5) * 22); for (let i = 0; i < n; i++) later(i * 45, () => flames(o.x, o.y, 2, { r: o.r * 1.3, size: .6, up: 2, life: 1, spr: .3 })); for (let i = 0; i < 8; i++) later(i * 600, () => motes(o.x, o.y, 6, PAL.fire.a, { r: o.r, up: 5, spd: .8, grav: 2, ember: 1, size: .12, life: 1.2 })); },
-  shino3: o => { // phoenix: a flaming bird sweeps along the line
+  shino0: o => { // fireball: a burning orb arcs to the target, anime blast on impact
+    rune(o.hx, o.hy, .9, 'fire', .9); const dur = .42;
+    orb(o.hx, o.hy, .3, { dur, in: .15, out: .9, h: 1, follow: u => [o.hx + (o.x - o.hx) * u, o.hy + (o.y - o.hy) * u, 1 + Math.sin(u * PI) * .9] });
+    let t = 0, acc = 0; C.list.push(dt => { t += dt; acc += dt; const u = Math.min(1, t / dur); while (acc > .02) { acc -= .02; flames(o.hx + (o.x - o.hx) * u, o.hy + (o.y - o.hy) * u, 2, { h: .8 + Math.sin(u * PI) * .9, r: .2, size: .55, life: .5, up: .3 }); } return u < 1; });
+    later(dur * 1000, () => { boomFX(o.x, o.y, o.r / 1.5); fireBurst(o.x, o.y, 1.1); rune(o.x, o.y, o.r, 'fire', 1.2); shk(180, .007); }); },
+  shino1: o => { // wolf claw: three fire slashes, then the road erupts in flame tongues
+    const yaw = yawTo(o.hx, o.hy, o.x2, o.y2); rune(o.hx, o.hy, 1, 'fire', 1.1);
+    const dx = o.x2 - o.hx, dy = o.y2 - o.hy, dl = Math.hypot(dx, dy) || 1;
+    [-.3, 0, .3].forEach((r, i) => later(i * 80, () => slash(o.hx + dx / dl * (.5 + i * .35), o.hy + dy / dl * (.5 + i * .35), yaw, { s: 2.6 + i * .3, roll: r, tilt: .18, h: .5 + i * .12, dur: .45, flip: i === 1 })));
+    lineDo(o.hx, o.hy, o.x2, o.y2, 9, (x, y, i) => i && later(180 + i * 55, () => { shell(x, y, .3, 1.9, { cone: 1, base: .12, dur: .9, in: .1, out: .35, scroll: [0, 2.6], ns: [3, 2], grow: u => [1, .4 + u, 1] }); shock(x, y, .6, { dur: .35 }); flames(x, y, 5, { r: .3, size: .65, up: 1.2, life: .9 }); }));
+    later(500, () => shk(140, .004)); },
+  shino2: o => { // fire pillar: spinning flame shell, inner tongue, burning ground ring
+    const d = o.t || 5; rune(o.x, o.y, o.r, 'fire', d, { spin: 1 });
+    shock(o.x, o.y, o.r * 1.4, { dur: .6 });
+    shell(o.x, o.y, o.r * .6, 3.4, { dur: d, in: .05, out: .85, spin: 2.4, scroll: [.15, -1.8], ns: [7, 3] });
+    shell(o.x, o.y, o.r * .34, 6, { dur: d, in: .07, out: .85, spin: -3.2, cone: 1, scroll: [0, 2.2], ns: [3, 2] });
+    mfx('ring', { base: .3, x: o.x, y: o.y, h: .05, s: 2 * o.r * 1.05, pitch: -PI / 2, dur: d, in: .06, out: .85, ns: [10, 2], scroll: [.25, -.6], spin: .5 });
+    for (let k = 0; k < 7; k++) { const a = k / 7 * 2 * PI, rr = o.r * .8; later(k * 60, () => shell(o.x + Math.cos(a) * rr, o.y + Math.sin(a) * rr, .28, 2.2 + Math.random(), { cone: 1, base: .1, dur: d * .95, in: .06, out: .88, scroll: [0, 2.8], ns: [3, 2], spin: 0 })); }
+    const n = Math.round(d * 14); for (let i = 0; i < n; i++) later(i * 70, () => flames(o.x, o.y, 2, { r: o.r * 1.2, size: .6, up: 2, life: 1, spr: .3 }));
+    for (let i = 0; i < 8; i++) later(i * 600, () => motes(o.x, o.y, 6, PAL.fire.a, { r: o.r, up: 5, spd: .8, grav: 2, ember: 1, size: .12, life: 1.2 })); shk(160, .005); },
+  shino3: o => { // phoenix: a flaming bird sweeps along the line, carving fire slashes
     rune(o.hx, o.hy, 1.1, 'fire', 1.2); const dur = .9, [ax, , az] = WP(o.hx, o.hy), [bx, , bz] = WP(o.x2, o.y2);
-    const body = new THREE.Group(), wl = crescentMesh(PAL.fire.b, PAL.fire.a, 1.3, .7, 1.6), wr = crescentMesh(PAL.fire.b, PAL.fire.a, 1.3, .7, 1.6); wl.position.x = -.6; wr.position.x = .6; wr.rotation.y = PI; body.add(wl); body.add(wr); body.rotation.order = 'YXZ'; C.scene.add(body);
-    const yaw = Math.atan2(bx - ax, bz - az); let t = 0, acc = 0;
+    const body = new THREE.Group(), wl = crescentMesh(PAL.fire.b, PAL.fire.a, 2.1, 1.0, 1.7), wr = crescentMesh(PAL.fire.b, PAL.fire.a, 2.1, 1.0, 1.7); wl.position.x = -.8; wr.position.x = .8; wr.rotation.y = PI; body.add(wl); body.add(wr); body.rotation.order = 'YXZ'; C.scene.add(body);
+    const yaw = Math.atan2(bx - ax, bz - az), gyaw = yawTo(o.hx, o.hy, o.x2, o.y2); let t = 0, acc = 0, sl = 0;
+    const core = orb(o.hx, o.hy, .75, { dur, in: .1, out: .92, follow: u => [o.hx + (o.x2 - o.hx) * u, o.hy + (o.y2 - o.hy) * u, 1.4 + Math.sin(u * PI) * .8] });
     C.list.push(dt => { t += dt; const u = Math.min(1, t / dur); const x = ax + (bx - ax) * u, z = az + (bz - az) * u, gy = C.ground(x / 2, z / 2) + 1.4 + Math.sin(u * PI) * .8;
       body.position.set(x, gy, z); body.rotation.set(0, yaw, 0); const fl = Math.sin(t * 22) * .6; wl.rotation.set(-PI / 2 + .3, 0, PI / 2 + fl); wr.rotation.set(-PI / 2 + .3, PI, PI / 2 + fl);
-      acc += dt; while (acc > .015) { acc -= .015; flames(x / 2, z / 2, 3, { h: gy - .3 - C.ground(x / 2, z / 2), r: .5, size: .85, up: .2, life: .8, spr: .4 }); }
-      if (Math.random() < .5) flames(x / 2, z / 2, 2, { r: o.w || 1, size: .6, life: 1.3 });
-      if (u >= 1) { C.scene.remove(body); for (const w of [wl, wr]) { w.geometry.dispose(); w.material.dispose(); } fireBurst(o.x2, o.y2, 1.6); shk(200, .008); return false; } return true; }); },
-  shino4: o => { // meteor storm
+      acc += dt; while (acc > .02) { acc -= .02; flames(x / 2, z / 2, 2, { h: gy - .3 - C.ground(x / 2, z / 2), r: .5, size: .85, up: .2, life: .8, spr: .4 }); }
+      if (u > sl) { sl += .2; const gx = o.hx + (o.x2 - o.hx) * u, gyy = o.hy + (o.y2 - o.hy) * u; slash(gx, gyy, gyaw + PI, { s: 1.5, tilt: 1.2, roll: (sl * 10 % 2 ? .4 : -.4), h: .3, dur: .5 }); }
+      if (u >= 1) { C.scene.remove(body); for (const w of [wl, wr]) { w.geometry.dispose(); w.material.dispose(); } boomFX(o.x2, o.y2, 1.4); fireBurst(o.x2, o.y2, 1.4); shk(220, .009); return false; } return true; }); },
+  shino4: o => { // meteor storm: sky ring, meteors with anime impacts
     rune(o.x, o.y, o.r, 'fire', 3.4, { spin: .4, under: 1 }); motes(o.x, o.y, 30, PAL.fire.a, { r: o.r * 1.4, up: 2, spd: .3, ember: 1, size: .14, life: 2.5 });
-    (o.pts || []).forEach((p, i) => later(450 + i * 160, () => fall(p[0], p[1], 'meteor', { el: 'fire', s: 1.1 + Math.random() * .5, dur: .55, onHit: (x, y) => { fireBurst(x, y, 1.6); flames(x, y, 12, { r: .9, size: .8, life: 1.6, up: .6 }); shk(220, .01); } }))); },
+    mfx('ring', { a: .55, base: .3, x: o.x, y: o.y, h: .05, s: 2 * o.r * 1.05, pitch: -PI / 2, dur: 3.4, in: .1, out: .8, ns: [12, 2], scroll: [.2, -.8], spin: .6 });
+    (o.pts || []).forEach((p, i) => later(450 + i * 160, () => fall(p[0], p[1], 'meteor', { el: 'fire', s: 1.1 + Math.random() * .5, dur: .55, onHit: (x, y) => { boomFX(x, y, .9); flames(x, y, 8, { r: .9, size: .8, life: 1.4, up: .6 }); shk(200, .009); } }))); },
 
   // ===== ❄️ SHIRO =====
   shiro0: o => { rune(o.hx, o.hy, 1, 'ice', 1); const pc = []; lineDo(o.hx, o.hy, o.x2, o.y2, 12, (x, y, i) => { if (i < 1) return; for (let k = 0; k < 2; k++) pc.push({ x: x + rnd(-.35, .35), y: y + rnd(-.35, .35), delay: i * .045, h: rnd(.8, 1.6), s: rnd(.7, 1.1) }); });

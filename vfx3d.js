@@ -1,6 +1,6 @@
 // ===== 3D spell VFX: ground magic circles, light pillars, particles, meteors, ice shards, lightning, beams, vortex =====
 import * as THREE from 'three';
-import { elemInit, elemUpdate, elemCast } from './elemfx.js?v=5';
+import { elemInit, elemUpdate, elemCast } from './elemfx.js?v=6';
 const AB = THREE.AdditiveBlending;
 let scene, camera, renderer, ground = () => 0, list = [];
 const TX = {};
@@ -354,7 +354,7 @@ let QF = null; const qq = (k, x, y, o) => { if (QF) QF.qfx(k, x, y, o); };
 export function vfxInit(s, cam, r) { scene = s; camera = cam; renderer = r; makeTextures(); toonInit(); elemInit({ scene: s, list: { push: f => list.push(f) }, W, ground: (x, y) => ground(x, y), tPuff, tShard, tStar, tSparks, tRing, shake: (ms, k) => window.__shake && window.__shake(ms, k) }); P = new Particles(2400); import('./qfx.js?v=12').then(m => { QF = m; m.qInit(scene, ground); }).catch(e => console.warn('quarks off', e)); }
 export function vfxGround(fn) { ground = fn; if (QF) QF.qGround(fn); }
 export function vfx(kind, o) { try { KINDS[kind] && KINDS[kind](o); } catch (e) { console.warn('vfx', kind, e); } }
-export function vfxUpdate(dt, view) {
+export function vfxUpdate(dt, view) { dt *= (window.__vfxTS || 1);
   if (QF) QF.qUpdate(dt);
   tTime += dt; for (const T of [TP, TS, TST, TR]) T && T.update(tTime);
   elemUpdate(dt);
