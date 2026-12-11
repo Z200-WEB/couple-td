@@ -53,7 +53,7 @@ const LOVE = { n: 'ラブパワー', e: '💞' };
 // ---- v40 spell cards: 18 basic spells (3 per element). Level-ups give a pick of 3 cards; the same spell 4 times = its ULTIMATE ----
 const DEV = /[?&]dev=1/.test(location.search);
 HEROES.shino.sp.push({ n: 'エクスプロージョン', e: '💥', lv: 99, cd: 60, k: 'nuke', dl: 4.22, r: 4.4, d: 2300, burn: 60, stun: 1.2, kb: 6, col: 0xff2a3a });
-HEROES.shino.sp.push({ n: 'ファイアブラスト', e: '🔥', lv: 99, cd: 50, k: 'blast', dl: 2.42, len: 13, w: 2.2, d: 2000, bt: 2, burn: 40, kb: 1.2, col: 0xff3a1a });
+HEROES.shino.sp.push({ n: 'ファイアブラスト', e: '🔥', lv: 99, cd: 50, k: 'blast', dl: 2.42, len: 18, w: 3.6, d: 2400, bt: 2, burn: 40, kb: 1.4, col: 0xff3a1a });
 const SPL = { // id: [hero whose spell it is, slot, ultimate: a slot number = that hero's ★ ult, or [name, emoji] = a powered-up form]
   f0: ['shino', 5, 5, [{ r: 1.6, d: 230, burn: 20, dl: .7, cd: 9, stun: 0, kb: 0 }, { r: 2, d: 360, burn: 25, dl: .85, cd: 9, stun: 0, kb: 1 }, { r: 2.6, d: 560, burn: 30, dl: 1, cd: 10, stun: .3, kb: 2 }]], f1: DEV ? ['shino', 6, 6, [{ len: 5, w: 1, d: 260, bt: .8, dl: .55, cd: 10, kb: .4, burn: 15 }, { len: 6.5, w: 1.25, d: 420, bt: 1, dl: .7, cd: 10, kb: .5, burn: 20 }, { len: 8.5, w: 1.5, d: 650, bt: 1.3, dl: .85, cd: 11, kb: .7, burn: 25 }]] : ['shino', 1, ['ほむらの大牙', '🐺']], f2: ['shino', 2, ['インフェルノ', '🔥']],
   i0: ['shiro', 0, ['氷河の牙', '🧊']], i1: ['shiro', 1, 4], i2: ['shiro', 2, ['ダイヤモンドダスト', '💎']],
