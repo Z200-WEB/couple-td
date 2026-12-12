@@ -537,6 +537,10 @@ const MIFS = `varying vec2 vUv; uniform float uA, uT; void main(){ vec2 p = vUv 
 function mirrorPane(w, h) { const u = { uA: { value: 0 }, uT: { value: Math.random() } }; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: MIFS, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false })); m.renderOrder = 12; return m; }
 let PTG = null; function petalGeo() { if (PTG) return PTG; const g = new THREE.SphereGeometry(1, 14, 10), p = g.attributes.position; for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const v = (y + 1) / 2; x *= .42 * Math.pow(Math.sin(Math.min(1, v * 1.05) * PI), .8) * (1 - v * .35); z *= .1; z += .25 * v * v; p.setXYZ(i, x, v * 2.2, z); } g.computeVertexNormals(); PTG = g; return g; }
 // procedural sky textures
+let SUT = null; function sunTex() { if (SUT) return SUT; const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d'), c = S / 2; // a toon sun: soft rays round a bright disc
+  g.translate(c, c); for (let i = 0; i < 16; i++) { g.rotate(PI / 8); const r = g.createLinearGradient(0, 0, 0, -c); r.addColorStop(0, 'rgba(255,230,140,.9)'); r.addColorStop(1, 'rgba(255,170,60,0)'); g.fillStyle = r; g.beginPath(); g.moveTo(-10, 0); g.lineTo(0, -c * (i % 2 ? .78 : .98)); g.lineTo(10, 0); g.fill(); }
+  const d = g.createRadialGradient(0, 0, 0, 0, 0, c * .48); d.addColorStop(0, '#fffdf0'); d.addColorStop(.55, '#ffe58a'); d.addColorStop(.9, '#ffb84d'); d.addColorStop(1, 'rgba(255,160,60,0)'); g.fillStyle = d; g.beginPath(); g.arc(0, 0, c * .48, 0, PI * 2); g.fill();
+  SUT = new THREE.CanvasTexture(cv); SUT.colorSpace = THREE.SRGBColorSpace; return SUT; }
 let MOT = null; function moonTex() { if (MOT) return MOT; const S = 512, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d');
   const rg = g.createRadialGradient(S * .42, S * .4, S * .05, S / 2, S / 2, S * .46); rg.addColorStop(0, '#fffdf0'); rg.addColorStop(.7, '#fff1c2'); rg.addColorStop(1, '#f6d98a'); g.fillStyle = rg; g.beginPath(); g.arc(S / 2, S / 2, S * .46, 0, 7); g.fill();
   g.save(); g.beginPath(); g.arc(S / 2, S / 2, S * .46, 0, 7); g.clip(); for (let i = 0; i < 22; i++) { g.fillStyle = `rgba(214,184,120,${.12 + Math.random() * .18})`; g.beginPath(); g.arc(rnd(S * .1, S * .9), rnd(S * .1, S * .9), rnd(8, 40), 0, 7); g.fill(); }
@@ -1215,29 +1219,50 @@ const SPELLS = {
       if (t >= DUR) { for (const d of deb) { C.scene.remove(d.m); d.m.material.dispose(); } GEO2.dispose(); const [ex, ey] = posAt(D + DUR); (ice ? iceBurst : rockBurst)(ex, ey, 3); shock(ex, ey, R * 1.2, { c1: 0xffffff, c2: ice ? 0xbfefff : 0xd9b77a, c3: ice ? 0x4dabf7 : 0x8a6a3a, dur: .7 }); sfx(ice ? 'ice_shatter' : 'rock_boom', { v: .8 }); return false; } return true; });
   },
   // ===================== ✨ MOMO =====================
-  momo5: o => { // 月の結界: a crescent moon appears and a moonlight dome drops — enemies are pushed out, the castle mends. MAX 月宮: night falls, a giant full moon rises; moonbeams strike every enemy, the castle is restored and shielded
-    const mx = (o.lv || 1) >= 4, at = timeline(), LC = PAL.light;
-    if (!mx) { const x = o.x, y = o.y, R = o.r || 2, T = o.t || 5, [wx, gy, wz] = WP(x, y); sfx('exp_ting', { v: .6, rate: 1.3 }); sfx('exp_beam', { v: .3, rate: 1.8, dur: .4 });
-      rune(x, y, R, 'light', T, { spin: .3 }); const cm = crescentMesh(0xfff3bf, 0xffffff, 1.2, .45, 3.6); cm.rotation.x = CAMX; cm.rotation.z = .5; cm.renderOrder = 21; cm.position.set(wx, gy + 3.2, wz); C.scene.add(cm);
-      anim([cm], 1.1, (t, u) => { cm.position.y = gy + 3.2 + 1.2 * u; cm.material.uniforms.uA.value = env(u, .15, .4); cm.scale.setScalar(.6 + .6 * u); });
-      at(250, () => { dome(x, y, R * 2, 0xfff3bf, T, { a: .7 }); C.tRing(x, y, 0xffffff, R * 1.2, { life: .4 }); kick(.4); sfx('wind_boom', { v: .4, rate: 1.8 }); lightBurst(x, y, 1.2); });
-      for (let k = 1; k < T / .9; k++) at(250 + k * 900, () => shock(x, y, R * 1.05, { c1: 0xffffff, c2: 0xfff3bf, c3: 0xffd43b, dur: .5 })); // the edge pulses, shoving them out
-      const cx = o.cx ?? 0, cy = o.cy ?? 0; at(400, () => { motes(cx, cy, 24, 0xff8fab, { r: 2, up: 3, spd: .4, life: 1.4, size: .35 }); C.tStar(cx, cy, 0xffc9de, 1.2, { h: 2, life: .35 }); });
+  momo5: o => { // 日月の結界: a sun orb and a moon orb fly from Momo to the castle, meet above it and drop a gold-and-silver dome; the sun burns, the moon heals and pushes. MAX 日月天宮: the sky splits day/night, sun and moon rise, sunbeams burn and moonbeams stun every enemy, a double dome guards the castle
+    const mx = (o.lv || 1) >= 4, at = timeline(), cx = o.cx ?? 0, cy = o.cy ?? 0, [cwx, cgy, cwz] = WP(cx, cy);
+    const SUN = 0xffc94a, MOON = 0xdfe9ff;
+    const orb = (c, s, tex) => { const g = new THREE.Group(), core = new THREE.Mesh(new THREE.SphereGeometry(s, 18, 12), glowAdd(c, .95)), halo = billboard(tex || glowTex(), s * 7, s * 7, true, c); halo.material.opacity = .85; g.add(core); C.scene.add(g, halo); return { g, core, halo }; };
+    const killOrb = q => { C.scene.remove(q.g, q.halo); q.core.geometry.dispose(); q.core.material.dispose(); q.halo.material.dispose(); q.halo.geometry.dispose(); };
+    // sun & moon circling above a dome for its whole life (day and night taking turns)
+    const sky = (R, T, h) => { const s = orb(SUN, .5, sunTex()), m = orb(MOON, .42); let t = 0;
+      C.list.push(dt => { t += dt; const a = t * 1.1, k = Math.min(1, t / .4) * (t > T - .5 ? Math.max(0, (T - t) / .5) : 1);
+        s.g.position.set(cwx + Math.cos(a) * R, cgy + h + Math.sin(a) * .6, cwz + Math.sin(a) * R * .6); m.g.position.set(cwx - Math.cos(a) * R, cgy + h - Math.sin(a) * .6, cwz - Math.sin(a) * R * .6);
+        s.halo.position.copy(s.g.position); m.halo.position.copy(m.g.position); s.halo.rotation.z += dt * .8; for (const q of [s, m]) { q.g.scale.setScalar(Math.max(.01, k)); q.halo.material.opacity = .85 * k; }
+        if (Math.random() < .3) motes(s.g.position.x / 2, s.g.position.z / 2, 1, 0xffe066, { h: s.g.position.y - cgy, r: .2, up: -.4, spd: .3, life: .8, size: .3 });
+        if (t >= T) { killOrb(s); killOrb(m); return false; } return true; }); };
+    if (!mx) { const R = o.r || 3.5, T = o.t || 6, DL = o.dl || .8, hx = o.hx, hy = o.hy, [hwx, hgy, hwz] = WP(hx, hy);
+      sfx('exp_ting', { v: .6, rate: 1.3 }); sfx('wind_charge', { v: .35, rate: 1.8, dur: DL }); rune(hx, hy, 1, 'light', DL + .2, { spin: 2 });
+      // ① both orbs are born in Momo's hands and arc to the castle (sun on one side, moon on the other)
+      [[SUN, .6, 1, sunTex()], [MOON, .5, -1, null]].forEach(([c, s, side, tex]) => { const q = orb(c, s, tex), A = new THREE.Vector3(hwx, hgy + 1.6, hwz), B = new THREE.Vector3(cwx, cgy + 4.5, cwz), d = new THREE.Vector3().subVectors(B, A), n = new THREE.Vector3(-d.z, 0, d.x).normalize().multiplyScalar(side * Math.max(2, d.length() * .3)), M = A.clone().lerp(B, .5).add(n).setY(Math.max(A.y, B.y) + 3), cv = new THREE.QuadraticBezierCurve3(A, M, B);
+        anim([q.g], DL, (t, u) => { const e = u * u * (3 - 2 * u), p = cv.getPoint(Math.min(1, e)); q.g.position.copy(p); q.halo.position.copy(p); q.halo.rotation.z += .05; if (Math.random() < .8) motes(p.x / 2, p.z / 2, 1, c, { h: p.y - C.ground(p.x / 2, p.z / 2), r: .1, up: -.2, spd: .2, life: .5, size: .3 }); if (u >= 1) killOrb(q); }); });
+      // ② they meet above the castle: flash, then the gold-and-silver dome drops
+      at(DL * 1000, () => { sfx('exp_ting', { v: .9, rate: .9 }); sfx('wind_boom', { v: .45, rate: 1.6 }); kick(.6); lightBurst(cx, cy, 1.4); C.tStar(cx, cy, 0xffffff, 1.4, { h: 4.5, life: .3 }); C.tRing(cx, cy, 0xffffff, R * 1.1, { life: .45 });
+        dome(cx, cy, R * 2, SUN, T, { a: .55 }); dome(cx, cy, R * 1.9, MOON, T, { a: .45 }); rune(cx, cy, R * 1.6, 'light', T, { spin: .25 }); sky(R * 1.2, T, R * 1.5 + 1);
+        motes(cx, cy, 30, 0xff8fab, { r: 2, up: 3, spd: .4, life: 1.4, size: .35 }); });
+      for (let k = 1; k < T / .9; k++) at(DL * 1000 + k * 900, () => shock(cx, cy, R * 1.02, k % 2 ? { c1: 0xffffff, c2: 0xffe066, c3: 0xff9f1a, dur: .5 } : { c1: 0xffffff, c2: 0xdfe9ff, c3: 0x9fb4ff, dur: .5 })); // the rim pulses gold, silver, gold…
       return; }
-    // ---- MAX 月宮 ----
-    const hx = o.hx, hy = o.hy, DL = o.dl || 1.5, EN = (o.en || []).slice(0, 40), cx = o.cx2 ?? o.cx ?? 0, cy = o.cy2 ?? o.cy ?? 0, BT = o.t || 10, [wx, gy, wz] = WP(hx, hy);
-    dimSky(hx, hy, 0x060a26, .66, .45, DL + .6, 1.2); window.__pull && window.__pull(.35, 500, DL * 1000 + 900, 900); SN2() && SN2().duck(DL + 3);
-    sfx('exp_charge2', { v: .5, rate: .9, dur: DL }); sfx('exp_ting', { v: .8, rate: .6 });
-    const moon = billboard(moonTex(), 7, 7, false, 0xfff6d0), mh = billboard(glowTex(), 15, 15, true, 0xfff0b8); for (const q of [moon, mh]) q.position.set(wx + 2, gy + 6.5, wz - 1.2);
-    anim([moon, mh], DL + 3.2, (t, u) => { const r = Math.min(1, t / (DL * .9)), e = 1 - Math.pow(1 - r, 3); moon.position.y = mh.position.y = gy + 1 + 5.5 * e; moon.material.opacity = env(u, .1, .25); mh.material.opacity = .45 * env(u, .1, .3) * (.9 + .1 * Math.sin(t * 5)); moon.rotation.z = mh.rotation.z = 0; const s = 1 + .03 * Math.sin(t * 3); moon.scale.set(s, s, 1); });
-    for (let i = 0; i < 40; i++) at(i * 35, () => motes(hx + rnd(-9, 9), hy + rnd(-6, 6), 1, Math.random() < .5 ? 0xfff3bf : 0xffd6e8, { h: rnd(.3, 4), r: .2, up: .3, spd: .1, life: 1.6, size: .3 })); // fireflies of moonlight
-    magicCircle(hx, hy, 2.4, 0, DL + .4, 0xffe066, .7, { glow: .2, expand: 1, cut: 1 });
-    at(DL * 1000 - 150, () => { C.lines && C.lines(500, { col: '255,245,200', n: 60 }); });
-    at(DL * 1000, () => { // moonfall: a beam on every enemy, the castle restored
-      sfx('exp_beam', { v: .9, rate: 1.3, dur: .8 }); sfx('exp_ting', { v: 1, rate: 1 }); bigHit(1.1); kick(1); shk(400, .014);
-      EN.forEach(([ex, ey], i) => at(i * 30, () => { beamPillar(ex, ey, .55, 16, 0xfff3bf, .55, { a: .85, k: 1.3 }); lightBurst(ex, ey, 1.1); C.tStar(ex, ey, 0xffffff, .9, { h: .8, life: .2 }); }));
-      dome(cx, cy, 7.2, 0xfff3bf, BT, { a: .55 }); beamPillar(cx, cy, 2.2, 18, 0xffe8a8, 1.2, { a: .7, k: 1.1 }); rune(cx, cy, 3.6, 'light', BT, { spin: .2 });
-      motes(cx, cy, 60, 0xff8fab, { r: 3, up: 4, spd: .6, life: 1.8, size: .4 }); shapes(cx, cy, 30, [0xfff9db, 0xffe3ef], 4, { r: 3, h: 6, hr: 3, spd: .4, vy: -.6, grav: .1, life: 2.4, size: .3 }); C.tRing(cx, cy, 0xffc9de, 6, { life: .6, k: 1.2 }); });
+    // ---- MAX 日月天宮 ----
+    const hx = o.hx, hy = o.hy, DL = o.dl || 1.8, EN = (o.en || []).slice(0, 40), BT = o.t || 12, BR = 5.5, [wx, gy, wz] = WP(hx, hy);
+    dimSky(hx, hy, 0x060a26, .5, .45, DL + .6, 1.2); window.__pull && window.__pull(.35, 500, DL * 1000 + 900, 900); SN2() && SN2().duck(DL + 3);
+    sfx('exp_charge2', { v: .5, rate: .9, dur: DL }); sfx('aurora_pad', { v: .5, rate: .9 }); sfx('exp_ting', { v: .8, rate: .6 });
+    // the sky splits: warm day light on one side, night on the other
+    const day = billboard(glowTex(), 60, 40, true, 0xffb347); day.position.set(wx - 14, gy + 10, wz - 6); anim([day], DL + 2.5, (t, u) => { day.material.opacity = .18 * env(u, .2, .3); });
+    // a great sun rises on the left, the full moon on the right
+    const sun = billboard(sunTex(), 8, 8, true, 0xffe08a), sh = billboard(glowTex(), 18, 18, true, 0xffa94d), moon = billboard(moonTex(), 6.5, 6.5, false, 0xfff6d0), mh = billboard(glowTex(), 14, 14, true, 0xdfe9ff);
+    anim([sun, sh, moon, mh], DL + 3.2, (t, u) => { const r = Math.min(1, t / (DL * .9)), e = 1 - Math.pow(1 - r, 3), a = env(u, .1, .25);
+      sun.position.set(wx - 6, gy + 1 + 6 * e, wz - 1.5); sh.position.copy(sun.position); moon.position.set(wx + 6, gy + 1 + 6 * e, wz - 1.5); mh.position.copy(moon.position);
+      sun.rotation.z += .01; sun.material.opacity = a; sh.material.opacity = .5 * a; moon.material.opacity = a; mh.material.opacity = .4 * a; });
+    magicCircle(hx, hy, 2.6, 0, DL + .4, 0xffe066, .7, { glow: .25, expand: 1, cut: 1 }); magicCircle(hx, hy, 1.8, .05, DL + .4, 0xdfe9ff, -1, { glow: .25, expand: 1, cut: 1 });
+    for (let i = 0; i < 40; i++) at(i * 40, () => motes(hx + rnd(-9, 9), hy + rnd(-6, 6), 1, Math.random() < .5 ? 0xffe066 : 0xdfe9ff, { h: rnd(.3, 4), r: .2, up: .3, spd: .1, life: 1.6, size: .3 }));
+    at(DL * 1000 - 150, () => { C.lines && C.lines(500, { col: '255,240,190', n: 60 }); });
+    at(DL * 1000, () => { // sunbeams burn, moonbeams freeze them in place; the castle gets the double dome
+      sfx('exp_beam', { v: .9, rate: 1.3, dur: .8 }); sfx('exp_fire', { v: .5, rate: 1.2 }); sfx('exp_ting', { v: 1, rate: 1 }); bigHit(1.2); kick(1.1); shk(400, .014);
+      EN.forEach(([ex, ey], i) => at(i * 30, () => { const s = i % 2 === 0; beamPillar(ex, ey, .6, 16, s ? 0xffc94a : 0xdfe9ff, .55, { a: .85, k: 1.3 }); lightBurst(ex, ey, 1.1); if (s) flames(ex, ey, 6, { r: .3, size: .7, up: 1.2, life: .6, c1: 0xff9f1a, c2: 0xffe066 }); C.tStar(ex, ey, 0xffffff, .9, { h: .8, life: .2 }); }));
+      at(300, () => { sfx('wind_boom', { v: .6, rate: 1.3 }); dome(cx, cy, BR * 2, SUN, BT, { a: .5 }); dome(cx, cy, BR * 1.75, MOON, BT, { a: .45 }); beamPillar(cx, cy, 2.4, 18, 0xffe8a8, 1.2, { a: .7, k: 1.1 });
+        rune(cx, cy, BR * 1.7, 'light', BT, { spin: .2 }); magicCircle(cx, cy, BR * .9, .05, BT, 0xffe066, .4, { glow: .2 }); magicCircle(cx, cy, BR * .6, .08, BT, 0xdfe9ff, -.6, { glow: .2 }); sky(BR * 1.25, BT, BR * 1.6 + 1.5);
+        for (let k = 1; k < BT / 1.2; k++) at(k * 1200, () => shock(cx, cy, BR * 1.02, k % 2 ? { c1: 0xffffff, c2: 0xffe066, c3: 0xff9f1a, dur: .5 } : { c1: 0xffffff, c2: 0xdfe9ff, c3: 0x9fb4ff, dur: .5 }));
+        motes(cx, cy, 60, 0xff8fab, { r: 3, up: 4, spd: .6, life: 1.8, size: .4 }); shapes(cx, cy, 30, [0xfff9db, 0xffe3ef], 4, { r: 3, h: 6, hr: 3, spd: .4, vy: -.6, grav: .1, life: 2.4, size: .3 }); C.tRing(cx, cy, 0xffc9de, 8, { life: .6, k: 1.2 }); }); });
   },
   momo6: o => { // プリズム: a crystal flies, flashes and splits into rainbow lasers that hop enemy to enemy. MAX 天の川: magical-girl flash, the Milky Way pours across the sky and showers the field with comets
     const mx = (o.lv || 1) >= 4, at = timeline(), RB = [0xff8fab, 0xffd43b, 0x69db7c, 0x4dabf7, 0xb197fc];
