@@ -63,7 +63,7 @@ HEROES.shiro.sp.push({ n: '千年氷華', e: '🪷', lv: 99, cd: 55, k: 'mirror'
 HEROES.shiro.sp.push({ n: '九尾氷神', e: '🦊', lv: 99, cd: 60, k: 'fox', dl: 2.2, r: 11, d: 2400, life: 15, col: 0xbfe9ff });
 HEROES.momo.sp.push({ n: '日月天宮', e: '☀️', lv: 99, cd: 60, k: 'barrier', dl: 1.8, r: 11, d: 1500, heal: 6, buff: 8, br: 16.5, bt: 12, burn: 90, col: 0xffe066 });
 HEROES.momo.sp.push({ n: '天の川', e: '🌌', lv: 99, cd: 55, k: 'prism', dl: .9, r: 12, c: 40, d: 260, col: 0xb6a7ff });
-HEROES.momo.sp.push({ n: '千剣・天光', e: '⚔️', lv: 99, cd: 60, k: 'swords', dl: 1.3, r: 15, g: 50, c: 500, fire: 3, d: 75, fin: 700, col: 0xffe8a8 }); // sp[7]: 50 gates behind Momo, 500 swords of light (天の川 sp[6] kept for a later star spell)
+HEROES.momo.sp.push({ n: '千剣・天光', e: '⚔️', lv: 99, cd: 60, k: 'swords', dl: 2.6, r: 15, g: 50, c: 500, fire: 7, d: 75, fin: 700, col: 0xffe8a8 }); // sp[7]: 50 gates behind Momo, 500 swords of light (天の川 sp[6] kept for a later star spell)
 HEROES.kuro.sp.push({ n: '月蝕', e: '🌘', lv: 99, cd: 55, k: 'bind', dl: .35, r: 11, c: 60, d: 2800, bt: 1.7, col: 0xff2a4a });
 HEROES.kuro.sp.push({ n: '黒猫領域展開', e: '🐈‍⬛', lv: 99, cd: 60, k: 'domain', dl: .8, r: 5, t: 4.2, dps: 520, slow: .75, d: 1800, col: 0x7b2cbf });
 const SPL = { // id: [hero whose spell it is, slot, ultimate: a slot number = that hero's ★ ult, or [name, emoji] = a powered-up form]
@@ -611,7 +611,7 @@ function castSpell(p, slot, aim) {
       break; }
     case 'swords': { // ✨ 光剣召喚: gates of light open behind Momo and swords of light shoot out of them at the enemies, then stick in the ground. MAX 千剣・天光: 50 gates, 500 swords, then every sword in the ground bursts at once
       const ls = enemiesNear(h, sp.r).sort((a, b) => dist(a, h) - dist(b, h)), N = sp.c, FL = .24; f.pts = []; f.n = sp.g; f.t = r2(sp.fire);
-      for (let i = 0; i < N; i++) { const e = ls.length ? ls[so.lv >= 4 ? (Math.random() * ls.length) | 0 : i % Math.min(ls.length, Math.max(1, Math.ceil(N / 2)))] : null, tt = sp.dl + FL + i * sp.fire / N;
+      for (let i = 0; i < N; i++) { const e = ls.length ? ls[so.lv >= 4 ? (Math.random() * ls.length) | 0 : i % Math.min(ls.length, Math.max(1, Math.ceil(N / 2)))] : null, tt = sp.dl + FL + sp.fire * (so.lv >= 4 ? Math.pow(i / N, .7) : i / N); // MAX: starts slow, builds to a storm
         const a = Math.random() * 6.283, rr = 2 + Math.random() * 7, px = e ? e.x + (Math.random() - .5) * .5 : (tg ? tg.x : h.x) + Math.cos(a) * rr, py = e ? e.y + (Math.random() - .5) * .5 : (tg ? tg.y : h.y) + Math.sin(a) * rr;
         if (e) S.pend.push({ t: S.time + tt, eid: e.id, x: px, y: py, r: .7, d: sp.d * m, p }); f.pts.push([r2(px), r2(py), r2(tt)]); }
       if (sp.fin) { const T = sp.dl + FL + sp.fire + .6; S.pend.push({ t: S.time + T, x: h.x, y: h.y, r: sp.r, d: sp.fin * m, stun: .8, kb: 1.2, p }); f.fin = r2(T); }

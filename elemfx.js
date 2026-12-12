@@ -1338,19 +1338,19 @@ const SPELLS = {
     if (!N) return; const [hwx, hgy, hwz] = WP(hx, hy);
     // aim: the gates hang behind Momo, on the side away from the enemies
     let ax = 0, ay = 0; P.slice(0, 40).forEach(([x, y]) => { ax += x; ay += y; }); ax /= Math.min(40, N); ay /= Math.min(40, N); let dx = ax - hx, dy = ay - hy, dl = Math.hypot(dx, dy); if (dl < .3) { dx = 1; dy = 0; dl = 1; } dx /= dl; dy /= dl; const sx = -dy, sy = dx;
-    const gates = []; for (let i = 0; i < G; i++) { let lat, hgt, back, sz;
-      if (!mx) { const f = G > 1 ? i / (G - 1) * 2 - 1 : 0; lat = f * (.8 + G * .35); hgt = 3.2 + (1 - f * f) * 1.4; back = 1 + f * f * .6; sz = 1.5; }
-      else { const row = i % 3, k = Math.floor(i / 3), nr = Math.ceil((G - row) / 3), f = nr > 1 ? k / (nr - 1) * 2 - 1 : 0; lat = f * (7 + row * 2.2); hgt = 3 + row * 3.4 + (1 - f * f) * 2.5; back = 1.4 + row * 1.1 + f * f * 1.5; sz = 1.7 + row * .35; }
-      const gx = hx - dx * back + sx * lat, gyy = hy - dy * back + sy * lat; gates.push({ p: new THREE.Vector3(...WP(gx, gyy, hgt)), sz, t0: mx ? .05 + (i / G) * .75 + Math.random() * .05 : .05 + i * .06, last: 0 }); }
+    const gates = []; for (let i = 0; i < G; i++) { let lat, hgt, back, sz, g0 = 0;
+      if (!mx) { const f = G > 1 ? i / (G - 1) * 2 - 1 : 0; lat = f * (.8 + G * .35); hgt = 3.2 + (1 - f * f) * 1.4; back = 1.8 - f * f * .9; sz = 1.5; } // concave: the wings reach forward round Momo
+      else { const row = i % 3, k = Math.floor(i / 3), nr = Math.ceil((G - row) / 3), f = nr > 1 ? k / (nr - 1) * 2 - 1 : 0; lat = f * (7 + row * 2.2); hgt = 3 + row * 3.4 + (1 - f * f) * 2.5; back = 3.4 + row * 1.1 - f * f * 3; sz = 1.7 + row * .35; g0 = Math.abs(f) * .65 + row * .35; }
+      const gx = hx - dx * back + sx * lat, gyy = hy - dy * back + sy * lat; gates.push({ p: new THREE.Vector3(...WP(gx, gyy, hgt)), sz, t0: mx ? .1 + g0 * 1.7 + Math.random() * .08 : .05 + i * .1, last: 0 }); } // MAX: opens from the centre outward, row by row
     // each sword: gate, launch time, landing spot
     const SW = P.map(([x, y, tt], i) => { const g = gates[i % G], tp = new THREE.Vector3(...WP(x, y, 0)), d = tp.clone().sub(g.p).normalize(), end = tp.clone().addScaledVector(d, -LEN * .32); const L = Math.max(g.t0 + .25, tt - FL); g.last = Math.max(g.last, L);
       return { g, x, y, tt, L, E: Math.max(g.t0 + .15, L - .32), d, end, q: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d), hit: false, gone: false, die: mx ? (o.fin || tt + 2) : tt + .75 }; });
     // the gates: golden rings of light with rays, opening with a chime
     const gm = gates.map(g => { const m = billboard(gateTex(), g.sz * 2, g.sz * 2, true, 0xffe08a); m.position.copy(g.p); m.scale.setScalar(.01); m.renderOrder = 18; return m; });
     let tG = 0, chimes = 0; C.list.push(dt => { tG += dt; let alive = false;
-      gates.forEach((g, i) => { const m = gm[i], close = g.last + .35, u = (tG - g.t0) / .28, s = tG < g.t0 ? .01 : u < 1 ? (1 - Math.pow(1 - u, 3)) * (1 + .25 * Math.sin(u * PI)) : tG > close ? Math.max(.01, 1 - (tG - close) / .3) : 1 + .04 * Math.sin(tG * 7 + i);
+      gates.forEach((g, i) => { const m = gm[i], close = g.last + .35, u = (tG - g.t0) / (mx ? .6 : .35), s = tG < g.t0 ? .01 : u < 1 ? (1 - Math.pow(1 - u, 3)) * (1 + .25 * Math.sin(u * PI)) : tG > close ? Math.max(.01, 1 - (tG - close) / .3) : 1 + .04 * Math.sin(tG * 7 + i);
         m.scale.setScalar(s); m.rotation.z += dt * (i % 2 ? .8 : -.8); m.material.opacity = Math.min(1, s) * .95; if (tG < close + .3) alive = true;
-        if (u >= 0 && !g.op) { g.op = 1; if (chimes++ < (mx ? 14 : 7)) sfx('gate_open', { v: mx ? .25 : .45, rate: .9 + Math.random() * .3 }); motes(g.p.x / 2, g.p.z / 2, mx ? 3 : 8, [0xffffff, 0xffe066], { h: g.p.y - C.ground(g.p.x / 2, g.p.z / 2), r: g.sz * .5, spd: .8, up: .2, life: .6, size: .3 }); } });
+        if (u >= 0 && !g.op) { g.op = 1; if (chimes++ < (mx ? 18 : 7)) sfx('gate_open', { v: mx ? .3 : .45, rate: .8 + Math.random() * .3 }); if (mx) { C.tStar(g.p.x / 2, g.p.z / 2, 0xffe066, g.sz * .7, { h: g.p.y - C.ground(g.p.x / 2, g.p.z / 2), life: .35 }); if (i % 6 === 0) kick(.12); } motes(g.p.x / 2, g.p.z / 2, mx ? 3 : 8, [0xffffff, 0xffe066], { h: g.p.y - C.ground(g.p.x / 2, g.p.z / 2), r: g.sz * .5, spd: .8, up: .2, life: .6, size: .3 }); } });
       if (!alive) { gm.forEach(m => { C.scene.remove(m); m.material.dispose(); m.geometry.dispose(); }); return false; } return true; });
     // the swords: one instanced mesh (white blade, gold guard), plus a soft gold halo copy
     const geo = swordGeo(), mat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), halo = new THREE.MeshBasicMaterial({ color: 0xffd36b, transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
@@ -1374,8 +1374,8 @@ const SPELLS = {
     if (!mx) { sfx('wind_charge', { v: .3, rate: 1.9, dur: .5 }); C.tStar(hx, hy, 0xffe066, .8, { h: 1.6, life: .25 }); motes(hx, hy, 14, [0xffffff, 0xffe066], { r: 1.2, in: 1, h: .3, hr: 2, spd: 1.5, up: .4, life: .5, size: .3 }); return; }
     // ---- MAX: a gold-tinted sky, light pouring into the gates, the barrage, then the forest of swords bursts ----
     dimSky(hx, hy, 0x1a1204, .45, .35, (o.fin || 5) - .2, .8); window.__pull && window.__pull(.3, 500, (o.fin || 5) * 1000, 900); SN2() && SN2().duck((o.fin || 5) + 1);
-    sfx('aurora_pad', { v: .4, rate: .8 }); sfx('exp_charge2', { v: .45, rate: .8, dur: 1.2 }); C.lines && C.lines(700, { col: '255,232,160', n: 70 });
-    for (let i = 0; i < 24; i++) at(i * 40, () => { const g = gates[(Math.random() * G) | 0]; motes(g.p.x / 2, g.p.z / 2, 3, [0xffffff, 0xffe066], { h: g.p.y - C.ground(g.p.x / 2, g.p.z / 2), r: 1.2, in: 1, spd: 1.4, life: .5, size: .3 }); });
+    sfx('aurora_pad', { v: .4, rate: .8 }); sfx('exp_charge2', { v: .45, rate: .6, dur: 2.4 }); sfx('rock_rumble', { v: .35, rate: 1.4 }); C.lines && C.lines(700, { col: '255,232,160', n: 70 });
+    for (let i = 0; i < 60; i++) at(i * 40, () => { const g = gates[(Math.random() * G) | 0]; motes(g.p.x / 2, g.p.z / 2, 3, [0xffffff, 0xffe066], { h: g.p.y - C.ground(g.p.x / 2, g.p.z / 2), r: 1.2, in: 1, spd: 1.4, life: .5, size: .3 }); });
     at(((P[0] && P[0][2]) || 1.5) * 1000 - 300, () => { sfx('sword_shing', { v: 1 }); sfx('exp_ting', { v: .8, rate: .7 }); kick(.6); });
     at((o.fin || 5) * 1000, () => { sfx('exp_boom', { v: 1, rate: .9 }); sfx('ice_shatter', { v: .6, rate: 1.4 }); sfx('exp_ting', { v: 1, rate: .6 }); bigHit(1.5); shk(700, .03); kick(1.6); C.lines && C.lines(600, { col: '255,240,200', n: 80 });
       SW.forEach((s, i) => { s.gone = true; if (i % 12 === 0) at((i / N) * 250, () => { lightBurst(s.x, s.y, 1.2); beamPillar(s.x, s.y, .5, 10, 0xfff3bf, .5, { a: .8, k: 1.3 }); }); if (i % 3 === 0) shapes(s.x, s.y, 3, [0xffffff, 0xffe066, 0xfff3bf], 5, { r: .3, h: .5, hr: 1, spd: 4, out: 1, vy: 4, grav: .5, life: 1.2, size: .32 }); });
