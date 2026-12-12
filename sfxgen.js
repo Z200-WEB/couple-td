@@ -72,6 +72,13 @@ function SFXGEN(SR = 22050, seed = 7, raw = false) {
   save('snap', verb(add(env(bp(noise(.2), 2000, 5000), t => Math.exp(-t / .012)), T(.2, t => Math.sin(2 * Math.PI * 1800 * t) * Math.exp(-t / .02)), .5), .8, .3, 7000));
   save('tick', verb(add(T(.15, t => Math.sin(2 * Math.PI * 3200 * t) * Math.exp(-t / .01)), T(.15, t => Math.sin(2 * Math.PI * Math.min(6100, SR * .45) * t) * Math.exp(-t / .006)), .6), 1.4, .4, 6000));
   { const x = add(env(lp(noise(.45), 1400), t => Math.exp(-t / .07)), T(.45, t => Math.sin(2 * Math.PI * 140 * t) * Math.exp(-t / .06))); for (let i = 0; i < 6; i++) at(x, env(bp(noise(.02), 2500, 8000), t => Math.exp(-t / .004)), .01 + i * .018, .6); save('ice_bite', verb(x, .7, .2)); }
+  // ⚔️ light swords: metallic ring (inharmonic partials), a gate's rising shimmer, a fire whoosh, a hit
+  const ring = (f0, sec, dk) => { const y = Z(sec); for (const [r, a] of [[1, 1], [2.32, .7], [4.25, .45], [6.63, .3], [8.9, .2]]) { const fr = Math.min(f0 * r, SR * .45), ph = rnd() * 6; for (let i = 0; i < y.length; i++) { const t = i / SR; y[i] += a * Math.sin(2 * Math.PI * fr * t * (1 + .004 * t) + ph) * Math.exp(-t * (1.5 + r * .6) / dk); } } return y; };
+  { let x = add(ring(1850, 1.6, .9), env(bp(noise(1.6), 3000, 9000), t => Math.min(t / .12, 1) * Math.exp(-Math.max(t - .12, 0) / .08)), .5); save('sword_shing', verb(x, 1.6, .3, 8000)); }
+  { const x = Z(1.6); for (let i = 0; i < 16; i++) at(x, tink(1200 * Math.pow(2, i / 8), .12), i * .035, .4); at(x, add(bell(1046, 1.4, 1, [[1, 1], [2, .4], [3, .2]]), bell(1568, 1.4, .8, [[1, 1], [2, .3]]), .6), .25, .4);
+    save('gate_open', verb(mul(add(x, bp(noise(1.6), 2000, 7000), .15), t => Math.min(t / .05, 1)), 1.8, .35, 7000)); }
+  { const sec = .4, n = noise(sec); let x = mul(sweepBP(n, u => 900 + 4000 * u, .6, 1.5), t => Math.sin(Math.PI * Math.min(t / sec, 1))); x = add(x, ring(2600, sec, .25), .35); save('sword_fire', verb(x, .6, .2, 8000)); }
+  { const x = add(add(T(.5, t => Math.sin(2 * Math.PI * 120 * t) * Math.exp(-t / .06)), env(bp(noise(.5), 800, 3500), t => Math.exp(-t / .015)), .8), ring(2900, .5, .2), .3); save('sword_hit', verb(x, .7, .2, 6000)); }
   return out;
 }
 if (typeof module !== 'undefined') module.exports = SFXGEN;

@@ -63,6 +63,7 @@ HEROES.shiro.sp.push({ n: '千年氷華', e: '🪷', lv: 99, cd: 55, k: 'mirror'
 HEROES.shiro.sp.push({ n: '九尾氷神', e: '🦊', lv: 99, cd: 60, k: 'fox', dl: 2.2, r: 11, d: 2400, life: 15, col: 0xbfe9ff });
 HEROES.momo.sp.push({ n: '日月天宮', e: '☀️', lv: 99, cd: 60, k: 'barrier', dl: 1.8, r: 11, d: 1500, heal: 6, buff: 8, br: 16.5, bt: 12, burn: 90, col: 0xffe066 });
 HEROES.momo.sp.push({ n: '天の川', e: '🌌', lv: 99, cd: 55, k: 'prism', dl: .9, r: 12, c: 40, d: 260, col: 0xb6a7ff });
+HEROES.momo.sp.push({ n: '千剣・天光', e: '⚔️', lv: 99, cd: 60, k: 'swords', dl: 1.3, r: 15, g: 50, c: 500, fire: 3, d: 75, fin: 700, col: 0xffe8a8 }); // sp[7]: 50 gates behind Momo, 500 swords of light (天の川 sp[6] kept for a later star spell)
 HEROES.kuro.sp.push({ n: '月蝕', e: '🌘', lv: 99, cd: 55, k: 'bind', dl: .35, r: 11, c: 60, d: 2800, bt: 1.7, col: 0xff2a4a });
 HEROES.kuro.sp.push({ n: '黒猫領域展開', e: '🐈‍⬛', lv: 99, cd: 60, k: 'domain', dl: .8, r: 5, t: 4.2, dps: 520, slow: .75, d: 1800, col: 0x7b2cbf });
 const SPL = { // id: [hero whose spell it is, slot, ultimate: a slot number = that hero's ★ ult, or [name, emoji] = a powered-up form]
@@ -72,7 +73,7 @@ const SPL = { // id: [hero whose spell it is, slot, ultimate: a slot number = th
   w0: ['mike', 5, 5, [{ r: 1.4, t: 2.2, d: 280, dl: .5, cd: 12, kb: 2, ps: 1.4, mv: 0 }, { r: 1.8, t: 2.6, d: 440, dl: .6, cd: 12, kb: 2.5, ps: 1.7, mv: 0 }, { r: 2.3, t: 3, d: 680, dl: .75, cd: 13, kb: 3, ps: 2, mv: 0 }]], w1: ['mike', 6, 6, [{ n: 'かまいたち', len: 7, w: 1.3, d: 240, dl: .3, cd: 8, kb: .6, spd: 16 }, { n: 'かまいたち', len: 8.5, w: 1.7, d: 380, dl: .35, cd: 8, kb: .8, spd: 17 }, { n: 'かまいたち', len: 10, w: 2.2, d: 580, dl: .4, cd: 9, kb: 1, spd: 18 }]], // w2: ['mike', 2, ['神風', '💨']], (paused: 2 spells per element for now)
   s0: ['taro', 5, 5, [{ n: 'ロックウェーブ', len: 6, w: 1.2, d: 260, dl: .45, cd: 10, stun: .6, kb: .4 }, { n: 'ロックウェーブ', len: 7.5, w: 1.5, d: 400, dl: .5, cd: 10, stun: .7, kb: .5 }, { n: 'ロックウェーブ', len: 9, w: 1.8, d: 620, dl: .55, cd: 11, stun: .8, kb: .6 }]], s1: ['taro', 6, 6, [{ n: 'メテオロック', r: 1.5, d: 320, dl: .9, cd: 12, pet: .8 }, { n: 'メテオロック', r: 1.9, d: 500, dl: 1, cd: 12, pet: 1 }, { n: 'メテオロック', r: 2.4, d: 760, dl: 1.1, cd: 13, pet: 1.2 }]], // s2: ['taro', 2, 4], (paused)
   l0: DEV ? ['momo', 5, 5, [{ n: '日月の結界', e: '🌗', r: 10.5, t: 6, d: 70, heal: 1, push: 2.2, burn: 20, dl: .8, cd: 14 }, { n: '日月の結界', e: '🌗', r: 12, t: 7, d: 100, heal: 2, push: 2.6, burn: 30, dl: .8, cd: 14 }, { n: '日月の結界', e: '🌗', r: 13.5, t: 8, d: 140, heal: 3, push: 3, burn: 45, dl: .8, cd: 15 }]] : ['momo', 0, ['女神の祝福', '👼']], /* l1: ['momo', 1, ['聖域', '🛡️']], (paused) */
-  l2: DEV ? ['momo', 6, 6, [{ n: 'プリズム', e: '💎', r: 8, c: 4, d: 190, dl: .35, cd: 8 }, { n: 'プリズム', e: '💎', r: 8, c: 5, d: 270, dl: .35, cd: 8 }, { n: 'プリズム', e: '💎', r: 8.5, c: 7, d: 360, dl: .35, cd: 9 }]] : ['momo', 3, 4],
+  l2: DEV ? ['momo', 7, 7, [{ n: '光剣召喚', e: '🗡️', r: 9, g: 3, c: 6, fire: .5, d: 110, fin: 0, dl: .55, cd: 9 }, { n: '光剣召喚', e: '🗡️', r: 9.5, g: 5, c: 12, fire: .7, d: 120, fin: 0, dl: .55, cd: 9 }, { n: '光剣召喚', e: '🗡️', r: 10, g: 7, c: 21, fire: .9, d: 130, fin: 0, dl: .55, cd: 10 }]] : ['momo', 3, 4], // (プリズム/天の川 parked: sp[6])
   d0: DEV ? ['kuro', 5, 5, [{ n: '影縫い', e: '🪡', r: 3, c: 3, d: 260, bt: 1.4, dl: .3, cd: 10 }, { n: '影縫い', e: '🪡', r: 3.4, c: 5, d: 380, bt: 1.7, dl: .3, cd: 10 }, { n: '影縫い', e: '🪡', r: 3.8, c: 7, d: 540, bt: 2, dl: .3, cd: 11 }]] : ['kuro', 0, ['影千本', '🗡️']],
   d1: DEV ? ['kuro', 6, 6, [{ n: '影領域', e: '🕳️', r: 1.8, t: 3.5, dps: 110, slow: .5, d: 0, dl: .3, cd: 13 }, { n: '影領域', e: '🕳️', r: 2.2, t: 4, dps: 160, slow: .55, d: 0, dl: .3, cd: 13 }, { n: '影領域', e: '🕳️', r: 2.6, t: 4.5, dps: 230, slow: .6, d: 0, dl: .3, cd: 14 }]] : ['kuro', 1, ['影の軍勢', '👥']], // d2: ['kuro', 2, 4], (paused)
 };
@@ -551,10 +552,10 @@ function castSpell(p, slot, aim) {
   const m = (1 + .06 * S.wave) * SPK * (own ? 1.2 : 1);
   let tg = sp.self ? { x: h.x, y: h.y } : (bestTarget(h, 8) || null);
   if (!sp.self && aim && aim.tx !== undefined && isFinite(aim.tx) && isFinite(aim.ty)) { const R = (sp.len || 8) + .5, dx = aim.tx - h.x, dy = aim.ty - h.y, L = Math.hypot(dx, dy); tg = L > R ? { x: h.x + dx / L * R, y: h.y + dy / L * R } : { x: aim.tx, y: aim.ty }; } // aimed by dragging the skill button
-  const gl4 = so.lv >= 4 && ['fox', 'bind', 'barrier', 'prism'].includes(sp.k); // global MAX forms: centred on the hero, no target needed
+  const gl4 = so.lv >= 4 && ['fox', 'bind', 'barrier', 'prism', 'swords'].includes(sp.k); // global MAX forms: centred on the hero, no target needed
   if (!tg && gl4) tg = { x: h.x, y: h.y };
   if (sp.k === 'barrier') tg = { x: h.x, y: h.y }; // 日月の結界: spreads out from Momo herself
-  if (!tg && (['nuke', 'rain', 'beam', 'blast', 'tornado', 'wblade', 'spikes', 'meteor', 'pull', 'zone', 'chain', 'mirror', 'fox', 'prism', 'bind', 'domain'].includes(sp.k) || (sp.k === 'freeze' && sp.r))) return msg(p, 'ちかくに てきがいないよ');
+  if (!tg && (['nuke', 'rain', 'beam', 'blast', 'tornado', 'wblade', 'spikes', 'meteor', 'pull', 'zone', 'chain', 'mirror', 'fox', 'prism', 'swords', 'bind', 'domain'].includes(sp.k) || (sp.k === 'freeze' && sp.r))) return msg(p, 'ちかくに てきがいないよ');
   const src = { spell: 1, hero: p };
   const CUT = A.u ? 1.15 : 0; if (CUT) window.__hsUntil = Math.max(window.__hsUntil || 0, performance.now() + CUT * 1000); // every ultimate: the cut-in plays with the game paused, then the spell starts
   const f = { k: 'spell', cut: CUT, h: A.h, s: A.s, lv: so.lv, u: A.u, dl: sp.dl, hero: h.k, r: sp.r, len: sp.len, w: sp.w, p, hx: r2(h.x), hy: r2(h.y), x: tg ? r2(tg.x) : r2(h.x), y: tg ? r2(tg.y) : r2(h.y) };
@@ -608,6 +609,13 @@ function castSpell(p, slot, aim) {
       if (so.lv < 4) { S.zones.push({ x: tg.x, y: tg.y, r: sp.r, t0: S.time + sp.dl, until: S.time + sp.dl + sp.t, dps: sp.d * m / 2, push: sp.push, burn: sp.burn, p, c: 0xfff3bf, inv: 1 }); S.hearts = Math.min(40, S.hearts + sp.heal); for (const w of S.walls) if (dist(w, tg) < sp.r + 1) w.hp = Math.min(w.max, w.hp + w.max * .4); for (const t of S.towers) if (dist(t, tg) < sp.r + 1) t.hp = Math.min(t.max, t.hp + t.max * .4); f.t = sp.t; }
       else { S.pend.push({ t: S.time + sp.dl, x: h.x, y: h.y, r: sp.br, d: sp.d * m, stun: .6, burn: sp.burn, p, heal: sp.heal, buff: sp.buff }); S.zones.push({ x: h.x, y: h.y, r: sp.br, t0: S.time + sp.dl, until: S.time + sp.dl + sp.bt, dps: 60 * m, push: 3.4, burn: 30, p, c: 0xfff3bf, inv: 1 }); for (const w of S.walls) if (dist(w, h) < sp.br + 1) w.hp = w.max; for (const t of S.towers) if (dist(t, h) < sp.br + 1) t.hp = t.max; f.x = r2(h.x); f.y = r2(h.y); f.cx = r2(CASTLE.x); f.cy = r2(CASTLE.y); f.t = sp.bt; f.R = sp.br; }
       break; }
+    case 'swords': { // ✨ 光剣召喚: gates of light open behind Momo and swords of light shoot out of them at the enemies, then stick in the ground. MAX 千剣・天光: 50 gates, 500 swords, then every sword in the ground bursts at once
+      const ls = enemiesNear(h, sp.r).sort((a, b) => dist(a, h) - dist(b, h)), N = sp.c, FL = .24; f.pts = []; f.n = sp.g; f.t = r2(sp.fire);
+      for (let i = 0; i < N; i++) { const e = ls.length ? ls[so.lv >= 4 ? (Math.random() * ls.length) | 0 : i % Math.min(ls.length, Math.max(1, Math.ceil(N / 2)))] : null, tt = sp.dl + FL + i * sp.fire / N;
+        const a = Math.random() * 6.283, rr = 2 + Math.random() * 7, px = e ? e.x + (Math.random() - .5) * .5 : (tg ? tg.x : h.x) + Math.cos(a) * rr, py = e ? e.y + (Math.random() - .5) * .5 : (tg ? tg.y : h.y) + Math.sin(a) * rr;
+        if (e) S.pend.push({ t: S.time + tt, eid: e.id, x: px, y: py, r: .7, d: sp.d * m, p }); f.pts.push([r2(px), r2(py), r2(tt)]); }
+      if (sp.fin) { const T = sp.dl + FL + sp.fire + .6; S.pend.push({ t: S.time + T, x: h.x, y: h.y, r: sp.r, d: sp.fin * m, stun: .8, kb: 1.2, p }); f.fin = r2(T); }
+      f.x = r2(h.x); f.y = r2(h.y); break; }
     case 'prism': { // ✨ プリズム: a crystal shatters into rainbow lasers that hop enemy to enemy. MAX 天の川: the Milky Way pours across the sky and showers the whole field with comets
       if (so.lv < 4) { let cur = enemiesNear(tg, 2.5).sort((a, b) => dist(a, tg) - dist(b, tg))[0] || bestTarget(h, sp.r); const done = new Set(); f.pts = [[r2(tg.x), r2(tg.y)]];
         for (let k = 0; k < sp.c && cur; k++) { done.add(cur); S.pend.push({ t: S.time + sp.dl + k * .08, eid: cur.id, x: cur.x, y: cur.y, r: .8, d: sp.d * m, p }); f.pts.push([r2(cur.x), r2(cur.y)]);
@@ -1887,7 +1895,7 @@ class Main extends Phaser.Scene {
     try { return fn(); } finally { for (const k in o) { if (own[k]) A[k] = o[k]; else delete A[k]; } if (dco) T.delayedCall = dc; else delete T.delayedCall; this.m2 = 0; }
   }
   spellFx2(f, sp, col, X, Y, HX, HY) {
-    const ns = on3() && ((f.h === 'shino' && sp.k === 'nuke') || ['blast', 'tornado', 'wblade', 'spikes', 'meteor', 'mirror', 'fox', 'barrier', 'prism', 'bind', 'domain'].includes(sp.k)); // these have their own designed 3D sounds: skip the old 2D cast/boom sounds
+    const ns = on3() && ((f.h === 'shino' && sp.k === 'nuke') || ['blast', 'tornado', 'wblade', 'spikes', 'meteor', 'mirror', 'fox', 'barrier', 'prism', 'swords', 'bind', 'domain'].includes(sp.k)); // these have their own designed 3D sounds: skip the old 2D cast/boom sounds
     if (!ns) Snd.play('wave'); if (f.u) this.dim(1100, .16);
         const vc = this.viewC();
     switch (sp.k) {
@@ -1974,7 +1982,7 @@ class Main extends Phaser.Scene {
     else if (['mirror', 'domain', 'barrier'].includes(sp.k)) en = near(f.x, f.y, (f.R || f.r || sp.r) + 1);
     else if (sp.k === 'meteor' || (sp.k === 'spikes' && (f.lv || 1) >= 4)) en = near(f.x, f.y, (f.r || sp.r) + 1);
     else if (sp.k === 'beam' || sp.k === 'wblade' || sp.k === 'spikes') { const dx = (f.x2 - f.hx), dy = (f.y2 - f.hy), L = Math.hypot(dx, dy) || 1; en = S.enemies.filter(e => { const ex = (e.px ?? e.x) - f.hx, ey = (e.py ?? e.y) - f.hy, t = (ex * dx + ey * dy) / L; return t > 0 && t < L && Math.abs(ex * dy - ey * dx) / L < (f.w || sp.w || 1) * .6 + .3; }).map(e => [e.px ?? e.x, e.py ?? e.y]); }
-    const o = { h: f.h, s: f.s, lv: f.lv || 1, u: f.u, dev: DEV, bt: f.bt, dl: f.dl, pet: sp.pet, frz: f.frz, cx2: f.cx, cy2: f.cy, p: f.p, me, sid: f.id, life: f.life, R2: f.R, x: f.x, y: f.y, hx: f.hx, hy: f.hy, x2: f.x2, y2: f.y2, r: f.r || sp.r || 2, len: f.len || sp.len, w: f.w || sp.w, t: f.t || sp.t, vx: f.vx, vy: f.vy, ft: f.ft, n: f.n, pts: f.pts, en, view, cx: CASTLE.x, cy: CASTLE.y, heroes: S.heroes.map(h => [h.x, h.y]) };
+    const o = { h: f.h, s: f.s, lv: f.lv || 1, u: f.u, dev: DEV, bt: f.bt, fin: f.fin, dl: f.dl, pet: sp.pet, frz: f.frz, cx2: f.cx, cy2: f.cy, p: f.p, me, sid: f.id, life: f.life, R2: f.R, x: f.x, y: f.y, hx: f.hx, hy: f.hy, x2: f.x2, y2: f.y2, r: f.r || sp.r || 2, len: f.len || sp.len, w: f.w || sp.w, t: f.t || sp.t, vx: f.vx, vy: f.vy, ft: f.ft, n: f.n, pts: f.pts, en, view, cx: CASTLE.x, cy: CASTLE.y, heroes: S.heroes.map(h => [h.x, h.y]) };
     const go = () => W3D.vfx('el', o);
     if (f.cut) { window.__castLock = Math.max(window.__castLock || 0, performance.now() + f.cut * 1000); setTimeout(go, f.cut * 1000); } // ult cut-in first (game paused), then the spell
     else if (f.u) setTimeout(go, 420); else go();
