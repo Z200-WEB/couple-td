@@ -328,7 +328,7 @@ function dome(x, y, r, c, dur, o = {}) {
   const [wx, gy, wz] = WP(x, y), u = { uCol: { value: col(c) }, uA: { value: 0 }, uTime: { value: 0 } };
   const m = new THREE.Mesh(new THREE.SphereGeometry(r, 40, 20, 0, PI * 2, 0, PI / 2), new THREE.ShaderMaterial({ uniforms: u, vertexShader: DOVS, fragmentShader: DOFS, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
   m.position.set(wx, gy, wz); m.renderOrder = 8; C.scene.add(m); let t = 0;
-  C.list.push(dt => { t += dt; const k = t / dur; u.uTime.value = t; u.uA.value = (o.a ?? .8) * (k < .06 ? k / .06 : k > .9 ? (1 - k) / .1 : 1) * (.85 + .15 * Math.sin(t * 4)); const s = k < .06 ? .3 + .7 * (k / .06) * (1.1 - .1 * k / .06) : 1; m.scale.set(s, s, s);
+  C.list.push(dt => { t += dt; const k = t / dur; u.uTime.value = t; u.uA.value = (o.a ?? .8) * (k < .06 ? k / .06 : k > .9 ? (1 - k) / .1 : 1) * (.85 + .15 * Math.sin(t * 4)); const s = o.grow ? Math.max(.01, 1 - Math.pow(1 - Math.min(1, t / o.grow), 3)) : k < .06 ? .3 + .7 * (k / .06) * (1.1 - .1 * k / .06) : 1; m.scale.set(s, s, s); // grow: spreads out over that many seconds
     if (k >= 1) { C.scene.remove(m); m.geometry.dispose(); m.material.dispose(); return false; } return true; });
 }
 function voidOrb(x, y, r, dur, o = {}) {
@@ -1238,59 +1238,59 @@ const SPELLS = {
       if (t >= DUR) { for (const d of deb) { C.scene.remove(d.m); d.m.material.dispose(); } GEO2.dispose(); const [ex, ey] = posAt(D + DUR); (ice ? iceBurst : rockBurst)(ex, ey, 3); shock(ex, ey, R * 1.2, { c1: 0xffffff, c2: ice ? 0xbfefff : 0xd9b77a, c3: ice ? 0x4dabf7 : 0x8a6a3a, dur: .7 }); sfx(ice ? 'ice_shatter' : 'rock_boom', { v: .8 }); return false; } return true; });
   },
   // ===================== ✨ MOMO =====================
-  momo5: o => { // 日月の結界: a sun orb and a moon orb fly from Momo to the castle, meet above it and drop a gold-and-silver dome; the sun burns, the moon heals and pushes. MAX 日月天宮: the sky splits day/night, sun and moon rise, sunbeams burn and moonbeams stun every enemy, a double dome guards the castle
-    const mx = (o.lv || 1) >= 4, at = timeline(), cx = o.cx ?? 0, cy = o.cy ?? 0, [cwx, cgy, cwz] = WP(cx, cy);
-    const SUN = 0xffc94a, MOON = 0xdfe9ff;
+  momo5: o => { // 日月の結界: sun and moon orbs rise round Momo, flash, and a huge gold-and-silver dome spreads out from her; the sun burns, the moon heals and pushes. MAX 日月天宮: the sky fills with stars, sun and full moon rise, sunbeams burn / moonbeams stun every enemy, a giant double dome with a star constellation spreads from Momo
+    const mx = (o.lv || 1) >= 4, at = timeline(), x = o.hx, y = o.hy, [wx, gy, wz] = WP(x, y);
+    const SUN = 0xffc94a, MOON = 0xdfe9ff, GROW = .9;
     const orb = (c, s, tex) => { const g = new THREE.Group(), core = new THREE.Mesh(new THREE.SphereGeometry(s, 18, 12), glowAdd(c, .95)), halo = billboard(tex || glowTex(), s * 7, s * 7, true, c); halo.material.opacity = .85; g.add(core); C.scene.add(g, halo); return { g, core, halo }; };
     const killOrb = q => { C.scene.remove(q.g, q.halo); q.core.geometry.dispose(); q.core.material.dispose(); q.halo.material.dispose(); q.halo.geometry.dispose(); };
-    // sun & moon circling above a dome for its whole life (day and night taking turns)
-    const sky = (R, T, h) => { const s = orb(SUN, .5, sunTex()), m = orb(MOON, .42); let t = 0;
-      C.list.push(dt => { t += dt; const a = t * 1.1, k = Math.min(1, t / .4) * (t > T - .5 ? Math.max(0, (T - t) / .5) : 1);
-        s.g.position.set(cwx + Math.cos(a) * R, cgy + h + Math.sin(a) * .6, cwz + Math.sin(a) * R * .6); m.g.position.set(cwx - Math.cos(a) * R, cgy + h - Math.sin(a) * .6, cwz - Math.sin(a) * R * .6);
+    // sun & moon circling high above the dome for its whole life (day and night taking turns)
+    const sky = (R, T, h, s0 = .7) => { const s = orb(SUN, s0, sunTex()), m = orb(MOON, s0 * .85); let t = 0;
+      C.list.push(dt => { t += dt; const a = t * .8, k = Math.min(1, t / .6) * (t > T - .5 ? Math.max(0, (T - t) / .5) : 1), rr = R * Math.min(1, t / GROW);
+        s.g.position.set(wx + Math.cos(a) * rr, gy + h + Math.sin(a) * .8, wz + Math.sin(a) * rr * .6); m.g.position.set(wx - Math.cos(a) * rr, gy + h - Math.sin(a) * .8, wz - Math.sin(a) * rr * .6);
         s.halo.position.copy(s.g.position); m.halo.position.copy(m.g.position); s.halo.rotation.z += dt * .8; for (const q of [s, m]) { q.g.scale.setScalar(Math.max(.01, k)); q.halo.material.opacity = .85 * k; }
-        if (Math.random() < .3) motes(s.g.position.x / 2, s.g.position.z / 2, 1, 0xffe066, { h: s.g.position.y - cgy, r: .2, up: -.4, spd: .3, life: .8, size: .3 });
+        if (Math.random() < .5) { const p = Math.random() < .5 ? s.g.position : m.g.position; motes(p.x / 2, p.z / 2, 1, 0xffffff, { h: p.y - gy, r: .2, up: -.4, spd: .3, life: .8, size: .3 }); }
         if (t >= T) { killOrb(s); killOrb(m); return false; } return true; }); };
-    if (!mx) { const R = o.r || 3.5, T = o.t || 6, DL = o.dl || .8, hx = o.hx, hy = o.hy, [hwx, hgy, hwz] = WP(hx, hy);
-      sfx('exp_ting', { v: .6, rate: 1.3 }); sfx('wind_charge', { v: .35, rate: 1.8, dur: DL }); rune(hx, hy, 1, 'light', DL + .2, { spin: 2 });
-      // ① both orbs are born in Momo's hands and arc to the castle (sun on one side, moon on the other)
-      [[SUN, .6, 1, sunTex()], [MOON, .5, -1, null]].forEach(([c, s, side, tex]) => { const q = orb(c, s, tex), A = new THREE.Vector3(hwx, hgy + 1.6, hwz), B = new THREE.Vector3(cwx, cgy + 4.5, cwz), d = new THREE.Vector3().subVectors(B, A), n = new THREE.Vector3(-d.z, 0, d.x).normalize().multiplyScalar(side * Math.max(2, d.length() * .3)), M = A.clone().lerp(B, .5).add(n).setY(Math.max(A.y, B.y) + 3), cv = new THREE.QuadraticBezierCurve3(A, M, B);
-        anim([q.g], DL, (t, u) => { const e = u * u * (3 - 2 * u), p = cv.getPoint(Math.min(1, e)); q.g.position.copy(p); q.halo.position.copy(p); q.halo.rotation.z += .05; const lx = p.x / 2, lz = p.z / 2, hh = p.y - C.ground(lx, lz); motes(lx, lz, 3, [0xffffff, c], { h: hh, r: .15, up: -.2, spd: .25, life: .6, size: .32 }); if (Math.random() < .35) C.tStar(lx, lz, c, .45, { h: hh, life: .25 }); if (u >= 1) killOrb(q); }); });
-      // ② they meet above the castle: flash, then the gold-and-silver dome drops
-      at(DL * 1000, () => { sfx('exp_ting', { v: .9, rate: .9 }); sfx('wind_boom', { v: .45, rate: 1.6 }); kick(.8); lightBurst(cx, cy, 2); C.tStar(cx, cy, 0xffffff, 3, { h: 4.5, life: .4 }); C.tStar(cx, cy, 0xffe066, 2, { h: 4.5, life: .55 }); C.tRing(cx, cy, 0xffffff, R * 1.1, { life: .45 }); beamPillar(cx, cy, 1.4, 14, 0xfff3bf, .7, { a: .7, k: 1.2 });
-        shapes(cx, cy, 70, [0xffffff, 0xffe066, 0xffd6e8, 0xdfe9ff],5, { r: .5, h: 4.5, hr: .5, spd: 6, out: 1, vy: 2, grav: .5, life: 1.6, size: .35 }); // the star burst
-        starfield(cx, cy, 70, R * 2.1, .5, R * 2.6, T, { ring: 1, spin: .25, size: 20 }); for (let k = 0; k < T / .18; k++) at(k * 180, () => shapes(cx + rnd(-R, R) * .8, cy + rnd(-R, R) * .8, 2, [0xffffff, 0xffe066, 0xdfe9ff],5, { r: .3, h: R * 2, hr: 1, spd: .3, vy: -1.5, grav: .3, life: 1.6, size: .28 })); // a star ring orbits the dome, sparkles drift down inside
-        dome(cx, cy, R * 2, SUN, T, { a: .55 }); dome(cx, cy, R * 1.9, MOON, T, { a: .45 }); rune(cx, cy, R * 1.6, 'light', T, { spin: .25 }); sky(R * 1.2, T, R * 1.5 + 1);
-        motes(cx, cy, 30, 0xff8fab, { r: 2, up: 3, spd: .4, life: 1.4, size: .35 }); });
-      for (let k = 1; k < T / .9; k++) at(DL * 1000 + k * 900, () => shock(cx, cy, R * 1.02, k % 2 ? { c1: 0xffffff, c2: 0xffe066, c3: 0xff9f1a, dur: .5 } : { c1: 0xffffff, c2: 0xdfe9ff, c3: 0x9fb4ff, dur: .5 })); // the rim pulses gold, silver, gold…
+    // the dome spreads out from Momo: a gold dome, a silver one inside it, a shockwave racing out ahead, stars riding the rim
+    const spread = (R, T, big) => { sfx('wind_boom', { v: big ? .8 : .5, rate: big ? 1.1 : 1.5 }); sfx('exp_ting', { v: .9, rate: big ? .7 : .9 }); kick(big ? 1.2 : .8); shk(big ? 400 : 200, big ? .016 : .008);
+      lightBurst(x, y, big ? 3 : 2); C.tStar(x, y, 0xffffff, big ? 4 : 3, { h: 2.5, life: .45 }); C.tStar(x, y, 0xffe066, big ? 3 : 2, { h: 2.5, life: .6 });
+      dome(x, y, R * 2, SUN, T, { a: .5, grow: GROW }); dome(x, y, R * 1.88, MOON, T, { a: .42, grow: GROW * 1.1 });
+      for (let i = 0; i < 3; i++) at(i * 110, () => shock(x, y, R * (.5 + i * .25), i % 2 ? { c1: 0xffffff, c2: 0xdfe9ff, c3: 0x9fb4ff, dur: .7 } : { c1: 0xffffff, c2: 0xffe066, c3: 0xff9f1a, dur: .7 }));
+      C.tRing(x, y, 0xffffff, R * 1.05, { life: .7 });
+      const sf = starfield(x, y, big ? 220 : 120, R * 2.05, .5, R * 1.6, T, { ring: 1, spin: .12, size: big ? 24 : 20 }); sf.scale.setScalar(.01); anim([sf], GROW, (t, u) => sf.scale.setScalar(Math.max(.01, 1 - Math.pow(1 - u, 3))));
+      if (big) { const sf2 = starfield(x, y, 90, R * 1.4, 1, R * 1.2, T, { spin: -.08, size: 16 }); sf2.scale.setScalar(.01); anim([sf2], GROW, (t, u) => sf2.scale.setScalar(Math.max(.01, 1 - Math.pow(1 - u, 3)))); }
+      for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; at(i * 8, () => shapes(x + Math.cos(a) * R * .3, y + Math.sin(a) * R * .3, 3, [0xffffff, 0xffe066, 0xdfe9ff], 5, { r: .3, h: .4, hr: 1, spd: R * 1.1, out: 1, vy: 1, grav: .2, life: .9, size: .35 })); } // sparkles thrown out with the edge
+      for (let k = 0; k < T / .15; k++) at(GROW * 1000 + k * 150, () => shapes(x + rnd(-R, R) * .9, y + rnd(-R, R) * .9, 2, [0xffffff, 0xffe066, 0xdfe9ff, 0xffd6e8], 5, { r: .3, h: R * 1.2, hr: 2, spd: .3, vy: -1.5, grav: .3, life: 1.6, size: .3 })); // sparkles drift down inside
+      for (let k = 1; k < T / 1.1; k++) at(GROW * 1000 + k * 1100, () => shock(x, y, R * 1.01, k % 2 ? { c1: 0xffffff, c2: 0xffe066, c3: 0xff9f1a, dur: .6 } : { c1: 0xffffff, c2: 0xdfe9ff, c3: 0x9fb4ff, dur: .6 })); // the rim pulses gold, silver, gold…
+      motes(x, y, 50, 0xff8fab, { r: 3, up: 4, spd: .6, life: 1.8, size: .4 }); };
+    if (!mx) { const R = o.r || 10.5, T = o.t || 6, DL = o.dl || .8;
+      sfx('exp_ting', { v: .6, rate: 1.3 }); sfx('wind_charge', { v: .4, rate: 1.6, dur: DL });
+      // sun and moon are born in Momo's hands and swirl up round her, trailing stars
+      [[SUN, .55, 0, sunTex()], [MOON, .46, PI, null]].forEach(([c, s, a0, tex]) => { const q = orb(c, s, tex);
+        anim([q.g], DL, (t, u) => { const e = u * u * (3 - 2 * u), a = a0 + e * PI * 3, r = 1.6 * (1 - e * .8); q.g.position.set(wx + Math.cos(a) * r, gy + 1 + e * 4, wz + Math.sin(a) * r * .7); q.halo.position.copy(q.g.position); q.halo.rotation.z += .06;
+          const lx = q.g.position.x / 2, lz = q.g.position.z / 2, hh = q.g.position.y - gy; motes(lx, lz, 3, [0xffffff, c], { h: hh, r: .15, up: -.2, spd: .25, life: .6, size: .32 }); if (Math.random() < .35) C.tStar(lx, lz, c, .45, { h: hh, life: .25 }); if (u >= 1) killOrb(q); }); });
+      at(DL * 1000, () => { beamPillar(x, y, 1.4, 14, 0xfff3bf, .7, { a: .7, k: 1.2 }); spread(R, T, false); sky(R * .9, T, R * .9 + 2); });
       return; }
     // ---- MAX 日月天宮 ----
-    const hx = o.hx, hy = o.hy, DL = o.dl || 1.8, EN = (o.en || []).slice(0, 40), BT = o.t || 12, BR = 5.5, [wx, gy, wz] = WP(hx, hy);
-    dimSky(hx, hy, 0x060a26, .5, .45, DL + .6, 1.2); window.__pull && window.__pull(.35, 500, DL * 1000 + 900, 900); SN2() && SN2().duck(DL + 3);
+    const DL = o.dl || 1.8, EN = (o.en || []).slice(0, 40), BT = o.t || 12, BR = o.R2 || 16.5;
+    dimSky(x, y, 0x060a26, .5, .45, DL + .6, 1.2); window.__pull && window.__pull(.32, 500, DL * 1000 + 900, 900); SN2() && SN2().duck(DL + 3);
     sfx('exp_charge2', { v: .5, rate: .9, dur: DL }); sfx('aurora_pad', { v: .5, rate: .9 }); sfx('exp_ting', { v: .8, rate: .6 });
-    // the sky splits: warm day light on one side, night on the other
     const day = billboard(glowTex(), 60, 40, true, 0xffb347); day.position.set(wx - 14, gy + 10, wz - 6); anim([day], DL + 2.5, (t, u) => { day.material.opacity = .18 * env(u, .2, .3); });
-    // a great sun rises on the left, the full moon on the right
     const sun = billboard(sunTex(), 8, 8, true, 0xffe08a), sh = billboard(glowTex(), 18, 18, true, 0xffa94d), moon = billboard(moonTex(), 6.5, 6.5, false, 0xfff6d0), mh = billboard(glowTex(), 14, 14, true, 0xdfe9ff);
     anim([sun, sh, moon, mh], DL + 3.2, (t, u) => { const r = Math.min(1, t / (DL * .9)), e = 1 - Math.pow(1 - r, 3), a = env(u, .1, .25);
       sun.position.set(wx - 6, gy + 1 + 6 * e, wz - 1.5); sh.position.copy(sun.position); moon.position.set(wx + 6, gy + 1 + 6 * e, wz - 1.5); mh.position.copy(moon.position);
       sun.rotation.z += .01; sun.material.opacity = a; sh.material.opacity = .5 * a; moon.material.opacity = a; mh.material.opacity = .4 * a; });
-    magicCircle(hx, hy, 2.6, 0, DL + .4, 0xffe066, .7, { glow: .25, expand: 1, cut: 1 }); magicCircle(hx, hy, 1.8, .05, DL + .4, 0xdfe9ff, -1, { glow: .25, expand: 1, cut: 1 });
-    starfield(hx, hy, 220, 26, 4, 16, DL + 3.5, { flat: .7, size: 22, spin: .02 }); // the whole sky fills with twinkling stars
-    for (let i = 0; i < 9; i++) at(200 + i * (DL * 1000 + 1400) / 9, () => shootingStar(hx + rnd(-12, 6), hy + rnd(-8, 2), 12 + rnd(0, 3), rnd(6, 10), rnd(3, 6), .55 + Math.random() * .3, [0xfff3bf, 0xffd6e8, 0xdfe9ff][i % 3]));
-    for (let i = 0; i < 40; i++) at(i * 40, () => motes(hx + rnd(-9, 9), hy + rnd(-6, 6), 1, Math.random() < .5 ? 0xffe066 : 0xdfe9ff, { h: rnd(.3, 4), r: .2, up: .3, spd: .1, life: 1.6, size: .3 }));
+    starfield(x, y, 220, 26, 4, 16, DL + 3.5, { flat: .7, size: 22, spin: .02 }); // the whole sky fills with twinkling stars
+    for (let i = 0; i < 9; i++) at(200 + i * (DL * 1000 + 1400) / 9, () => shootingStar(x + rnd(-12, 6), y + rnd(-8, 2), 12 + rnd(0, 3), rnd(6, 10), rnd(3, 6), .55 + Math.random() * .3, [0xfff3bf, 0xffd6e8, 0xdfe9ff][i % 3]));
+    for (let i = 0; i < 40; i++) at(i * 40, () => motes(x + rnd(-9, 9), y + rnd(-6, 6), 1, Math.random() < .5 ? 0xffe066 : 0xdfe9ff, { h: rnd(.3, 4), r: .2, up: .3, spd: .1, life: 1.6, size: .3 }));
+    for (let i = 0; i < 30; i++) at(i * DL * 1000 / 30, () => motes(x, y, 3, [0xffe066, 0xdfe9ff, 0xffffff], { r: 2.2, h: .2, hr: 3, in: 1, spd: 1.6, up: .6, life: .6, size: .35 })); // light gathers into Momo
     at(DL * 1000 - 150, () => { C.lines && C.lines(500, { col: '255,240,190', n: 60 }); });
-    at(DL * 1000, () => { // sunbeams burn, moonbeams freeze them in place; the castle gets the double dome
-      sfx('exp_beam', { v: .9, rate: 1.3, dur: .8 }); sfx('exp_fire', { v: .5, rate: 1.2 }); sfx('exp_ting', { v: 1, rate: 1 }); bigHit(1.2); kick(1.1); shk(400, .014);
-      C.tStar(hx, hy, 0xffffff, 4, { h: 6, life: .5 }); shapes(hx, hy, 90, [0xffffff, 0xffe066, 0xffd6e8, 0xdfe9ff],5, { r: 1, h: 6, hr: 2, spd: 9, out: 1, vy: 2, grav: .4, life: 2, size: .4 });
+    at(DL * 1000, () => { // sunbeams burn, moonbeams freeze them in place; the giant double dome spreads out from Momo
+      sfx('exp_beam', { v: .9, rate: 1.3, dur: .8 }); sfx('exp_fire', { v: .5, rate: 1.2 }); bigHit(1.3); beamPillar(x, y, 2.4, 20, 0xffe8a8, 1.2, { a: .75, k: 1.1 });
+      shapes(x, y, 90, [0xffffff, 0xffe066, 0xffd6e8, 0xdfe9ff], 5, { r: 1, h: 6, hr: 2, spd: 9, out: 1, vy: 2, grav: .4, life: 2, size: .4 });
       EN.forEach(([ex, ey], i) => at(i * 30, () => { const s = i % 2 === 0; C.tStar(ex, ey, s ? 0xffe066 : 0xdfe9ff, 1.2, { h: 2.5, life: .3 }); beamPillar(ex, ey, .6, 16, s ? 0xffc94a : 0xdfe9ff, .55, { a: .85, k: 1.3 }); lightBurst(ex, ey, 1.1); if (s) flames(ex, ey, 6, { r: .3, size: .7, up: 1.2, life: .6, c1: 0xff9f1a, c2: 0xffe066 }); C.tStar(ex, ey, 0xffffff, .9, { h: .8, life: .2 }); }));
-      at(300, () => { sfx('wind_boom', { v: .6, rate: 1.3 }); dome(cx, cy, BR * 2, SUN, BT, { a: .5 }); dome(cx, cy, BR * 1.75, MOON, BT, { a: .45 }); beamPillar(cx, cy, 2.4, 18, 0xffe8a8, 1.2, { a: .7, k: 1.1 });
-        rune(cx, cy, BR * 1.7, 'light', BT, { spin: .2 }); magicCircle(cx, cy, BR * .9, .05, BT, 0xffe066, .4, { glow: .2 }); magicCircle(cx, cy, BR * .6, .08, BT, 0xdfe9ff, -.6, { glow: .2 }); sky(BR * 1.25, BT, BR * 1.6 + 1.5);
-        starfield(cx, cy, 140, BR * 2.3, .5, BR * 3, BT, { ring: 1, spin: .18, size: 24 }); starfield(cx, cy, 60, BR * 1.6, 1, BR * 2.2, BT, { spin: -.12, size: 16 });
-        const CS = [], NS = 12; for (let i = 0; i < NS; i++) { const a = i / NS * 6.283; CS.push(new THREE.Vector3(...WP(cx + Math.cos(a) * BR * 1.05, cy + Math.sin(a) * BR * 1.05, 1.2 + (i % 2) * 1.6))); } // the constellation: 12 stars round the dome joined by lines of light
-        CS.forEach((v, i) => at(i * 70, () => { const st = billboard(starTex(), 1.6, 1.6, true, i % 2 ? 0xdfe9ff : 0xffe066), l = tubeLine(v, CS[(i + 1) % NS], .04, i % 2 ? 0xdfe9ff : 0xffe066, .3); st.position.copy(v); sfx('exp_ting', { v: .15, rate: 1.4 + i * .06 }); anim([st, l], BT - i * .07, (t, u) => { const a = Math.min(1, t / .3) * env(u, .01, .12); st.material.opacity = a * (.7 + .3 * Math.sin(t * 6 + i)); st.rotation.z += .02; l.material.opacity = a * .7; }); }));
-        for (let k = 0; k < BT / .25; k++) at(k * 250, () => shapes(cx + rnd(-BR, BR) * .8, cy + rnd(-BR, BR) * .8, 2, [0xffffff, 0xffe066, 0xdfe9ff, 0xffd6e8],5, { r: .3, h: BR * 2.2, hr: 1, spd: .3, vy: -1.4, grav: .3, life: 1.8, size: .3 }));
-        for (let k = 1; k < BT / 1.2; k++) at(k * 1200, () => shock(cx, cy, BR * 1.02, k % 2 ? { c1: 0xffffff, c2: 0xffe066, c3: 0xff9f1a, dur: .5 } : { c1: 0xffffff, c2: 0xdfe9ff, c3: 0x9fb4ff, dur: .5 }));
-        motes(cx, cy, 60, 0xff8fab, { r: 3, up: 4, spd: .6, life: 1.8, size: .4 }); shapes(cx, cy, 30, [0xfff9db, 0xffe3ef], 4, { r: 3, h: 6, hr: 3, spd: .4, vy: -.6, grav: .1, life: 2.4, size: .3 }); C.tRing(cx, cy, 0xffc9de, 8, { life: .6, k: 1.2 }); }); });
+      spread(BR, BT, true); sky(BR * .85, BT, BR * .8 + 3, .9);
+      const CS = [], NS = 16; for (let i = 0; i < NS; i++) { const a = i / NS * 6.283; CS.push(new THREE.Vector3(...WP(x + Math.cos(a) * BR * 1.02, y + Math.sin(a) * BR * 1.02, 1.2 + (i % 2) * 2))); } // the constellation: 16 stars on the rim joined by lines of light
+      CS.forEach((v, i) => at(GROW * 1000 + i * 60, () => { const st = billboard(starTex(), 2.2, 2.2, true, i % 2 ? 0xdfe9ff : 0xffe066), l = tubeLine(v, CS[(i + 1) % NS], .05, i % 2 ? 0xdfe9ff : 0xffe066, .4); st.position.copy(v); sfx('exp_ting', { v: .15, rate: 1.4 + i * .05 }); anim([st, l], BT - GROW - i * .06, (t, u) => { const a = Math.min(1, t / .3) * env(u, .01, .12); st.material.opacity = a * (.7 + .3 * Math.sin(t * 6 + i)); st.rotation.z += .02; l.material.opacity = a * .7; }); })); });
   },
   momo6: o => { // プリズム: a crystal flies, flashes and splits into rainbow lasers that hop enemy to enemy. MAX 天の川: magical-girl flash, the Milky Way pours across the sky and showers the field with comets
     const mx = (o.lv || 1) >= 4, at = timeline(), RB = [0xff8fab, 0xffd43b, 0x69db7c, 0x4dabf7, 0xb197fc];
