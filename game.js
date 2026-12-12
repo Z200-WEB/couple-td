@@ -532,8 +532,8 @@ function steamBurst(id, p) { // 🔥 + 🪷: the ice lotus flashes to steam — 
 }
 function stormReact(z, mt) { // 🌪️ + 🪷 = 氷嵐 (ice storm) · 🌪️ + ⛰️ = 砂嵐 (sandstorm): the tornado swallows the barrier and becomes a huge storm
   const i = S.mts.indexOf(mt); if (i < 0) return; S.mts.splice(i, 1); relink(); const ice = mt.kind === 'lotus', now = Math.max(S.time, z.t0 || 0), rem = Math.max(2.5, z.until - now);
-  z.rx = ice ? 'ice' : 'sand'; z.id = ++uid; z.r *= 2.2; z.until = now + rem * 2.5; z.dps *= ice ? 1.3 : 2.2; if (ice) { z.slow = .7; z.frzT = 0; } else z.conf = 1; z.ps = (z.ps || 1.2) * 1.3;
-  fx({ k: 'storm', id: z.id, mid: mt.id, kind: z.rx, x: r2(z.x), y: r2(z.y), vx: r2(z.vx || 0), vy: r2(z.vy || 0), r: z.r, t: r2(z.until - S.time), d: r2(Math.max(0, (z.t0 || 0) - S.time)) });
+  const tid = z.id; z.rx = ice ? 'ice' : 'sand'; z.id = ++uid; z.r *= 2.2; z.until = now + rem * 2.5; z.dps *= ice ? 1.3 : 2.2; if (ice) { z.slow = .7; z.frzT = 0; } else z.conf = 1; z.ps = (z.ps || 1.2) * 1.3;
+  fx({ k: 'storm', id: z.id, tid, mid: mt.id, kind: z.rx, x: r2(z.x), y: r2(z.y), vx: r2(z.vx || 0), vy: r2(z.vy || 0), r: z.r, t: r2(z.until - S.time), d: r2(Math.max(0, (z.t0 || 0) - S.time)) });
 }
 function lavaBurst(id, p) { // 🔥 + ⛰️: the mountain explodes and leaves a lava pool
   const i = (S.mts || []).findIndex(m => m.id === id); if (i < 0) return; const mt = S.mts[i]; S.mts.splice(i, 1); relink();
@@ -555,7 +555,8 @@ function castSpell(p, slot, aim) {
   if (!tg && (gl4 || sp.k === 'barrier')) tg = { x: h.x, y: h.y };
   if (!tg && (['nuke', 'rain', 'beam', 'blast', 'tornado', 'wblade', 'spikes', 'meteor', 'pull', 'zone', 'chain', 'mirror', 'fox', 'prism', 'bind', 'domain'].includes(sp.k) || (sp.k === 'freeze' && sp.r))) return msg(p, 'ちかくに てきがいないよ');
   const src = { spell: 1, hero: p };
-  const f = { k: 'spell', h: A.h, s: A.s, lv: so.lv, u: A.u, dl: sp.dl, hero: h.k, r: sp.r, len: sp.len, w: sp.w, p, hx: r2(h.x), hy: r2(h.y), x: tg ? r2(tg.x) : r2(h.x), y: tg ? r2(tg.y) : r2(h.y) };
+  const CUT = A.u ? 1.15 : 0; if (CUT) window.__hsUntil = Math.max(window.__hsUntil || 0, performance.now() + CUT * 1000); // every ultimate: the cut-in plays with the game paused, then the spell starts
+  const f = { k: 'spell', cut: CUT, h: A.h, s: A.s, lv: so.lv, u: A.u, dl: sp.dl, hero: h.k, r: sp.r, len: sp.len, w: sp.w, p, hx: r2(h.x), hy: r2(h.y), x: tg ? r2(tg.x) : r2(h.x), y: tg ? r2(tg.y) : r2(h.y) };
   switch (sp.k) {
     case 'nuke': { if (sp.dl) { S.pend.push({ t: S.time + sp.dl, x: tg.x, y: tg.y, r: sp.r, d: sp.d * m, burn: sp.burn, stun: sp.stun, kb: sp.kb, p }); break; } const ne = enemiesNear(tg, sp.r); for (const e of ne) { hurt(e, sp.d * m, src); affect(e, { stun: sp.stun, burn: sp.burn }); } if (sp.kb) knock(tg, ne, sp.kb); break; }
     case 'rain': for (let i = 0; i < sp.c; i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * sp.r; const px = tg.x + Math.cos(a) * r, py = tg.y + Math.sin(a) * r; S.pend.push({ t: S.time + (sp.big ? .7 : .25) + i * (sp.big ? .16 : .09), x: px, y: py, r: sp.big ? 1.2 : .8, d: sp.d * m, slow: sp.slow, burn: sp.burn, p }); (f.pts = f.pts || []).push([r2(px), r2(py)]); } f.c = sp.c; break;
@@ -624,7 +625,7 @@ function castSpell(p, slot, aim) {
       break; }
     case 'tornado': { // charge dl, then one tornado: pulls enemies in, lifts the ones near the eye, grinds them, then flings everything out
       let vx = 0, vy = 0; if (sp.mv) { const L = Math.hypot(tg.x - CASTLE.x, tg.y - CASTLE.y) || 1; vx = (tg.x - CASTLE.x) / L * sp.mv; vy = (tg.y - CASTLE.y) / L * sp.mv; } // MAX crawls back up the enemy road
-      S.zones.push({ x: tg.x, y: tg.y, r: sp.r, t0: S.time + sp.dl, until: S.time + sp.dl + sp.t, dps: sp.d * m * .7 / sp.t, pull: 1, ps: sp.ps, lift: 1, vx, vy, kb: sp.kb, ed: sp.d * m * .3, p, c: sp.col, inv: 1 });
+      const zid = ++uid; f.id = zid; S.zones.push({ id: zid, x: tg.x, y: tg.y, r: sp.r, t0: S.time + sp.dl, until: S.time + sp.dl + sp.t, dps: sp.d * m * .7 / sp.t, pull: 1, ps: sp.ps, lift: 1, vx, vy, kb: sp.kb, ed: sp.d * m * .3, p, c: sp.col, inv: 1 });
       f.t = sp.t; f.vx = r2(vx); f.vy = r2(vy); break; }
     case 'pull': S.zones.push({ x: tg.x, y: tg.y, r: sp.r, until: S.time + 3, dps: sp.d * m / 3, pull: 1, p, c: sp.col }); break;
     case 'zone': S.zones.push({ x: tg.x, y: tg.y, r: sp.r, until: S.time + sp.t, dps: sp.dps * m, slow: sp.slow, p, c: sp.col }); f.t = sp.t; break;
@@ -650,7 +651,7 @@ function castSpell(p, slot, aim) {
     if (hit) S.pend.push(mt.kind === 'lotus' ? { t: S.time + (sp.dl || .3) + .1, steam: mt.id, p, x: mt.x, y: mt.y, r: 0, d: 0 } : { t: S.time + (sp.dl || .3) + .1, lava: mt.id, p, x: mt.x, y: mt.y, r: 0, d: 0 });
   }
   h.cds[slot] = sp.cd * (1 - S.mods.cd) * (own ? .85 : 1); h.atkT = .5;
-  if (A.u) { S.slowT = .9; fx({ k: 'cutin', h: A.h, s: A.s, n: A.n, e: A.e, col: A.col, hero: h.k, p }); }
+  if (A.u) { fx({ k: 'cutin', h: A.h, s: A.s, n: A.n, e: A.e, col: A.col, hero: h.k, p }); }
   fx(f);
 }
 function castLove(p) {
@@ -1974,7 +1975,8 @@ class Main extends Phaser.Scene {
     else if (sp.k === 'beam' || sp.k === 'wblade' || sp.k === 'spikes') { const dx = (f.x2 - f.hx), dy = (f.y2 - f.hy), L = Math.hypot(dx, dy) || 1; en = S.enemies.filter(e => { const ex = (e.px ?? e.x) - f.hx, ey = (e.py ?? e.y) - f.hy, t = (ex * dx + ey * dy) / L; return t > 0 && t < L && Math.abs(ex * dy - ey * dx) / L < (f.w || sp.w || 1) * .6 + .3; }).map(e => [e.px ?? e.x, e.py ?? e.y]); }
     const o = { h: f.h, s: f.s, lv: f.lv || 1, u: f.u, dev: DEV, bt: f.bt, dl: f.dl, pet: sp.pet, frz: f.frz, cx2: f.cx, cy2: f.cy, p: f.p, me, sid: f.id, life: f.life, R2: f.R, x: f.x, y: f.y, hx: f.hx, hy: f.hy, x2: f.x2, y2: f.y2, r: f.r || sp.r || 2, len: f.len || sp.len, w: f.w || sp.w, t: f.t || sp.t, vx: f.vx, vy: f.vy, ft: f.ft, n: f.n, pts: f.pts, en, view, cx: CASTLE.x, cy: CASTLE.y, heroes: S.heroes.map(h => [h.x, h.y]) };
     const go = () => W3D.vfx('el', o);
-    if (f.u) setTimeout(go, 420); else go();
+    if (f.cut) { window.__castLock = Math.max(window.__castLock || 0, performance.now() + f.cut * 1000); setTimeout(go, f.cut * 1000); } // ult cut-in first (game paused), then the spell
+    else if (f.u) setTimeout(go, 420); else go();
   }
   castle() { return { x: sx(0), y: sy(0, 0) - 80 }; }
   fx(f) {
@@ -2019,11 +2021,11 @@ class Main extends Phaser.Scene {
       case 'mt': if (window.W3D) W3D.vfx('el', { h: 'taro', s: 'mt', id: f.id, x: f.x, y: f.y, t: f.life, drop: f.drop, lotus: f.lotus }); break;
       case 'mtgone': if (window.W3D) W3D.vfx('el', { h: 'taro', s: 'mtgone', id: f.id, x: f.x, y: f.y, lotus: f.lotus }); break;
       case 'steam': if (window.W3D) W3D.vfx('el', { h: 'shiro', s: 'steam', id: f.id, x: f.x, y: f.y, t: f.t }); break;
-      case 'storm': if (window.W3D) W3D.vfx('el', { h: 'mike', s: 'storm', id: f.id, mid: f.mid, kind: f.kind, x: f.x, y: f.y, vx: f.vx, vy: f.vy, r: f.r, t: f.t, d: f.d }); break;
+      case 'storm': if (window.W3D) W3D.vfx('el', { h: 'mike', s: 'storm', id: f.id, tid: f.tid, mid: f.mid, kind: f.kind, x: f.x, y: f.y, vx: f.vx, vy: f.vy, r: f.r, t: f.t, d: f.d }); break;
       case 'fox9a': if (window.W3D) W3D.vfx('el', { h: 'shiro', s: 'f9a', id: f.id, a: f.a, x: f.x, y: f.y, x2: f.x2, y2: f.y2, pts: f.pts }); break;
       case 'fox9end': if (window.W3D) W3D.vfx('el', { h: 'shiro', s: 'f9end', id: f.id, how: f.how, x: f.x, y: f.y }); break;
       case 'lava': if (window.W3D) W3D.vfx('el', { h: 'taro', s: 'lava', id: f.id, x: f.x, y: f.y, t: f.t }); break;
-      case 'spell': { if (f.ex !== undefined && f.p === me) setTimeout(() => { if (local) { local.x = f.ex; local.y = f.ey; } }, ((f.dl || 0) + .15) * 1000 / (window.__vfxTS || 1)); this.spellFx(f); const sp = HEROES[f.h].sp[f.s]; if (window.W3D && f.dl) { if (f.u) elTint(HEROES[f.h].el); setTimeout(() => W3D.flash(f.x, f.y, sp.col, 4.5, 700, 3), f.dl * 1000); } else if (window.W3D) { const glob = sp.k === 'global' || f.g; W3D.flash(glob ? f.hx : f.x, glob ? f.hy : f.y, sp.col, glob ? 5 : 3.5, glob ? 900 : 600, glob ? 5 : 2); if (f.u) elTint(HEROES[f.h].el); } break; }
+      case 'spell': { if (f.ex !== undefined && f.p === me) setTimeout(() => { if (local) { local.x = f.ex; local.y = f.ey; } }, ((f.cut || 0) + (f.dl || 0) + .15) * 1000 / (window.__vfxTS || 1)); this.spellFx(f); const sp = HEROES[f.h].sp[f.s]; if (window.W3D && f.dl) { if (f.u) elTint(HEROES[f.h].el); setTimeout(() => W3D.flash(f.x, f.y, sp.col, 4.5, 700, 3), ((f.cut || 0) + f.dl) * 1000); } else if (window.W3D) { const glob = sp.k === 'global' || f.g; W3D.flash(glob ? f.hx : f.x, glob ? f.hy : f.y, sp.col, glob ? 5 : 3.5, glob ? 900 : 600, glob ? 5 : 2); if (f.u) elTint(HEROES[f.h].el); } break; }
       case 'pop': { if (U3() && f.id) U3().monsterDie(f.id); combo();
         const [X, Y0] = P(f.x, f.y), Y = Y0 - 14, M = MF.monsters[SPRT(f.ty)], big = (M.fw > 150 || f.el) && !EN[f.ty].horde;
         if (on3() && big) this.cameras.main.shake(260, .006);
@@ -2163,7 +2165,7 @@ let hudG = -1, cmbN = 0, cmbT = 0, cmbTO = 0;
 const CMBW = ['ナイス！', 'すごい！', 'かっこいい！', 'さいこう！', 'てんさい！！', 'むてき！！！'];
 function combo() {
   const now = performance.now(); cmbN = now - cmbT < 1400 ? cmbN + 1 : 1; cmbT = now;
-  if (cmbN < 3) return;
+  return; // combo text removed (kept the counter only)
   const el = $('combo'); el.innerHTML = `<span class="n">${cmbN}<small>COMBO</small></span><span class="w">${CMBW[Math.min(CMBW.length - 1, Math.floor((cmbN - 3) / 4))]}</span>`;
   el.className = cmbN >= 20 ? 't3' : cmbN >= 10 ? 't2' : ''; void el.offsetWidth; el.classList.add('on');
   if (cmbN % 5 === 0) Snd.play('up'); clearTimeout(cmbTO); cmbTO = setTimeout(() => { el.className = ''; }, 1500);

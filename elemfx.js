@@ -267,7 +267,7 @@ function tornado(x, y, r, h, el, dur, o = {}) {
   C.scene.add(grp); let t = 0; const path = o.path;
   C.list.push(dt => { t += dt; const k = t / dur; let x0 = x, y0 = y; if (path) { const pp = path(t); x0 = pp[0]; y0 = pp[1]; } const [wx, gy, wz] = WP(x0, y0); grp.position.set(wx, gy, wz);
     grp.rotation.y += dt * 5; const env = k < .12 ? k / .12 : k > .8 ? (1 - k) / .2 : 1, gg = o.gT ? (u => u * u * (3 - 2 * u))(Math.min(1, t / o.gT)) : 1, gw = o.gT ? .15 + .85 * gg : 1, gh = o.gT ? .2 + .8 * gg : 1; grp.scale.set((.6 + .4 * env) * gw, env * gh, (.6 + .4 * env) * gw);
-    for (const [m, a] of mats) { m.uniforms.uTime.value = t; m.uniforms.uA.value = a * env; }
+    const kf = o.K && o.K.dead ? Math.max(0, 1 - (performance.now() - o.K.at) / 500) : 1; for (const [m, a] of mats) { m.uniforms.uTime.value = t; m.uniforms.uA.value = a * env * kf; } if (kf <= 0) t = dur;
     if (Math.random() < .7) shapes(x0, y0, 1, [P.b, P.c, 0x8ce99a], 2, { r: r * 1.6, h: .3, hr: h * .7, spd: 3.5, out: 1, vy: 1.5, grav: -.2, life: .9, size: .2 });
     if (o.onTick) o.onTick(x0, y0, dt);
     if (k >= 1) { C.scene.remove(grp); grp.children.forEach(c => { c.geometry.dispose(); }); mats.forEach(([m]) => m.dispose()); return false; } return true; });
@@ -433,6 +433,7 @@ function mfx(kind, o) {
   C.list.push(dt => { t += dt; const k = Math.min(1, t / dur); u.uT.value = k; u.uTime.value = t;
     if (o.grow) { const g = o.grow(k); m.scale.set(sx * (g[0] ?? g), sy * (g[1] ?? g), sz * (g[2] ?? g)); }
     if (o.spin) m.rotation.y += o.spin * dt; if (o.follow) { const f = o.follow(k); place(f[0], f[1], f[2]); }
+    if (o.K && o.K.dead) { const kf = 1 - (performance.now() - o.K.at) / 500; u.uA.value = (o.a ?? 1) * Math.max(0, kf); if (kf <= 0) t = dur; } // absorbed into a reaction storm
     if (t >= dur) { C.scene.remove(m); m.material.dispose(); return false; } return true; });
   return m;
 }
@@ -562,6 +563,7 @@ function kunai(a, b, dur, onHit) { const m = new THREE.Mesh(geo('spear'), toonMa
 // ---------------------------------------------------------------- ❄️ v69 kit: ult cut-in, screen frost & glass, aurora, ice lotus, ice fox (Khronos Fox model) ----
 let FOXG = null, FOXP = null; const loadFox = () => FOXP || (FOXP = new GLTFLoader().loadAsync('models/fox.glb').catch(() => new GLTFLoader().loadAsync('https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Assets@main/Models/Fox/glTF-Binary/Fox.glb')).then(g => (FOXG = g)).catch(() => null)); try { loadFox(); } catch (e) {}
 const FOX9 = {}; // live nine-tailed fox spirits by summon id
+const TORN = {}; // live God Tornado visuals by zone id (a storm reaction absorbs them)
 let CUTCSS = false;
 function cutIn(img, title, c1 = '#7fd4ff') { // anime ult cut-in: a slanted band sweeps across with the hero and the ult's kanji
   if (typeof document === 'undefined') return;
@@ -820,7 +822,7 @@ const SPELLS = {
   mike3: o => { rune(o.x, o.y, o.r, 'wind', 2.4, { spin: 1 }); (o.pts || []).forEach((p, i) => later(250 + i * 90, () => fall(p[0], p[1], 'blade', { el: 'wind', dur: .35, H: 9, dx: 2, dz: 1, onHit: (x, y) => windBurst(x, y, .7) }))); },
   mike5: o => { // GOD TORNADO: a sky circle + a ground circle while the wind gathers; then ONE tornado tears up from the ground (bigger every level, MAX ~1.5x the castle), grinds, flings everything out
     const lv = Math.min(4, o.lv || 4), mx = lv >= 4, T = [0, .5, .6, .75, 2.2][lv], DUR = o.t || [0, 2.2, 2.6, 3, 5][lv], R = o.r || 2, H = [0, 4.5, 6, 8, 24][lv];
-    const x0 = o.x, y0 = o.y, vx = o.vx || 0, vy = o.vy || 0, at = t => [x0 + vx * t, y0 + vy * t], GC = 0x2fe0a0;
+    const x0 = o.x, y0 = o.y, vx = o.vx || 0, vy = o.vy || 0, at = t => [x0 + vx * t, y0 + vy * t], GC = 0x2fe0a0, K = { dead: 0 }; if (o.sid) TORN[o.sid] = K; // K: the storm reaction takes this tornado over
     const SN = typeof Snd !== 'undefined' ? Snd : null, snd = (n, oo) => SN && SN.sfx(n, oo);
     if (SN) { SN.duck(T + DUR + .6); snd('wind_charge', { v: mx ? .8 : .5, rate: mx ? 1 : 1.35, dur: T + .1 }); }
     // charge: ground circle + sky circle (counter-spinning), wind and dust spiral into the eye; both circles cut the instant it starts
@@ -834,15 +836,15 @@ const SPELLS = {
       shk(mx ? 450 : 160, mx ? .02 : .006);
       const GT = mx ? 1.8 : .5 + lv * .2, gro = tt => { const u = Math.min(1, tt / GT); return u * u * (3 - 2 * u); }; // grows from small to full over GT seconds
       const follow = k => { const [px, py] = at(k * DUR); return [px, py, 0]; };
-      const body = (rw, cc, add, base, spin, scr, a) => mfx('flare', { mode: 1, x: x0, y: y0, h: 0, s: 1, sx: rw, sz: rw, sy: H, dur: DUR, in: .04, out: .86, ns: [4, 3], scroll: scr, base, add, a, c1: cc[0], c2: cc[1], c3: cc[2], spin, follow,
+      const body = (rw, cc, add, base, spin, scr, a) => mfx('flare', { mode: 1, K, x: x0, y: y0, h: 0, s: 1, sx: rw, sz: rw, sy: H, dur: DUR, in: .04, out: .86, ns: [4, 3], scroll: scr, base, add, a, c1: cc[0], c2: cc[1], c3: cc[2], spin, follow,
         grow: k => { const g = gro(k * DUR), w = (1 + .07 * Math.sin(k * DUR * 9)) * (.15 + .85 * g), hh = Math.min(1, k * DUR / .2) * (.2 + .8 * g); return [w, hh, w]; } });
       body(mx ? R * 2.1 : R * 1.7, [0xf0e8d0, 0xb4a688, 0x6e6450], 0, .45, 3.5, [2.2, 1.1], .7);   // dust skin
       body(mx ? R * 1.7 : R * 1.4, [0xf2fff9, 0x80f5c8, 0x1fa874], 0, .25, 6.5, [-3, 1.6], 1);      // green wind
       body(R * .64, [0xffffff, 0xdcfff2, 0xa0f0d4], 1, .1, 11, [3.5, 2.4], .9);     // white-hot eye
-      tornado(x0, y0, mx ? R * 1.5 : R * 1.24, H * .98, 'wind', DUR, { path: t => at(t), gT: GT });          // racing spiral bands on top
+      tornado(x0, y0, mx ? R * 1.5 : R * 1.24, H * .98, 'wind', DUR, { path: t => at(t), gT: GT, K });          // racing spiral bands on top
       // ground: dust ring rolling out, grass and leaves torn up
       shock(x0, y0, R * 1.5, { el: 'wind', dur: .6 });
-      const nt = Math.round(DUR / .12); for (let k = 0; k < nt; k++) later(k * 120, () => { const [cx, cy] = at(k * .12);
+      const nt = Math.round(DUR / .12); for (let k = 0; k < nt; k++) later(k * 120, () => { if (K.dead) return; const [cx, cy] = at(k * .12);
         smoke(cx, cy, mx ? 3 : 1, { c: 0xc2b694, r: R * .5, size: mx ? 1 : .6, spd: mx ? 3 : 1.8, up: .5, life: .7, h: .1 });
         shapes(cx, cy, mx ? 4 : 2, [0x8ce99a, 0x51cf66, 0xc9a86a, 0x8a7a5a], 2, { r: R * .9, h: .2, hr: H * .5, spd: 3.2, out: 1, vy: 2.2, grav: -.3, life: 1, size: mx ? .3 : .2 });
         if (k % 4 === 0) C.tRing(cx, cy, 0xd8f5e6, R * 1.2, { life: .45, k: .5 }); if (mx && k % 4 === 0) shk(160, .01); });
@@ -851,11 +853,11 @@ const SPELLS = {
       for (let i = 0; i < nD; i++) { const m = new THREE.Mesh(GEO, new THREE.MeshLambertMaterial({ color: DC[i % DC.length] })); m.scale.setScalar((mx ? .22 : .12) * (.6 + Math.random())); C.scene.add(m); deb.push({ m, a: Math.random() * 6.283, h: Math.random() * H * .8, w: 4 + Math.random() * 4, up: (.8 + Math.random()) * H * .35, s: Math.random() * 6 }); }
       let t = 0; C.list.push(dt => { t += dt; const k = t / DUR, [cx, cy] = at(t), [wx, gy, wz] = WP(cx, cy), fl = k > .9 ? (k - .9) / .1 : 0;
         for (const d of deb) { d.a += d.w * dt; d.h += d.up * dt; if (d.h > H * .9) d.h = .1; const g = gro(t), rr = (.2 + .8 * d.h / H) * R * 1.6 * (.15 + .85 * g) * (1 + fl * 2.5); d.m.position.set(wx + Math.cos(d.a) * rr, gy + d.h * (.2 + .8 * g) - fl * d.h * .3, wz + Math.sin(d.a) * rr); d.m.rotation.set(d.s + t * 5, d.s * 2 + t * 4, 0); }
-        if (k >= 1) { for (const d of deb) { C.scene.remove(d.m); d.m.material.dispose(); } GEO.dispose(); return false; } return true; });
+        if (k >= 1 || K.dead) { for (const d of deb) { C.scene.remove(d.m); d.m.material.dispose(); } GEO.dispose(); return false; } return true; });
       // MAX: lightning crackling inside the funnel
-      if (mx) for (let i = 0; i < 14; i++) later(150 + i * DUR * 1000 / 15, () => { const [cx, cy] = at(.15 + i * DUR / 15); bolt3(cx, cy, H, R); if (i % 3 === 0) snd('exp_ting', { v: .15, rate: .6 }); });
+      if (mx) for (let i = 0; i < 14; i++) later(150 + i * DUR * 1000 / 15, () => { if (K.dead) return; const [cx, cy] = at(.15 + i * DUR / 15); bolt3(cx, cy, H, R); if (i % 3 === 0) snd('exp_ting', { v: .15, rate: .6 }); });
       // end: the funnel bursts and flings everything out
-      later(DUR * 1000, () => { const [ex, ey] = at(DUR); windBurst(ex, ey, mx ? 3.2 : 1 + lv * .3); shock(ex, ey, R * (mx ? 2.4 : 1.8), { el: 'wind', dur: .7 }); C.tRing(ex, ey, 0xffffff, R * 2.2, { life: .5, k: 1 });
+      later(DUR * 1000, () => { if (K.dead) { delete TORN[o.sid]; return; } delete TORN[o.sid]; const [ex, ey] = at(DUR); windBurst(ex, ey, mx ? 3.2 : 1 + lv * .3); shock(ex, ey, R * (mx ? 2.4 : 1.8), { el: 'wind', dur: .7 }); C.tRing(ex, ey, 0xffffff, R * 2.2, { life: .5, k: 1 });
         smoke(ex, ey, mx ? 18 : 6, { c: 0xc2b694, r: R * 1.4, size: mx ? 2.4 : 1.2, spd: mx ? 5 : 3, up: .6, life: 1.3, h: .2 }); shk(mx ? 400 : 140, mx ? .02 : .006); snd('wind_boom', { v: mx ? 1 : .55 }); if (mx) bigHit(1.1); else kick(lv * .4); });
     });
   },
@@ -1085,7 +1087,7 @@ const SPELLS = {
       return; }
     // ---- MAX 千年氷華 ----
     const DL = o.dl || 2.6, FZ = o.frz || 1.8, R2 = o.R2 || 12, EN = (o.en || []).slice(0, 60), TOT = DL + 1.6;
-    cutIn('c_shiro.webp', '千年氷華'); dimSky(x, y, 0x041a33, .55, .4, DL - .1, .9); window.__pull && window.__pull(.38, 500, DL * 1000 + 700, 900); frostScreen(DL + 1.4); SN2() && SN2().duck(DL + 2.5);
+    dimSky(x, y, 0x041a33, .55, .4, DL - .1, .9); window.__pull && window.__pull(.38, 500, DL * 1000 + 700, 900); SN2() && SN2().duck(DL + 2.5);
     sfx('aurora_pad', { v: .55, rate: 1.15 }); sfx('ice_freeze', { v: .6, rate: .7 });
     rune(x, y, R * 1.15, 'ice', DL + .3, { spin: .3, k: 1.3 }); magicCircle(x, y, R * .95, .05, DL + .1, 0x9be7ff, .5, { glow: .25, expand: 1, cut: 1 }); magicCircle(x, y, R * .55, .1, DL + .1, 0xd8f4ff, -1.1, { glow: .3, expand: 1, cut: 1 });
     // the lotus: crystal petals in three rings round a glowing bud; each stage opens one ring with a chime, and the whole flower grows a size
@@ -1133,7 +1135,7 @@ const SPELLS = {
     // ---- MAX 九尾氷神 ----
     const hx = o.hx, hy = o.hy, x = o.x ?? hx, y = o.y ?? hy + .6, DL = o.dl || 2.2, sid = o.sid, LIFE = (o.life || 15) + DL, [wx, gy, wz] = WP(x, y);
     if (o.p === o.me) window.__castLock = performance.now() + DL * 1000;
-    loadFox(); cutIn('c_shiro.webp', '九尾氷神'); dimSky(hx, hy, 0x03142a, .5, .4, DL + .2, 1); window.__pull && window.__pull(.35, 450, DL * 1000 + 1500, 900); SN2() && SN2().duck(DL + 1.5); aurora(hx, hy, LIFE);
+    loadFox(); dimSky(hx, hy, 0x03142a, .5, .4, DL + .2, 1); window.__pull && window.__pull(.35, 450, DL * 1000 + 1500, 900); SN2() && SN2().duck(DL + 1.5); aurora(hx, hy, LIFE);
     sfx('aurora_pad', { v: .6 }); at(0, () => sfx('clap', { v: .9 }));
     // ① nine talismans flutter out and circle Shiro
     const CH = ['狐', '氷', '封', '神', '護', '雪', '月', '霊', '九'], ofu = []; at(120, () => sfx('ofuda', { v: .7 })); at(200, () => sfx('suzu', { v: .7 }));
@@ -1159,7 +1161,7 @@ const SPELLS = {
       C.list.push(dt => { const s = (window.__SUMS || []).find(q => q.id === sid); S9.t += dt; if (S9.dead) return false;
         if (s) { S9.miss = 0; S9.x += (s.x - S9.x) * Math.min(1, dt * 12); S9.y += (s.y - S9.y) * Math.min(1, dt * 12); S9.st = s.st; S9.hp = s.hp; const sp = Math.hypot(s.vx || 0, s.vy || 0); if (sp > .3) { const dA = ((Math.atan2(s.vx, s.vy) - F.root.rotation.y + PI * 3) % (PI * 2)) - PI; F.root.rotation.y += Math.max(-dt * 10, Math.min(dt * 10, dA)); }
           F.play(sp > .3 ? 'Run' : 'Survey', s.st === 'dash' ? 2.6 : sp > .3 ? 1.5 : 1);
-          if (S9.prev === 'dash' && s.st === 'fight') { glassShatter(.5, .45, 1); sfx('ice_shatter', { v: 1 }); sfx('ice_boom', { v: .8, rate: 1.1 }); bigHit(1.4); shk(500, .026); iceBurst(S9.x, S9.y, 2.2); for (let i = 0; i < 3; i++) at(i * 90, () => shock(S9.x, S9.y, 2 + i * 1.2, { c1: 0xffffff, c2: 0xbfefff, c3: 0x4dabf7, dur: .5 })); }
+          if (S9.prev === 'dash' && s.st === 'fight') { sfx('ice_shatter', { v: 1 }); sfx('ice_boom', { v: .8, rate: 1.1 }); bigHit(1.4); shk(500, .026); iceBurst(S9.x, S9.y, 2.2); for (let i = 0; i < 3; i++) at(i * 90, () => shock(S9.x, S9.y, 2 + i * 1.2, { c1: 0xffffff, c2: 0xbfefff, c3: 0x4dabf7, dur: .5 })); }
           S9.prev = s.st; } else if (++S9.miss > 90) { S9.dead = true; C.scene.remove(bar); disposeFox(F); delete FOX9[sid]; return false; }
         const [fx2, fg2, fz2] = WP(S9.x, S9.y), rise = Math.min(1, S9.t / .35); F.root.position.set(fx2, fg2 - 3 * (1 - rise) + Math.sin(rise * PI) * 1.5, fz2); F.mixer.update(dt);
         F.tails.forEach((q, i) => { q.tg.rotation.z = Math.sin(S9.t * 1.7 + i * .7) * .08; q.tg.rotation.x = Math.sin(S9.t * 1.3 + i) * .05; });
@@ -1178,7 +1180,7 @@ const SPELLS = {
         if (u >= 1) { iceBurst(ex, ey, .9); C.tStar(ex, ey, 0xd0f4ff, .6, { h: .5, life: .18 }); if (i % 2 === 0) sfx('ice_chime', { v: .25, rate: 1.5 + Math.random() * .4 }); } }); }); }
   },
   shirof9end: o => { const S9 = FOX9[o.id]; if (!S9) return; S9.dead = true; delete FOX9[o.id]; const F = S9.F; C.scene.remove(S9.bar);
-    if (o.how === 'die') { sfx('ice_shatter', { v: 1 }); sfx('ice_crack', { v: .9, rate: .7 }); glassShatter(.5, .45, .7); bigHit(1.1); iceBurst(S9.x, S9.y, 2.4); C.tShard(S9.x, S9.y, 0xe7f8ff, 50, { size: .3, spd: 8, up: 10, y0: 2 }); shock(S9.x, S9.y, 3.2, { c1: 0xffffff, c2: 0xbfefff, c3: 0x4dabf7, dur: .5 }); disposeFox(F); return; }
+    if (o.how === 'die') { sfx('ice_shatter', { v: 1 }); sfx('ice_crack', { v: .9, rate: .7 }); bigHit(1.1); iceBurst(S9.x, S9.y, 2.4); C.tShard(S9.x, S9.y, 0xe7f8ff, 50, { size: .3, spd: 8, up: 10, y0: 2 }); shock(S9.x, S9.y, 3.2, { c1: 0xffffff, c2: 0xbfefff, c3: 0x4dabf7, dur: .5 }); disposeFox(F); return; }
     sfx('fox_howl', { v: .6, rate: 1.15 }); sfx('aurora_pad', { v: .3, rate: 1.3 }); let t = 0; F.play('Survey', 1); // leave: it lifts its head, dissolves into snow and foxfire, a wisp returns to Shiro
     C.list.push(dt => { t += dt; F.mixer.update(dt); const u = Math.min(1, t / 1.2); F.mat.opacity = .93 * (1 - u); F.tmat.uniforms.uA.value = 1 - u; F.root.position.y += dt * 1.2; F.root.scale.setScalar(1 + u * .15);
       shapes(S9.x, S9.y, 3, [0xffffff, 0xd8f4ff], 3, { r: 1.5, h: 1 + u * 3, hr: 2, spd: 1, vy: 1.5, grav: -.2, life: 1.2, size: .25 }); if (u >= 1) { disposeFox(F); return false; } return true; });
@@ -1194,16 +1196,17 @@ const SPELLS = {
       const nb = Math.round(T / .2); for (let i = 0; i < nb; i++) at(400 + i * 200, () => { const a = Math.random() * 6.283, r = 2.6 * Math.sqrt(Math.random()); smoke(x + Math.cos(a) * r, y + Math.sin(a) * r, 2, { c: 0xffffff, size: 1.8, up: 1.4, life: 1.6, h: .2, spd: .3 }); }); });
   },
   mikestorm: o => { // 🌪️ + 🪷 = 氷嵐 / 🌪️ + ⛰️ = 砂嵐: the tornado swallows the barrier and swells into a giant storm
-    const ice = o.kind === 'ice', R = o.r || 4, DUR = o.t || 8, D = o.d || 0, H = 22, x0 = o.x, y0 = o.y, vx = o.vx || 0, vy = o.vy || 0, posAt = t => [x0 + vx * t, y0 + vy * t], atl = timeline();
+    const ice = o.kind === 'ice', R = o.r || 4, DUR = o.t || 8, D = o.d || 0, H = 30, x0 = o.x, y0 = o.y, vx = o.vx || 0, vy = o.vy || 0, posAt = t => [x0 + vx * t, y0 + vy * t], atl = timeline();
+    const TK = TORN[o.tid]; if (TK && !TK.dead) { TK.dead = 1; TK.at = performance.now(); }
     const M = MTS[o.mid]; if (M) { delete MTS[o.mid]; const { grp, mats } = M; let t = 0; sfx('whoosh', { v: .8, rate: .6 }); // sucked up into the funnel
       C.list.push(dt => { t += dt; const u = Math.min(1, t / .8); grp.rotation.y += dt * (4 + u * 10); grp.position.y += dt * (2 + u * 14); grp.scale.multiplyScalar(1 - dt * 1.4); if (Math.random() < .6) (ice ? iceBurst : rockBurst)(x0 + rnd(-1.5, 1.5), y0 + rnd(-1.5, 1.5), .5);
         if (u >= 1) { C.scene.remove(grp); grp.traverse(q => { if (q.geometry && OWNGEO(q.geometry) && q.geometry !== CPG) q.geometry.dispose(); }); mats.forEach(m => m.dispose()); return false; } return true; }); }
     sfx(ice ? 'ice_freeze' : 'rock_rumble', { v: .9, rate: .7 }); sfx(ice ? 'storm_ice' : 'storm_sand', { v: ice ? .8 : 1 }); for (let k = 1; k < DUR / 4.4; k++) atl(k * 4400, () => sfx(ice ? 'storm_ice' : 'storm_sand', { v: ice ? .7 : .9 }));
     kick(1); shk(500, .02); C.lines && C.lines(600, { col: ice ? '210,245,255' : '240,220,170', n: 60 });
     const pal = ice ? [[0xffffff, 0xbfe9ff, 0x4dabf7], [0xf2fbff, 0x9fdcff, 0x1c7ed6]] : [[0xfff0d0, 0xd9b77a, 0x8a6a3a], [0xf6e2b0, 0xc9a86a, 0x6e5030]], follow = k => { const [px, py] = posAt(D + k * DUR); return [px, py, 0]; };
-    const body = (rw, cc, add, base, spin, scr, a) => mfx('flare', { mode: 1, x: x0, y: y0, h: 0, s: 1, sx: rw, sz: rw, sy: H, dur: DUR, in: .06, out: .88, ns: [4, 3], scroll: scr, base, add, a, c1: cc[0], c2: cc[1], c3: cc[2], spin, follow, grow: k => { const w = 1 + .06 * Math.sin(k * DUR * 8), g = Math.min(1, k * DUR / .6); return [w * (.3 + .7 * g), .3 + .7 * g, w * (.3 + .7 * g)]; } });
-    body(R * 1.05, pal[0], 0, .4, 3.2, [2.4, 1.2], .75); body(R * .85, pal[1], 0, .25, 6, [-3, 1.7], .9); body(R * .32, [0xffffff, ice ? 0xe7f8ff : 0xfff3d6, ice ? 0xbfe9ff : 0xe0c890], 1, .1, 10, [3.5, 2.4], .85);
-    tornado(x0, y0, R * .75, H * .95, ice ? 'ice' : 'stone', DUR, { path: t => posAt(D + t) });
+    const body = (rw, cc, add, base, spin, scr, a) => mfx('flare', { mode: 1, x: x0, y: y0, h: 0, s: 1, sx: rw, sz: rw, sy: H, dur: DUR, in: .06, out: .88, ns: [4, 3], scroll: scr, base, add, a, c1: cc[0], c2: cc[1], c3: cc[2], spin, follow, grow: k => { const w = 1 + .06 * Math.sin(k * DUR * 8), u = Math.min(1, k * DUR / 1.2), g = u * u * (3 - 2 * u); return [w * (.5 + .5 * g), .8 + .2 * g, w * (.5 + .5 * g)]; } }); // swells out of the old funnel's size
+    body(R * 1.9, pal[0], 0, .4, 3.2, [2.4, 1.2], .75); body(R * 1.55, pal[1], 0, .25, 6, [-3, 1.7], .9); body(R * .6, [0xffffff, ice ? 0xe7f8ff : 0xfff3d6, ice ? 0xbfe9ff : 0xe0c890], 1, .1, 10, [3.5, 2.4], .85);
+    tornado(x0, y0, R * 1.35, H * .95, ice ? 'ice' : 'stone', DUR, { path: t => posAt(D + t), gT: 1.2 });
     const nD = 60, GEO2 = ice ? new THREE.OctahedronGeometry(1, 0) : new THREE.TetrahedronGeometry(1, 0), deb = []; // debris: ice crystals or rocks orbiting the funnel
     for (let i = 0; i < nD; i++) { const m = new THREE.Mesh(GEO2, ice ? toonMat(0xd8f4ff, 0xffffff, .8) : new THREE.MeshLambertMaterial({ color: [0x8a6a4a, 0x6e5440, 0xb59a7a][i % 3] })); m.scale.setScalar(.25 * (.6 + Math.random())); C.scene.add(m); deb.push({ m, a: Math.random() * 6.283, h: Math.random() * H, w: 2 + Math.random() * 3, up: 1 + Math.random() * 3 }); }
     let t = 0; C.list.push(dt => { t += dt; const [cx, cy] = posAt(D + t), [wx, gy, wz] = WP(cx, cy), g = Math.min(1, t / .6);

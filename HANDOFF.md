@@ -20,7 +20,7 @@
 - `vfx3d.js` — VFX core, imports `elemfx.js?v=` and `qfx.js` (three.quarks particles)
 - `elemfx.js` — spell VFX: `SPELLS[hero+slot]` e.g. `shino5`, `mike6`, `taro5`, plus helpers (`mfx`, `magicCircle`, `spikes`, `fall`, `flatBand`, `groundCut`, `bolt3`, `bigHit`, `kick`...)
 - `sound.js` — `Snd.sfx(name,{v,rate,dur})`, `Snd.duck`; ultimate sounds listed in `UFILES`, files in `sfx/*.mp3`
-- **Cache versions must be bumped on every deploy**: elemfx `?v=` inside vfx3d.js → vfx3d `?v=` inside world3d.js → world3d/game/sound `?v=` inside index.html. (Current: game v69, world3d v69, vfx3d v53, elemfx v35, sound v23, sfxgen v1, units3d v40.)
+- **Cache versions must be bumped on every deploy**: elemfx `?v=` inside vfx3d.js → vfx3d `?v=` inside world3d.js → world3d/game/sound `?v=` inside index.html. (Current: game v70, world3d v70, vfx3d v54, elemfx v36, sound v23, sfxgen v1, units3d v40.)
 - Deploy (Claude, when GitHub isn't linked to the session): in the user's Chrome open /upload/main, rebuild each changed file in-page from raw.githubusercontent at HEAD + line patches, check lengths, set them on the file input via DataTransfer, commit directly to main, then confirm the new `?v=` is live on Pages.
 - Deploy = upload changed files at https://github.com/Z200-WEB/couple-td/upload/main (sounds: /upload/main/sfx) → "Commit directly to main" → wait ~100 s for Pages.
 
@@ -57,5 +57,6 @@
    - Reactions: lotus+🔥 = 水蒸気爆発 steamBurst; lotus+🌪️tornado = 氷嵐, 天割り mountain+🌪️ = 砂嵐 (stormReact: r×2.2, time×2.5).
    - Ult kit: cutIn(), frostScreen(), glassShatter(), aurora(), iceMat(); GTAO skips objects with userData.noAO (skinned fox was black).
    - Sounds: the ❄️ pack is generated in the browser by sfxgen.js (Web Worker → AudioBuffers, names in sound.js GEN list) — no mp3 upload needed. Fox model loads models/fox.glb, else jsdelivr gh KhronosGroup/glTF-Sample-Assets. Credit in index.html credits.
+   - v70 feedback fixes: no screen-glass/frost overlays; EVERY ultimate (lv4, A.u) plays the #cutin with the game paused 1.15 s (host window.__hsUntil + everyone's __castLock), then the spell VFX starts (setTimeout go); combo text off (combo() returns early); storm reaction absorbs the God Tornado visual (TORN[zone id] K handle → original fades, the storm swells from its size, one funnel). No reaction labels (user said no).
    - Next: user phone check of ❄️, then ✨ light and 🌑 dark rework.
 4. Later: element reactions / couple fusion (🔥+⛰️ lava already works as the first one).
