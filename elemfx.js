@@ -588,11 +588,12 @@ const UVVS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionM
 // ⚔️ gate = ripples of light in the air: no rim, just two or three thin white rings spreading out and melting into the air; a sword pushing out rings it hard
 const RIPGFS = `varying vec2 vUv; uniform float uOpen, uT, uA, uPush, uSeed, uFlash;
 void main(){ vec2 p = (vUv - .5) * 2.; float r = length(p), R = max(uOpen, .001); if (r > 1.) discard;
-  float rings = pow(.5 + .5 * sin(r * 20. - uT * 4.5 + uSeed), 8.) * .9 + pow(.5 + .5 * sin(r * 11. - uT * 2.6), 10.) * .5;   // thin bright rings drifting outward
+  float rings = pow(.5 + .5 * sin(r * 20. - uT * 4.5 + uSeed), 6.) * 1.7 + pow(.5 + .5 * sin(r * 11. - uT * 2.6), 8.) * 1.;   // thin bright rings drifting outward
   float body = smoothstep(R, R * .35, r) * smoothstep(.04, .2, r);                                                   // no rim: fades out into the air, clear in the middle
-  float front = exp(-pow((r - R * .92) * 16., 2.)) * (1. - smoothstep(.8, 1., uOpen)) * .9;                        // the wave racing out while it opens
-  float push = uPush * (pow(.5 + .5 * sin(r * 28. - uT * 16.), 6.) * exp(-r * 2.6) * 1.4 + exp(-r * r * 30.) * .8);  // a sword pushing through rings it hard
-  float I = (rings * body + front + push) * uA * (1. + uFlash);
+  float front = exp(-pow((r - R * .92) * 14., 2.)) * (1. - smoothstep(.8, 1., uOpen)) * 1.6;
+  float glow = exp(-r * r * 4.) * smoothstep(0., .35, R) * .55 + exp(-pow((r - R * .55) * 5., 2.)) * smoothstep(0., .5, R) * .25; // a soft aura of light filling the gate                        // the wave racing out while it opens
+  float push = uPush * (pow(.5 + .5 * sin(r * 28. - uT * 16.), 5.) * exp(-r * 2.4) * 2.2 + exp(-r * r * 26.) * 1.6);  // a sword pushing through rings it hard
+  float I = (rings * body + front + push + glow) * uA * (1. + uFlash) * (1. + .12 * sin(uT * 3. + uSeed));
   vec3 c = mix(vec3(1., .93, .74), vec3(1., 1., .97), clamp(I, 0., 1.));                                              // white light, only a breath of pale gold
   gl_FragColor = vec4(c * I, I); }`;
 function rippleGate(d) { const u = { uOpen: { value: 0 }, uT: { value: Math.random() * 9 }, uA: { value: 1 }, uPush: { value: 0 }, uSeed: { value: Math.random() * 20 }, uFlash: { value: 0 } };
@@ -1360,11 +1361,11 @@ const SPELLS = {
       return { g, x, y, tt, L, E: Math.max(g.t0 + 1.2, L - .32), d, end, q: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d), hit: false, gone: false, die: mx ? (o.fin || tt + 2) : tt + .75 }; });
     // the gates are pools of liquid gold: a drop of light falls, rings spread out over 1.5 s; each sword bulges the gold as it pushes out; after the last sword the pool draws back in over 1.5 s
     const OPEN = 1.5, SHUT = 1.5, up = gates.map(g => g.p.y * .64 - g.p.z * .77), u0 = Math.min(...up), u1 = Math.max(...up); // depth: higher on screen = farther away = smaller
-    const gm = gates.map((g, i) => { const k = u1 > u0 ? (up[i] - u0) / (u1 - u0) : .5; g.ds = 1.2 - .6 * k; return rippleGate(g.sz * (mx ? .95 : 1.1) * g.ds); }); gm.forEach((m, i) => { m.position.copy(gates[i].p); m.scale.y = .88; });
+    const gm = gates.map((g, i) => { const k = u1 > u0 ? (up[i] - u0) / (u1 - u0) : .5; g.ds = 1.2 - .6 * k; return rippleGate(g.sz * (mx ? 1.2 : 1.35) * g.ds); }); gm.forEach((m, i) => { m.position.copy(gates[i].p); m.scale.set(.72, 1.3, 1); }); // tall ovals
     let tG = 0, dr = 0, sh = 0; C.list.push(dt => { tG += dt; let alive = false;
       gates.forEach((g, i) => { const m = gm[i], u = m.u, a = tG - g.t0, close = g.last + .45, b = tG - close; u.uT.value += dt;
         if (a < 0) { u.uA.value = 0; alive = true; return; } u.uA.value = 1;
-        if (b < 0) { const o = Math.min(1, a / OPEN), oe = 1 - Math.pow(1 - o, 3); u.uOpen.value = oe * (1 + .06 * Math.sin(Math.min(1, o) * PI)); u.uFlash.value = Math.max(0, .6 - a * 1.2); }
+        if (b < 0) { const o = Math.min(1, a / OPEN), oe = 1 - Math.pow(1 - o, 3); u.uOpen.value = oe * (1 + .06 * Math.sin(Math.min(1, o) * PI)); u.uFlash.value = Math.max(0, .8 - a * 1.2) + (g.fl ? Math.max(0, (g.fl -= dt * 2.5)) * 1.5 : 0); }
         else { const c = Math.min(1, b / SHUT), ce = c * c * (3 - 2 * c); u.uOpen.value = Math.max(0, 1 - ce); u.uFlash.value = c > .8 ? (c - .8) * 3 : 0; }
         u.uPush.value = g.pt !== undefined ? Math.max(0, 1 - (tG - g.pt) * 2.2) : 0;
         const hx2 = g.p.x / 2, hz2 = g.p.z / 2, hh = g.p.y - C.ground(hx2, hz2);
@@ -1394,6 +1395,7 @@ const SPELLS = {
       if (mx && !ended && t >= o.fin - .25) { ended = true; mat.color.setScalar(2.2); halo.opacity = .9; sfx('exp_charge2', { v: .5, rate: 2.2, dur: .25 }); }
       if (t >= tEnd) { C.scene.remove(IM, IH); IM.dispose(); IH.dispose(); mat.dispose(); halo.dispose(); return false; } return true; });
     if (!mx) { sfx('wind_charge', { v: .3, rate: 1.9, dur: .5 }); C.tStar(hx, hy, 0xffe066, .8, { h: 1.6, life: .25 }); motes(hx, hy, 14, [0xffffff, 0xffe066], { r: 1.2, in: 1, h: .3, hr: 2, spd: 1.5, up: .4, life: .5, size: .3 }); return; }
+    if (mx) { const tAll = Math.max(...gates.map(g => g.t0)) + 1.5; at(tAll * 1000, () => { sfx('sword_shing', { v: .7, rate: .8 }); kick(.5); gm.forEach((m, i) => at(i * 12, () => { const g = gates[i]; g.fl = 1; C.tStar(g.p.x / 2, g.p.z / 2, 0xffffff, g.sz * .6, { h: g.p.y - C.ground(g.p.x / 2, g.p.z / 2), life: .3 }); })); }); }
     // ---- MAX: a gold-tinted sky, light pouring into the gates, the barrage, then the forest of swords bursts ----
     dimSky(hx, hy, 0x1a1204, .45, .35, (o.fin || 5) - .2, .8); window.__pull && window.__pull(.3, 500, (o.fin || 5) * 1000, 900); SN2() && SN2().duck((o.fin || 5) + 1);
     sfx('aurora_pad', { v: .4, rate: .8 }); sfx('exp_charge2', { v: .45, rate: .6, dur: 2.4 }); sfx('rock_rumble', { v: .35, rate: 1.4 }); C.lines && C.lines(700, { col: '255,232,160', n: 70 });
