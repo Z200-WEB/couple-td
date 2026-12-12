@@ -79,6 +79,16 @@ function SFXGEN(SR = 22050, seed = 7, raw = false) {
     save('gate_open', verb(mul(add(x, bp(noise(1.6), 2000, 7000), .15), t => Math.min(t / .05, 1)), 1.8, .35, 7000)); }
   { const sec = .4, n = noise(sec); let x = mul(sweepBP(n, u => 900 + 4000 * u, .6, 1.5), t => Math.sin(Math.PI * Math.min(t / sec, 1))); x = add(x, ring(2600, sec, .25), .35); save('sword_fire', verb(x, .6, .2, 8000)); }
   { const x = add(add(T(.5, t => Math.sin(2 * Math.PI * 120 * t) * Math.exp(-t / .06)), env(bp(noise(.5), 800, 3500), t => Math.exp(-t / .015)), .8), ring(2900, .5, .2), .3); save('sword_hit', verb(x, .7, .2, 6000)); }
+  // rift gate: a glass crackle, an air-tear whoosh with a low hum swelling, a closing breath with a soft thump
+  { const x = Z(.8); for (let i = 0; i < 12; i++) at(x, env(bp(noise(.03), 2500, 9000), t => Math.exp(-t / .005)), i * .018 + rnd() * .012, Math.pow(1 - i / 13, 1.3)); at(x, tink(5200, .05), 0, .5); save('rift_crack', verb(x, .9, .3, 9000)); }
+  { const sec = 1.6, n = noise(sec); let x = mul(sweepBP(n, u => 2600 - 2000 * u, .5, 1.6), t => Math.min(t / .15, 1) * Math.exp(-Math.max(t - .3, 0) / .5)); let ph = 0;
+    x = add(x, T(sec, t => { ph += 2 * Math.PI * (55 + 25 * Math.min(t / .8, 1)) / SR; return (Math.sin(ph) + .4 * Math.sin(ph * 2.01)) * Math.min(t / .5, 1) * Math.exp(-Math.max(t - .9, 0) / .4); }), .6); save('rift_open', verb(x, 1.6, .35, 5000)); }
+  { const sec = 1.4, n = noise(sec); let x = mul(sweepBP(n, u => 400 + 2600 * u, .5, 1.6), t => Math.pow(Math.min(t / 1.1, 1), 2) * Math.exp(-Math.max(t - 1.1, 0) / .08));
+    at(x, T(.3, t => Math.sin(2 * Math.PI * 90 * t) * Math.exp(-t / .06)), 1.1, .9); at(x, tink(4200, .08), 1.1, .4); save('rift_close', verb(x, 1.2, .3, 6000)); }
+  // liquid-gold gate: a drop into molten metal — a falling blip, a bubble, a shimmering ring
+  { const x = Z(1.4); let ph = 0; at(x, T(.18, t => { ph += 2 * Math.PI * (1400 * Math.exp(-t * 22) + 300) / SR; return Math.sin(ph) * Math.exp(-t / .05); }), 0, 1);
+    at(x, T(.12, t => Math.sin(2 * Math.PI * (500 + 900 * t / .12) * t) * Math.exp(-t / .04)), .03, .5); at(x, add(bell(1318, 1.2, .8, [[1, 1], [2.01, .4], [3.4, .2]]), bell(1976, 1.2, .6, [[1, 1], [2, .3]]), .5), .02, .35);
+    save('ripple_drop', verb(x, 1.6, .38, 6000)); }
   return out;
 }
 if (typeof module !== 'undefined') module.exports = SFXGEN;

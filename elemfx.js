@@ -585,6 +585,19 @@ let ECT = null; function eclipseTex() { if (ECT) return ECT; const S = 512, cv =
   ECT = new THREE.CanvasTexture(cv); ECT.colorSpace = THREE.SRGBColorSpace; return ECT; }
 const NOISE2 = `float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + vec2(1., 1.)), f.x), f.y); }`;
 const UVVS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
+// ⚔️ gate = ripples of light in the air: no rim, just two or three thin white rings spreading out and melting into the air; a sword pushing out rings it hard
+const RIPGFS = `varying vec2 vUv; uniform float uOpen, uT, uA, uPush, uSeed, uFlash;
+void main(){ vec2 p = (vUv - .5) * 2.; float r = length(p), R = max(uOpen, .001); if (r > 1.) discard;
+  float rings = pow(.5 + .5 * sin(r * 20. - uT * 4.5 + uSeed), 8.) * .9 + pow(.5 + .5 * sin(r * 11. - uT * 2.6), 10.) * .5;   // thin bright rings drifting outward
+  float body = smoothstep(R, R * .35, r) * smoothstep(.04, .2, r);                                                   // no rim: fades out into the air, clear in the middle
+  float front = exp(-pow((r - R * .92) * 16., 2.)) * (1. - smoothstep(.8, 1., uOpen)) * .9;                        // the wave racing out while it opens
+  float push = uPush * (pow(.5 + .5 * sin(r * 28. - uT * 16.), 6.) * exp(-r * 2.6) * 1.4 + exp(-r * r * 30.) * .8);  // a sword pushing through rings it hard
+  float I = (rings * body + front + push) * uA * (1. + uFlash);
+  vec3 c = mix(vec3(1., .93, .74), vec3(1., 1., .97), clamp(I, 0., 1.));                                              // white light, only a breath of pale gold
+  gl_FragColor = vec4(c * I, I); }`;
+function rippleGate(d) { const u = { uOpen: { value: 0 }, uT: { value: Math.random() * 9 }, uA: { value: 1 }, uPush: { value: 0 }, uSeed: { value: Math.random() * 20 }, uFlash: { value: 0 } };
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(d, d), new THREE.ShaderMaterial({ uniforms: u, vertexShader: UVVS, fragmentShader: RIPGFS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  m.rotation.set(CAMX, 0, 0); m.renderOrder = 18; C.scene.add(m); m.u = u; return m; }
 const MWFS = `varying vec2 vUv; uniform float uA, uT; ${NOISE2}
 void main(){ float band = exp(-pow((vUv.y - .5) * 3.4, 2.)); vec2 q = vUv * vec2(9., 2.2) + vec2(uT * .25, 0.); float c = n2(q) * .55 + n2(q * 2.3) * .3 + n2(q * 5.1) * .15; float st = step(.982, h2(floor(vUv * vec2(520., 90.)))) * (.6 + .4 * sin(uT * 6. + vUv.x * 80.));
   vec3 cc = mix(vec3(.3, .25, .95), vec3(1., .5, .85), n2(q * .6 + 3.)) * c * 1.7 + vec3(1.) * st * 1.6; float edge = smoothstep(0., .12, vUv.x) * smoothstep(1., .88, vUv.x); gl_FragColor = vec4(cc * band, band * (.3 + c * .7) * uA * edge); }`;
@@ -1340,17 +1353,26 @@ const SPELLS = {
     let ax = 0, ay = 0; P.slice(0, 40).forEach(([x, y]) => { ax += x; ay += y; }); ax /= Math.min(40, N); ay /= Math.min(40, N); let dx = ax - hx, dy = ay - hy, dl = Math.hypot(dx, dy); if (dl < .3) { dx = 1; dy = 0; dl = 1; } dx /= dl; dy /= dl; const sx = -dy, sy = dx;
     const gates = []; for (let i = 0; i < G; i++) { let lat, hgt, back, sz, g0 = 0;
       if (!mx) { const f = G > 1 ? i / (G - 1) * 2 - 1 : 0; lat = f * (.8 + G * .35); hgt = 3.2 + (1 - f * f) * 1.4; back = 1.8 - f * f * .9; sz = 1.5; } // concave: the wings reach forward round Momo
-      else { const row = i % 3, k = Math.floor(i / 3), nr = Math.ceil((G - row) / 3), f = nr > 1 ? k / (nr - 1) * 2 - 1 : 0; lat = f * (7 + row * 2.2); hgt = 3 + row * 3.4 + (1 - f * f) * 2.5; back = 3.4 + row * 1.1 - f * f * 3; sz = 1.7 + row * .35; g0 = Math.abs(f) * .65 + row * .35; }
-      const gx = hx - dx * back + sx * lat, gyy = hy - dy * back + sy * lat; gates.push({ p: new THREE.Vector3(...WP(gx, gyy, hgt)), sz, t0: mx ? .1 + g0 * 1.7 + Math.random() * .08 : .05 + i * .1, last: 0 }); } // MAX: opens from the centre outward, row by row
+      else { const row = i % 3, k = Math.floor(i / 3), nr = Math.ceil((G - row) / 3), f = nr > 1 ? k / (nr - 1) * 2 - 1 : 0; lat = f * (7 + row * 2.2); hgt = 3 + row * 3.4 + (1 - f * f) * 2.5; back = 3.4 + row * 1.1 - f * f * 3; sz = (1.7 + row * .35) * (.85 + Math.random() * .35); g0 = Math.abs(f) * .65 + row * .35; }
+      const gx = hx - dx * back + sx * lat, gyy = hy - dy * back + sy * lat; gates.push({ p: new THREE.Vector3(...WP(gx, gyy, hgt)), sz, t0: mx ? .1 + g0 * 1.8 + Math.random() * .08 : .05 + i * .07, last: 0 }); } if (mx) { let ci = 0, cb = 1e9; gates.forEach((g, i) => { if (g.t0 < cb) { cb = g.t0; ci = i; } }); gates[ci].sz *= 1.6; gates[ci].t0 = 0; } // MAX: opens from the centre outward, row by row
     // each sword: gate, launch time, landing spot
-    const SW = P.map(([x, y, tt], i) => { const g = gates[i % G], tp = new THREE.Vector3(...WP(x, y, 0)), d = tp.clone().sub(g.p).normalize(), end = tp.clone().addScaledVector(d, -LEN * .32); const L = Math.max(g.t0 + .25, tt - FL); g.last = Math.max(g.last, L);
-      return { g, x, y, tt, L, E: Math.max(g.t0 + .15, L - .32), d, end, q: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d), hit: false, gone: false, die: mx ? (o.fin || tt + 2) : tt + .75 }; });
-    // the gates: golden rings of light with rays, opening with a chime
-    const gm = gates.map(g => { const m = billboard(gateTex(), g.sz * 2, g.sz * 2, true, 0xffe08a); m.position.copy(g.p); m.scale.setScalar(.01); m.renderOrder = 18; return m; });
-    let tG = 0, chimes = 0; C.list.push(dt => { tG += dt; let alive = false;
-      gates.forEach((g, i) => { const m = gm[i], close = g.last + .35, u = (tG - g.t0) / (mx ? .6 : .35), s = tG < g.t0 ? .01 : u < 1 ? (1 - Math.pow(1 - u, 3)) * (1 + .25 * Math.sin(u * PI)) : tG > close ? Math.max(.01, 1 - (tG - close) / .3) : 1 + .04 * Math.sin(tG * 7 + i);
-        m.scale.setScalar(s); m.rotation.z += dt * (i % 2 ? .8 : -.8); m.material.opacity = Math.min(1, s) * .95; if (tG < close + .3) alive = true;
-        if (u >= 0 && !g.op) { g.op = 1; if (chimes++ < (mx ? 18 : 7)) sfx('gate_open', { v: mx ? .3 : .45, rate: .8 + Math.random() * .3 }); if (mx) { C.tStar(g.p.x / 2, g.p.z / 2, 0xffe066, g.sz * .7, { h: g.p.y - C.ground(g.p.x / 2, g.p.z / 2), life: .35 }); if (i % 6 === 0) kick(.12); } motes(g.p.x / 2, g.p.z / 2, mx ? 3 : 8, [0xffffff, 0xffe066], { h: g.p.y - C.ground(g.p.x / 2, g.p.z / 2), r: g.sz * .5, spd: .8, up: .2, life: .6, size: .3 }); } });
+    const SW = P.map(([x, y, tt], i) => { const g = gates[i % G], tp = new THREE.Vector3(...WP(x, y, 0)), d = tp.clone().sub(g.p).normalize(), end = tp.clone().addScaledVector(d, -LEN * .32); const L = Math.max(g.t0 + 1.4, tt - FL); g.last = Math.max(g.last, L);
+      return { g, x, y, tt, L, E: Math.max(g.t0 + 1.2, L - .32), d, end, q: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d), hit: false, gone: false, die: mx ? (o.fin || tt + 2) : tt + .75 }; });
+    // the gates are pools of liquid gold: a drop of light falls, rings spread out over 1.5 s; each sword bulges the gold as it pushes out; after the last sword the pool draws back in over 1.5 s
+    const OPEN = 1.5, SHUT = 1.5, up = gates.map(g => g.p.y * .64 - g.p.z * .77), u0 = Math.min(...up), u1 = Math.max(...up); // depth: higher on screen = farther away = smaller
+    const gm = gates.map((g, i) => { const k = u1 > u0 ? (up[i] - u0) / (u1 - u0) : .5; g.ds = 1.2 - .6 * k; return rippleGate(g.sz * (mx ? .95 : 1.1) * g.ds); }); gm.forEach((m, i) => { m.position.copy(gates[i].p); m.scale.y = .88; });
+    let tG = 0, dr = 0, sh = 0; C.list.push(dt => { tG += dt; let alive = false;
+      gates.forEach((g, i) => { const m = gm[i], u = m.u, a = tG - g.t0, close = g.last + .45, b = tG - close; u.uT.value += dt;
+        if (a < 0) { u.uA.value = 0; alive = true; return; } u.uA.value = 1;
+        if (b < 0) { const o = Math.min(1, a / OPEN), oe = 1 - Math.pow(1 - o, 3); u.uOpen.value = oe * (1 + .06 * Math.sin(Math.min(1, o) * PI)); u.uFlash.value = Math.max(0, .6 - a * 1.2); }
+        else { const c = Math.min(1, b / SHUT), ce = c * c * (3 - 2 * c); u.uOpen.value = Math.max(0, 1 - ce); u.uFlash.value = c > .8 ? (c - .8) * 3 : 0; }
+        u.uPush.value = g.pt !== undefined ? Math.max(0, 1 - (tG - g.pt) * 2.2) : 0;
+        const hx2 = g.p.x / 2, hz2 = g.p.z / 2, hh = g.p.y - C.ground(hx2, hz2);
+        if (!g.dr) { g.dr = 1; if (dr++ < (mx ? 16 : 7)) sfx('ripple_drop', { v: mx ? .4 : .55, rate: .85 + Math.random() * .35 }); C.tStar(hx2, hz2, 0xfff3bf, g.sz * .4, { h: hh, life: .2 }); if (mx && i % 6 === 0) kick(.12); }
+        if (b < 0 && a < OPEN && Math.random() < (mx ? .15 : .4)) motes(hx2, hz2, 1, [0xffffff, 0xffe066], { h: hh, r: g.sz * .9 * Math.min(1, a / OPEN), spd: .4, up: .2, life: .6, size: .26 }); // sparkles ride the spreading rings
+        if (b >= 0 && !g.sh) { g.sh = 1; if (sh++ < (mx ? 10 : 7)) sfx('rift_close', { v: mx ? .3 : .45, rate: 1.1 + Math.random() * .2 }); }
+        if (b >= SHUT && !g.end) { g.end = 1; C.tStar(hx2, hz2, 0xffffff, g.sz * .35, { h: hh, life: .2 }); shapes(hx2, hz2, 4, [0xffffff, 0xffe066], 5, { r: .1, h: hh, hr: .3, spd: 1.2, out: 1, vy: .4, grav: .2, life: .5, size: .24 }); }
+        if (b < SHUT + .05) alive = true; else u.uA.value = 0; });
       if (!alive) { gm.forEach(m => { C.scene.remove(m); m.material.dispose(); m.geometry.dispose(); }); return false; } return true; });
     // the swords: one instanced mesh (white blade, gold guard), plus a soft gold halo copy
     const geo = swordGeo(), mat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), halo = new THREE.MeshBasicMaterial({ color: 0xffd36b, transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
@@ -1360,7 +1382,7 @@ const SPELLS = {
     C.list.push(dt => { t += dt;
       SW.forEach((s, i) => { let vis = true, k = 1;
         if (t < s.E || s.gone) vis = false;
-        else if (t < s.L) { const u = (t - s.E) / (s.L - s.E), e = 1 - Math.pow(1 - u, 2); V.copy(s.g.p).addScaledVector(s.d, -LEN * (1 - e) * .8); k = .3 + .7 * e; }
+        else if (t < s.L) { if (!s.pu) { s.pu = 1; s.g.pt = t; } const u = (t - s.E) / (s.L - s.E), e = 1 - Math.pow(1 - u, 2); V.copy(s.g.p).addScaledVector(s.d, -LEN * (1 - e) * .8); k = .3 + .7 * e; }
         else if (t < s.tt) { const u = (t - s.L) / Math.max(.05, s.tt - s.L); V.copy(s.g.p).lerp(s.end, u * u * .4 + u * .6);
           if (!s.fl) { s.fl = 1; if (t - lastFire > (mx ? .045 : .02)) { lastFire = t; sfx('sword_fire', { v: mx ? .35 : .55, rate: .9 + Math.random() * .3 }); } } }
         else { V.copy(s.end); if (!s.hit) { s.hit = true; if (t - lastHit > (mx ? .06 : .03)) { lastHit = t; sfx('sword_hit', { v: mx ? .35 : .6, rate: .9 + Math.random() * .3 }); }
