@@ -20,7 +20,7 @@
 - `vfx3d.js` — VFX core, imports `elemfx.js?v=` and `qfx.js` (three.quarks particles)
 - `elemfx.js` — spell VFX: `SPELLS[hero+slot]` e.g. `shino5`, `mike6`, `taro5`, plus helpers (`mfx`, `magicCircle`, `spikes`, `fall`, `flatBand`, `groundCut`, `bolt3`, `bigHit`, `kick`...)
 - `sound.js` — `Snd.sfx(name,{v,rate,dur})`, `Snd.duck`; ultimate sounds listed in `UFILES`, files in `sfx/*.mp3`
-- **Cache versions must be bumped on every deploy**: elemfx `?v=` inside vfx3d.js → vfx3d `?v=` inside world3d.js → world3d/game/sound `?v=` inside index.html. (Current: game v68, world3d v67, vfx3d v51, elemfx v33, sound v21, units3d v40.)
+- **Cache versions must be bumped on every deploy**: elemfx `?v=` inside vfx3d.js → vfx3d `?v=` inside world3d.js → world3d/game/sound `?v=` inside index.html. (Current: game v69, world3d v69, vfx3d v53, elemfx v35, sound v23, sfxgen v1, units3d v40.)
 - Deploy (Claude, when GitHub isn't linked to the session): in the user's Chrome open /upload/main, rebuild each changed file in-page from raw.githubusercontent at HEAD + line patches, check lengths, set them on the file input via DataTransfer, commit directly to main, then confirm the new `?v=` is live on Pages.
 - Deploy = upload changed files at https://github.com/Z200-WEB/couple-td/upload/main (sounds: /upload/main/sfx) → "Commit directly to main" → wait ~100 s for Pages.
 
@@ -51,4 +51,11 @@
 1. ✅ 天割り done.
 2. ❄️✨🌑 all 6 spells built in DEV (v68) — user tests them all at once, then fix feedback and move them out of DEV (`DEV ? new : old` in `SPL` i0/i1/l0/l2/d0/d1).
    - VFX kit in elemfx: `timeline()`, `anim()`, `dimSky()`, `spiritMat()`, `billboard()`, moon/eclipse/Milky-Way/ink shaders; camera pull `window.__pull` (world3d).
-3. Later: element reactions / couple fusion (🔥+⛰️ lava already works as the first one).
+3. ❄️ rework v69 (DEV, after user feedback "ice/light/dark not good yet"):
+   - 氷鏡 Lv1-3: thick mirror panes w/ Shiro reflection, crack per hit, glass shatter. MAX 千年氷華: magic circle → lotus grows in 4 stages → Perfect flash → ice shockwave (R=12) freezes enemies 1.8s (bosses slowed) → lotus stays 30s as a barrier (S.mts kind:'lotus', cold slow aura) → shatters.
+   - 狐火 Lv1-3: small Fox-model foxes run & bite. MAX 九尾氷神: 2.2s summon ritual (Shiro rooted+invulnerable: h.invT, window.__castLock) → fox (Khronos Fox glTF, own tail bone hidden, 9 crystal ice tails) dashes, fights 15s with HP bar (S.sums, kind 'fox9', stepSums AI; snapshot `sm`, window.__SUMS) → leaves, or explodes if killed.
+   - Reactions: lotus+🔥 = 水蒸気爆発 steamBurst; lotus+🌪️tornado = 氷嵐, 天割り mountain+🌪️ = 砂嵐 (stormReact: r×2.2, time×2.5).
+   - Ult kit: cutIn(), frostScreen(), glassShatter(), aurora(), iceMat(); GTAO skips objects with userData.noAO (skinned fox was black).
+   - Sounds: the ❄️ pack is generated in the browser by sfxgen.js (Web Worker → AudioBuffers, names in sound.js GEN list) — no mp3 upload needed. Fox model loads models/fox.glb, else jsdelivr gh KhronosGroup/glTF-Sample-Assets. Credit in index.html credits.
+   - Next: user phone check of ❄️, then ✨ light and 🌑 dark rework.
+4. Later: element reactions / couple fusion (🔥+⛰️ lava already works as the first one).

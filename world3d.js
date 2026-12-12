@@ -8,7 +8,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { vfxInit, vfx, vfxUpdate, vfxGround } from './vfx3d.js?v=51';
+import { vfxInit, vfx, vfxUpdate, vfxGround } from './vfx3d.js?v=53';
 import * as U from './units3d.js?v=40';
 
 const V = '?v=22';
@@ -335,7 +335,7 @@ function init(el) {
     gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: isMobile ? 4 : 6, rings: 2, samples: isMobile ? 8 : 16 });
     { const ss = gtao.setSize.bind(gtao); gtao.setSize = (w, h) => ss(Math.max(1, w >> 1), Math.max(1, h >> 1)); } // AO at half res: ~4x cheaper, looks the same after denoise
     // AO must ignore see-through VFX (they don't write depth), otherwise spells leave dark 'ghost' shapes
-    gtao.overrideVisibility = function () { const cache = this._visibilityCache; this.scene.traverse(o => { cache.set(o, o.visible); if (o.isPoints || o.isLine || (o.material && o.material.transparent && !o.material.depthWrite)) o.visible = false; }); };
+    gtao.overrideVisibility = function () { const cache = this._visibilityCache; this.scene.traverse(o => { cache.set(o, o.visible); if (o.isPoints || o.isLine || o.userData.noAO || (o.material && o.material.transparent && !o.material.depthWrite)) o.visible = false; }); }; // noAO: big see-through spirits (ice fox) stay out of the AO pass, or they turn black
     composer.addPass(gtao); if (/[?&]noao/.test(location.search)) gtao.enabled = false; if (/[?&]aodbg/.test(location.search)) gtao.output = GTAOPass.OUTPUT.Denoise;
   } catch (e) { console.warn('gtao off', e); gtao = null; }
   bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .32, .45, .86); composer.addPass(bloom);

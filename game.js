@@ -59,8 +59,8 @@ const DEV = /[?&]dev=1/.test(location.search);
 HEROES.shino.sp.push({ n: 'エクスプロージョン', e: '💥', lv: 99, cd: 60, k: 'nuke', dl: 4.22, r: 4.4, d: 2300, burn: 60, stun: 1.2, kb: 6, col: 0xff2a3a });
 HEROES.shino.sp.push({ n: 'ファイアブラスト', e: '🔥', lv: 99, cd: 50, k: 'blast', dl: 2.42, len: 18, w: 3.6, d: 2400, bt: 2, burn: 40, kb: 1.4, col: 0xff3a1a });
 // ---- v67 ❄️✨🌑 redesign (DEV first): each element gets 2 anime spells; sp[5]/sp[6] hold the MAX forms ----
-HEROES.shiro.sp.push({ n: '千年氷華', e: '🪷', lv: 99, cd: 55, k: 'mirror', dl: 1.5, r: 4.4, d: 2600, frz: 2.4, kb: 1.6, col: 0x9be7ff });
-HEROES.shiro.sp.push({ n: '九尾氷神', e: '🦊', lv: 99, cd: 60, k: 'fox', dl: 1.6, r: 11, d: 2400, frz: 2.6, kb: 3, col: 0xbfe9ff });
+HEROES.shiro.sp.push({ n: '千年氷華', e: '🪷', lv: 99, cd: 55, k: 'mirror', dl: 2.6, r: 4.4, R: 12, d: 2600, frz: 1.8, kb: 1.6, col: 0x9be7ff });
+HEROES.shiro.sp.push({ n: '九尾氷神', e: '🦊', lv: 99, cd: 60, k: 'fox', dl: 2.2, r: 11, d: 2400, life: 15, col: 0xbfe9ff });
 HEROES.momo.sp.push({ n: '月宮', e: '🌕', lv: 99, cd: 60, k: 'barrier', dl: 1.5, r: 11, d: 1500, heal: 6, buff: 8, br: 3.6, bt: 10, col: 0xfff3bf });
 HEROES.momo.sp.push({ n: '天の川', e: '🌌', lv: 99, cd: 55, k: 'prism', dl: .9, r: 12, c: 40, d: 260, col: 0xb6a7ff });
 HEROES.kuro.sp.push({ n: '月蝕', e: '🌘', lv: 99, cd: 55, k: 'bind', dl: .35, r: 11, c: 60, d: 2800, bt: 1.7, col: 0xff2a4a });
@@ -428,7 +428,7 @@ function endWave() {
   fx({ k: 'banner', s: `Wave ${S.wave} クリア！ +${bonus}🪙\n🔧 かべとタワーを なおしたよ` });
   S.status = S.wave >= MAXW() ? 'win' : 'build';
   if (S.status === 'win') saveStars();
-  S.zones = []; S.clones = []; S.pend = []; if (S.mts && S.mts.length) { for (const m of S.mts) fx({ k: 'mtgone', id: m.id, x: r2(m.x), y: r2(m.y) }); S.mts = []; relink(); }
+  S.zones = []; S.clones = []; S.pend = []; if (S.sums && S.sums.length) { for (const s of S.sums) fx({ k: 'fox9end', id: s.id, how: 'leave', x: r2(s.x), y: r2(s.y) }); S.sums = []; } if (S.mts && S.mts.length) { for (const m of S.mts) fx({ k: 'mtgone', id: m.id, x: r2(m.x), y: r2(m.y) }); S.mts = []; relink(); }
   if (S.status === 'build') { S.offer = S.heroes.map(() => null); S.picked = S.heroes.map(() => 1); }
   relink();
   saveGame();
@@ -521,8 +521,19 @@ function spawnMt(q) { // raise a 大地の怒り mountain on the road round (q.x
   const c = hexAt(q.x, q.y); if (!c) return; const cells = [];
   for (const o of [c, ...c.nb]) { if (!o || !PASS[o.t] || o.t === 'portal' || o.t === 'goal' || OCC.has(o.k)) continue; cells.push([o.q, o.r]); }
   if (!cells.length) return; S.mts = S.mts || [];
-  const mt = { id: ++uid, x: c.x, y: c.y, cells, hp: q.mt.hp, max: q.mt.hp, until: S.time + q.mt.life, rad: 2.4, p: q.p };
-  S.mts.push(mt); relink(); fx({ k: 'mt', id: mt.id, x: r2(c.x), y: r2(c.y), life: q.mt.life, drop: q.mt.drop });
+  const mt = { id: ++uid, x: c.x, y: c.y, cells, hp: q.mt.hp, max: q.mt.hp, until: S.time + q.mt.life, rad: 2.4, p: q.p, kind: q.mt.kind || 'mt' };
+  S.mts.push(mt); relink(); fx({ k: 'mt', id: mt.id, x: r2(c.x), y: r2(c.y), life: q.mt.life, drop: q.mt.drop, lotus: mt.kind === 'lotus' ? 1 : 0 });
+}
+function steamBurst(id, p) { // 🔥 + 🪷: the ice lotus flashes to steam — a scalding white blast, then a cloud of burning steam
+  const i = (S.mts || []).findIndex(m => m.id === id); if (i < 0) return; const mt = S.mts[i]; S.mts.splice(i, 1); relink();
+  const m = (1 + .06 * S.wave) * SPK, ne = enemiesNear(mt, 4.2); for (const e of ne) { hurt(e, 1300 * m, { spell: 1, hero: p }); affect(e, { burn: 40, slow: .4 }); } knock(mt, ne, 3.5);
+  S.zones.push({ x: mt.x, y: mt.y, r: 3, until: S.time + 6, dps: 170 * m, slow: .45, p, c: 0xffffff, inv: 1 });
+  fx({ k: 'steam', id, x: r2(mt.x), y: r2(mt.y), t: 6 });
+}
+function stormReact(z, mt) { // 🌪️ + 🪷 = 氷嵐 (ice storm) · 🌪️ + ⛰️ = 砂嵐 (sandstorm): the tornado swallows the barrier and becomes a huge storm
+  const i = S.mts.indexOf(mt); if (i < 0) return; S.mts.splice(i, 1); relink(); const ice = mt.kind === 'lotus', now = Math.max(S.time, z.t0 || 0), rem = Math.max(2.5, z.until - now);
+  z.rx = ice ? 'ice' : 'sand'; z.id = ++uid; z.r *= 2.2; z.until = now + rem * 2.5; z.dps *= ice ? 1.3 : 2.2; if (ice) { z.slow = .7; z.frzT = 0; } else z.conf = 1; z.ps = (z.ps || 1.2) * 1.3;
+  fx({ k: 'storm', id: z.id, mid: mt.id, kind: z.rx, x: r2(z.x), y: r2(z.y), vx: r2(z.vx || 0), vy: r2(z.vy || 0), r: z.r, t: r2(z.until - S.time), d: r2(Math.max(0, (z.t0 || 0) - S.time)) });
 }
 function lavaBurst(id, p) { // 🔥 + ⛰️: the mountain explodes and leaves a lava pool
   const i = (S.mts || []).findIndex(m => m.id === id); if (i < 0) return; const mt = S.mts[i]; S.mts.splice(i, 1); relink();
@@ -584,12 +595,12 @@ function castSpell(p, slot, aim) {
       break; }
     case 'mirror': { // ❄️ 氷鏡: six ice mirrors ring the target, Shiro's reflections cut from each (6 quick hits + slow). MAX 千年氷華: a giant ice lotus seals everything in ice coffins, then they shatter
       if (so.lv < 4) { const n = 6; for (let i = 0; i < n; i++) S.pend.push({ t: S.time + sp.dl + i * .13, x: tg.x, y: tg.y, r: sp.r, d: sp.d * m / n, slow: sp.slow, p }); }
-      else { S.pend.push({ t: S.time + sp.dl, x: tg.x, y: tg.y, r: sp.r, d: sp.d * m * .3, stun: sp.frz, p }); S.pend.push({ t: S.time + sp.dl + sp.frz - .1, x: tg.x, y: tg.y, r: sp.r + .4, d: sp.d * m * .7, kb: sp.kb, p }); f.frz = sp.frz; }
+      else { S.pend.push({ t: S.time + sp.dl, x: tg.x, y: tg.y, r: sp.r, d: sp.d * m, p, mt: { hp: 2600 * (1 + .1 * S.wave), life: 30, drop: 1, kind: 'lotus' } }); S.pend.push({ t: S.time + sp.dl + .05, x: tg.x, y: tg.y, r: sp.R, d: sp.d * m * .12, frz: sp.frz, p }); f.frz = sp.frz; f.R = sp.R; }
       break; }
     case 'fox': { // ❄️ 狐火: ice fox spirits hunt the nearest enemies. MAX 九尾氷神: a nine-tailed ice god freezes time for everything around, then one tail sweep shatters it all
       if (so.lv < 4) { const ls = enemiesNear(tg, sp.r).sort((a, b) => dist(a, tg) - dist(b, tg)); f.pts = [];
         for (let i = 0; i < sp.c; i++) { const e = ls[i % Math.max(1, ls.length)]; if (!e) break; const tt = sp.dl + .25 + i * .12 + dist(h, e) * .05; S.pend.push({ t: S.time + tt, eid: e.id, x: e.x, y: e.y, r: .9, d: sp.d * m, slow: sp.slow, p }); f.pts.push([r2(e.x), r2(e.y), r2(tt)]); } }
-      else { S.pend.push({ t: S.time + sp.dl, x: h.x, y: h.y, r: sp.r, d: sp.d * m * .25, stun: sp.frz + .2, p }); S.pend.push({ t: S.time + sp.dl + sp.frz, x: h.x, y: h.y, r: sp.r, d: sp.d * m * .75, kb: sp.kb, p }); f.frz = sp.frz; f.x = r2(h.x); f.y = r2(h.y); }
+      else { S.sums = S.sums || []; const id = ++uid, hp = 5200 * (1 + .12 * S.wave); h.invT = S.time + sp.dl; S.sums.push({ id, kind: 'fox9', x: h.x, y: h.y + .6, hp, max: hp, t: S.time, cast: sp.dl, life: sp.life, d: sp.d * m, p, st: 'cast', cd: [0, 1, 3], hit: new Set() }); f.id = id; f.x = r2(h.x); f.y = r2(h.y + .6); f.life = sp.life; }
       break; }
     case 'barrier': { // ✨ 月の結界: a crescent-moon dome — pushes enemies out, small holy damage, heals the castle. MAX 月宮: a full moon rises — moonlight strikes every enemy around, full repair + tower buff + a big dome on the castle
       if (so.lv < 4) { S.zones.push({ x: tg.x, y: tg.y, r: sp.r, until: S.time + sp.t, dps: sp.d * m / 2, push: sp.push, p, c: 0xfff3bf, inv: 1 }); S.hearts = Math.min(40, S.hearts + sp.heal); for (const w of S.walls) if (dist(w, tg) < sp.r + 1) w.hp = Math.min(w.max, w.hp + w.max * .4); for (const t of S.towers) if (dist(t, tg) < sp.r + 1) t.hp = Math.min(t.max, t.hp + t.max * .4); f.t = sp.t; }
@@ -636,7 +647,7 @@ function castSpell(p, slot, aim) {
     let hit = false; const rad = mt.rad;
     if (f.x2 !== undefined && f.y2 !== undefined) { const dx = f.x2 - h.x, dy = f.y2 - h.y, L = Math.hypot(dx, dy) || 1, t = Math.max(0, Math.min(L, ((mt.x - h.x) * dx + (mt.y - h.y) * dy) / L)); hit = Math.hypot(h.x + dx / L * t - mt.x, h.y + dy / L * t - mt.y) <= (sp.w || 1) / 2 + rad; }
     if (!hit && tg) hit = Math.hypot(tg.x - mt.x, tg.y - mt.y) <= (sp.r || 1.5) + rad;
-    if (hit) S.pend.push({ t: S.time + (sp.dl || .3) + .1, lava: mt.id, p, x: mt.x, y: mt.y, r: 0, d: 0 });
+    if (hit) S.pend.push(mt.kind === 'lotus' ? { t: S.time + (sp.dl || .3) + .1, steam: mt.id, p, x: mt.x, y: mt.y, r: 0, d: 0 } : { t: S.time + (sp.dl || .3) + .1, lava: mt.id, p, x: mt.x, y: mt.y, r: 0, d: 0 });
   }
   h.cds[slot] = sp.cd * (1 - S.mods.cd) * (own ? .85 : 1); h.atkT = .5;
   if (A.u) { S.slowT = .9; fx({ k: 'cutin', h: A.h, s: A.s, n: A.n, e: A.e, col: A.col, hero: h.k, p }); }
@@ -761,10 +772,13 @@ function step(dt) {
     if (T.boom) { p.cd = (p.cd || 0) - dt; if (p.cd <= 0 && inH.length) { p.cd = T.cd; for (const e of enemiesNear(p, 1.25, 0)) hurt(e, T.boom * m, { trap: 1 }); fx({ k: 'trapboom', x: r2(p.x), y: r2(p.y) }); } }
   }
   // zones & pending hits
-  for (const z of S.zones) { if (z.t0 && S.time < z.t0) continue; if (z.vx || z.vy) { z.x += z.vx * dt; z.y += z.vy * dt; } for (const e of enemiesNear(z, z.r)) { hurt(e, z.dps * dt, { spell: 1, hero: z.p }); if (z.slow) affect(e, { slow: z.slow }); if (z.burn) affect(e, { burn: z.burn }); if (z.lift && !EN[e.ty].boss && dist(e, z) < z.r * .55) { e.liftT = .25; affect(e, { stun: .25 }); } if (z.push && !EN[e.ty].boss) { const dx = e.x - z.x, dy = e.y - z.y, L = Math.hypot(dx, dy) || 1, nx = e.x + dx / L * z.push * dt, ny = e.y + dy / L * z.push * dt, h1 = hexAt(nx, ny); if (h1 && PASS[h1.t]) { e.x = nx; e.y = ny; if (h1.k !== e.ek) { e.ek = h1.k; e.nk = null; } } } if (z.pull) { const dx = z.x - e.x, dy = z.y - e.y, L = Math.hypot(dx, dy); if (L > .2) { e.x += dx / L * (z.ps || 1.2) * dt; e.y += dy / L * (z.ps || 1.2) * dt; const h0 = hexAt(e.x, e.y); if (h0 && PASS[h0.t] && h0.k !== e.ek) { e.ek = h0.k; e.nk = null; } } } }
+  for (const z of S.zones) { if (z.t0 && S.time < z.t0) continue; if (z.vx || z.vy) { z.x += z.vx * dt; z.y += z.vy * dt; }
+    if (z.lift && !z.rx && S.mts && S.mts.length) { const mt = S.mts.find(o => Math.hypot(o.x - z.x, o.y - z.y) < z.r + o.rad * .7); if (mt) stormReact(z, mt); }
+    if (z.rx === 'ice') { z.frzT -= dt; if (z.frzT <= 0) { z.frzT = .9; for (const e of enemiesNear(z, z.r)) if (!EN[e.ty].boss) affect(e, { stun: .45 }); } }
+    if (z.rx === 'sand') for (const e of enemiesNear(z, z.r)) if (!EN[e.ty].boss && Math.random() < dt * 1.5) { e.kvx = (e.kvx || 0) + (Math.random() - .5) * 3; e.kvy = (e.kvy || 0) + (Math.random() - .5) * 3; } for (const e of enemiesNear(z, z.r)) { hurt(e, z.dps * dt, { spell: 1, hero: z.p }); if (z.slow) affect(e, { slow: z.slow }); if (z.burn) affect(e, { burn: z.burn }); if (z.lift && !EN[e.ty].boss && dist(e, z) < z.r * .55) { e.liftT = .25; affect(e, { stun: .25 }); } if (z.push && !EN[e.ty].boss) { const dx = e.x - z.x, dy = e.y - z.y, L = Math.hypot(dx, dy) || 1, nx = e.x + dx / L * z.push * dt, ny = e.y + dy / L * z.push * dt, h1 = hexAt(nx, ny); if (h1 && PASS[h1.t]) { e.x = nx; e.y = ny; if (h1.k !== e.ek) { e.ek = h1.k; e.nk = null; } } } if (z.pull) { const dx = z.x - e.x, dy = z.y - e.y, L = Math.hypot(dx, dy); if (L > .2) { e.x += dx / L * (z.ps || 1.2) * dt; e.y += dy / L * (z.ps || 1.2) * dt; const h0 = hexAt(e.x, e.y); if (h0 && PASS[h0.t] && h0.k !== e.ek) { e.ek = h0.k; e.nk = null; } } } }
   } for (const e of S.enemies) if (e.liftT > 0) e.liftT -= dt;
   S.zones = S.zones.filter(z => { if (z.until > S.time) return true; if (z.kb) { const ne = enemiesNear(z, z.r * 1.3); for (const e of ne) { hurt(e, z.ed || 0, { spell: 1, hero: z.p }); e.liftT = 0; } knock(z, ne, z.kb); } return false; });
-  S.pend = S.pend.filter(q => { if (q.t > S.time) return true; if (q.mt) spawnMt(q); if (q.lava) { lavaBurst(q.lava, q.p); return false; } if (q.heal) { S.hearts = Math.min(40, S.hearts + q.heal); repairAll(); if (q.buff) S.buffT = Math.max(S.buffT || 0, q.buff); } const qe = q.eid !== undefined ? S.enemies.find(e => e.id === q.eid && e.hp > 0) : null; const ne = qe ? [qe] : q.line ? S.enemies.filter(e => { const [lx, ly, ux, uy, len, w] = q.line, t = (e.x - lx) * ux + (e.y - ly) * uy; return t > 0 && t < len && Math.abs((e.x - lx) * uy - (e.y - ly) * ux) <= w / 2 + .3; }) : enemiesNear(q, q.r); for (const e of ne) { hurt(e, q.d, { spell: 1, hero: q.p }); if (q.slow) affect(e, { slow: q.slow }); if (q.burn || q.stun) affect(e, { burn: q.burn, stun: q.stun }); if (q.pet && !EN[e.ty].boss) { e.petT = q.pet; affect(e, { stun: q.pet }); } } if (q.kb) { if (q.line) { for (const e of ne) { if (EN[e.ty].boss) continue; e.kvx = (e.kvx || 0) + q.line[2] * q.kb * 3; e.kvy = (e.kvy || 0) + q.line[3] * q.kb * 3; } } else knock(q, ne, q.kb); } return false; });
+  S.pend = S.pend.filter(q => { if (q.t > S.time) return true; if (q.mt) spawnMt(q); if (q.lava) { lavaBurst(q.lava, q.p); return false; } if (q.steam) { steamBurst(q.steam, q.p); return false; } if (q.heal) { S.hearts = Math.min(40, S.hearts + q.heal); repairAll(); if (q.buff) S.buffT = Math.max(S.buffT || 0, q.buff); } const qe = q.eid !== undefined ? S.enemies.find(e => e.id === q.eid && e.hp > 0) : null; const ne = qe ? [qe] : q.line ? S.enemies.filter(e => { const [lx, ly, ux, uy, len, w] = q.line, t = (e.x - lx) * ux + (e.y - ly) * uy; return t > 0 && t < len && Math.abs((e.x - lx) * uy - (e.y - ly) * ux) <= w / 2 + .3; }) : enemiesNear(q, q.r); for (const e of ne) { hurt(e, q.d, { spell: 1, hero: q.p }); if (q.slow) affect(e, { slow: q.slow }); if (q.burn || q.stun) affect(e, { burn: q.burn, stun: q.stun }); if (q.pet && !EN[e.ty].boss) { e.petT = q.pet; affect(e, { stun: q.pet }); } if (q.frz) affect(e, EN[e.ty].boss ? { slow: .6 } : { stun: q.frz, slow: .5 }); } if (q.kb) { if (q.line) { for (const e of ne) { if (EN[e.ty].boss) continue; e.kvx = (e.kvx || 0) + q.line[2] * q.kb * 3; e.kvy = (e.kvy || 0) + q.line[3] * q.kb * 3; } } else knock(q, ne, q.kb); } return false; });
   // heroes & clones
   S.heroes.forEach((h, i) => heroAttack(h, i, dt));
   S.clones = S.clones.filter(c => { const o = S.heroes[c.p]; if (o && c.oa !== undefined) { const a = c.oa + S.time * .6; c.x += (o.x + Math.cos(a) * 1.25 - c.x) * Math.min(1, dt * 5); c.y += (o.y + Math.sin(a) * 1.25 - c.y) * Math.min(1, dt * 5); } heroAttack(c, c.p, dt, true); return c.until > S.time; });
@@ -790,7 +804,9 @@ function step(dt) {
   }
   stepTroops(dt); teamStep(dt);
   // 大地の怒り mountains: crumble when time is up or their hp is gone
-  if (S.mts && S.mts.length) { const before = S.mts.length; S.mts = S.mts.filter(m => { if (m.hp > 0 && S.time < m.until) return true; fx({ k: 'mtgone', id: m.id, x: r2(m.x), y: r2(m.y) }); return false; }); if (S.mts.length !== before) relink(); }
+  if (S.mts && S.mts.length) { for (const m of S.mts) if (m.kind === 'lotus') for (const e of enemiesNear(m, 3.4)) affect(e, { slow: .45 }); // the lotus breathes cold: everything near it crawls
+    const before = S.mts.length; S.mts = S.mts.filter(m => { if (m.hp > 0 && S.time < m.until) return true; if (m.kind === 'lotus') { const ne = enemiesNear(m, 3.2), k = (1 + .06 * S.wave) * SPK; for (const e of ne) { hurt(e, 500 * k, { spell: 1, hero: m.p }); if (!EN[e.ty].boss) affect(e, { stun: .6 }); } } fx({ k: 'mtgone', id: m.id, x: r2(m.x), y: r2(m.y), lotus: m.kind === 'lotus' ? 1 : 0 }); return false; }); if (S.mts.length !== before) relink(); }
+  stepSums(dt);
   // broken structures
   if (S.broke) {
     S.broke = 0;
@@ -867,6 +883,34 @@ function stepTroops(dt) {
     } else { tMove(t, Rx, Ry, 2.2, dt); t.hp = Math.min(t.max, t.hp + t.max * (wave ? .03 : .3) * dt); }
   }
 }
+// ---------------- summons: 九尾氷神 (nine-tailed ice fox spirit) ----------------
+function stepSums(dt) {
+  if (!S.sums || !S.sums.length) { window.__SUMS = []; return; }
+  const k = (1 + .06 * S.wave) * SPK;
+  S.sums = S.sums.filter(s => {
+    const age = S.time - s.t, foe = (r, from = s) => enemiesNear(from, r).filter(e => e.hp > 0);
+    if (s.hp <= 0) { const ne = foe(3.2); for (const e of ne) { hurt(e, s.d * .4, { spell: 1, hero: s.p }); if (!EN[e.ty].boss) affect(e, { stun: 1 }); } knock(s, ne, 2); fx({ k: 'fox9end', id: s.id, how: 'die', x: r2(s.x), y: r2(s.y) }); return false; }
+    if (age >= s.cast + s.life) { fx({ k: 'fox9end', id: s.id, how: 'leave', x: r2(s.x), y: r2(s.y) }); return false; }
+    s.vx = s.vy = 0;
+    if (age < s.cast) { s.st = 'cast'; return true; }
+    if (age < s.cast + 1.6) { // 氷狩り: one blazing dash through the thickest enemies
+      if (s.st !== 'dash') { s.st = 'dash'; const ls = foe(10); let tx = s.x + 6, ty = s.y; if (ls.length) { let best = null, bn = -1; for (const e of ls) { const n = ls.filter(o => Math.hypot(o.x - e.x, o.y - e.y) < 2.2).length; if (n > bn) { bn = n; best = e; } } tx = best.x; ty = best.y; }
+        const dx = tx - s.x, dy = ty - s.y, L = Math.hypot(dx, dy) || 1, len = Math.max(L + 2.5, 7); s.dx = dx / L; s.dy = dy / L; s.dsp = len / 1.4; s.trT = 0; fx({ k: 'fox9a', id: s.id, a: 'dash', x: r2(s.x), y: r2(s.y), x2: r2(s.x + s.dx * len), y2: r2(s.y + s.dy * len) }); }
+      if (age < s.cast + 1.4) { const nx = s.x + s.dx * s.dsp * dt, ny = s.y + s.dy * s.dsp * dt, hh = hexAt(nx, ny); if (hh) { s.x = nx; s.y = ny; } s.vx = s.dx * s.dsp; s.vy = s.dy * s.dsp;
+        for (const e of foe(1.4)) if (!s.hit.has(e.id)) { s.hit.add(e.id); hurt(e, s.d, { spell: 1, hero: s.p }); affect(e, EN[e.ty].boss ? { slow: .6 } : { stun: 1.2, slow: .5 }); }
+        s.trT -= dt; if (s.trT <= 0) { s.trT = .25; S.zones.push({ x: s.x, y: s.y, r: 1, until: S.time + 3, dps: 20 * k, slow: .5, p: s.p, c: 0xbfe9ff, inv: 1 }); } }
+      return true; }
+    s.st = 'fight'; s.cd[0] -= dt; s.cd[1] -= dt; s.cd[2] -= dt;
+    for (const e of foe(1.1)) s.hp -= edps(e) * (EN[e.ty].boss ? 1.2 : .6) * dt; // enemies claw back at it
+    let tgt = null, bd = 1e9; for (const e of foe(8)) { const d = Math.hypot(e.x - s.x, e.y - s.y); if (d < bd) { bd = d; tgt = e; } }
+    if (tgt && bd > 1) { const sp = 4.6, dx = tgt.x - s.x, dy = tgt.y - s.y, L = Math.hypot(dx, dy), nx = s.x + dx / L * sp * dt, ny = s.y + dy / L * sp * dt; if (hexAt(nx, ny)) { s.x = nx; s.y = ny; } s.vx = dx / L * sp; s.vy = dy / L * sp; }
+    else if (!tgt) { const h = S.heroes[s.p] || S.heroes[0]; const dx = h.x - s.x, dy = h.y - s.y, L = Math.hypot(dx, dy); if (L > 1.6) { s.x += dx / L * 3 * dt; s.y += dy / L * 3 * dt; s.vx = dx / L * 3; s.vy = dy / L * 3; } }
+    if (tgt && bd < 1.5 && s.cd[0] <= 0) { s.cd[0] = .8; for (const e of foe(1.5)) { hurt(e, s.d * .16, { spell: 1, hero: s.p }); affect(e, { slow: .5 }); } fx({ k: 'fox9a', id: s.id, a: 'bite', x: r2(tgt.x), y: r2(tgt.y) }); }
+    if (s.cd[1] <= 0) { const ls = foe(7).sort(() => Math.random() - .5).slice(0, 6); if (ls.length) { s.cd[1] = 2; const pts = []; ls.forEach((e, i) => { const tt = .45 + i * .08; S.pend.push({ t: S.time + tt, eid: e.id, x: e.x, y: e.y, r: .9, d: s.d * .1, slow: .5, p: s.p }); pts.push([r2(e.x), r2(e.y), r2(tt)]); }); fx({ k: 'fox9a', id: s.id, a: 'fire', pts }); } }
+    if (s.cd[2] <= 0 && foe(3).length >= 2) { s.cd[2] = 5; for (const e of foe(3.2)) { hurt(e, s.d * .3, { spell: 1, hero: s.p }); affect(e, EN[e.ty].boss ? { slow: .6 } : { stun: .8 }); } fx({ k: 'fox9a', id: s.id, a: 'tail', x: r2(s.x), y: r2(s.y) }); }
+    return true; });
+  window.__SUMS = S.sums.map(s => ({ id: s.id, x: s.x, y: s.y, st: s.st, hp: s.hp / s.max, vx: s.vx, vy: s.vy }));
+}
 // ---------------- teamwork: hero hp / revive / repair ----------------
 const heroMax = h => 120 + 25 * (Math.min(h.lv, 10) - 1) + 10 * Math.max(0, h.lv - 10);
 function teamStep(dt) {
@@ -884,7 +928,7 @@ function teamStep(dt) {
     if (wave) {
       let dmg = 0; for (const e of S.enemies) { if (e.hp <= 0 || e.stunT > 0 || EN[e.ty].fly) continue; const d = Math.hypot(e.x - h.x, e.y - h.y); if (d < .6) dmg += edps(e) * .5; }
       if (S.shieldT > 0) dmg *= .3;
-      if (dmg > 0) { h.hp -= dmg * dt; h.hurtT = 2.5; if (h.hp <= 0) { h.hp = 0; h.dn = 1; h.rv = 0; fx({ k: 'down', x: r2(h.x), y: r2(h.y), p: i }); } }
+      if (dmg > 0 && !(S.time < (h.invT || 0))) { h.hp -= dmg * dt; h.hurtT = 2.5; if (h.hp <= 0) { h.hp = 0; h.dn = 1; h.rv = 0; fx({ k: 'down', x: r2(h.x), y: r2(h.y), p: i }); } }
     }
     if (!h.hurtT) h.hp = Math.min(heroMax(h), h.hp + heroMax(h) * (wave ? .05 : .5) * dt);
   });
@@ -979,7 +1023,7 @@ function snapshot() {
     wl2: S.walls.map(w => [w.id, w.q, w.r, w.lv, w.own, w.spent, Math.ceil(w.hp), w.max]),
     tp: S.traps.map(p => [p.id, p.t, p.q, p.r, p.lv, p.own, p.spent]),
     en: S.enemies.map(e => [e.id, e.ty, EN[e.ty].horde ? r1(e.x) : r2(e.x), EN[e.ty].horde ? r1(e.y) : r2(e.y), Math.ceil(e.hp), e.max, e.ph, (e.stunT > 0 ? 1 : 0) | (e.slowT > 0 ? 2 : 0) | (e.burnT > 0 ? 4 : 0) | (e.sh > 0 ? 8 : 0) | (e.af & 112) | (e.at ? 128 : 0) | (e.liftT > 0 ? 256 : 0) | (e.petT > 0 ? 512 : 0), r2(e.vx * sm), r2(e.vy * sm)]),
-    mt: (S.mts || []).map(m => [m.id, r2(m.x), r2(m.y), m.cells]), zn: S.zones.filter(z => !z.inv).map(z => [r2(z.x), r2(z.y), z.r, z.c]), fx: fxq.splice(0) };
+    sm: (S.sums || []).map(s => [s.id, r2(s.x), r2(s.y), s.st, r2(s.hp / s.max), r2(s.vx || 0), r2(s.vy || 0)]), mt: (S.mts || []).map(m => [m.id, r2(m.x), r2(m.y), m.cells]), zn: S.zones.filter(z => !z.inv).map(z => [r2(z.x), r2(z.y), z.r, z.c]), fx: fxq.splice(0) };
 }
 let guestEn = new Map(), lastSnap = 0, guestSig = '';
 function onSnapshot(m) {
@@ -996,6 +1040,7 @@ function onSnapshot(m) {
     traps: m.tp.map(([id, t, q, r, lv, own, spent]) => { const c = hxy(q, r); return { id, t, q, r, x: c.x, y: c.y, lv, own, spent }; }) };
   rebuildOcc(); const sig = S.walls.map(w => w.id + ':' + (w.hp / w.max * 4 | 0)).join() + '|' + S.mts.map(m => m.id).join() + '|' + S.towers.map(t => t.id + ':' + (t.hp / t.max * 4 | 0)).join(); if (sig !== guestSig) { guestSig = sig; computeFlow(); }
   if (local && S.heroes[me]) { S.heroes[me].x = local.x; S.heroes[me].y = local.y; S.heroes[me].f = local.f; S.heroes[me].fl = local.fl; }
+  window.__SUMS = (m.sm || []).map(([id, x, y, st, hp, vx, vy]) => ({ id, x, y, st, hp, vx, vy }));
   for (const f of m.fx) scene && scene.fx(f);
 }
 function act(a) { if (isAuth()) handle(me, a); else send({ t: 'a', a }); }
@@ -1924,10 +1969,10 @@ class Main extends Phaser.Scene {
     let en = [];
     if (sp.k === 'freeze') en = f.g ? inView() : near(f.x, f.y, f.r || sp.r);
     else if (sp.k === 'global' || ((f.lv || 1) >= 4 && ['fox', 'bind', 'barrier', 'prism'].includes(sp.k))) en = inView();
-    else if (['mirror', 'domain', 'barrier'].includes(sp.k)) en = near(f.x, f.y, (f.r || sp.r) + 1);
+    else if (['mirror', 'domain', 'barrier'].includes(sp.k)) en = near(f.x, f.y, (f.R || f.r || sp.r) + 1);
     else if (sp.k === 'meteor' || (sp.k === 'spikes' && (f.lv || 1) >= 4)) en = near(f.x, f.y, (f.r || sp.r) + 1);
     else if (sp.k === 'beam' || sp.k === 'wblade' || sp.k === 'spikes') { const dx = (f.x2 - f.hx), dy = (f.y2 - f.hy), L = Math.hypot(dx, dy) || 1; en = S.enemies.filter(e => { const ex = (e.px ?? e.x) - f.hx, ey = (e.py ?? e.y) - f.hy, t = (ex * dx + ey * dy) / L; return t > 0 && t < L && Math.abs(ex * dy - ey * dx) / L < (f.w || sp.w || 1) * .6 + .3; }).map(e => [e.px ?? e.x, e.py ?? e.y]); }
-    const o = { h: f.h, s: f.s, lv: f.lv || 1, u: f.u, dev: DEV, bt: f.bt, dl: f.dl, pet: sp.pet, frz: f.frz, cx2: f.cx, cy2: f.cy, x: f.x, y: f.y, hx: f.hx, hy: f.hy, x2: f.x2, y2: f.y2, r: f.r || sp.r || 2, len: f.len || sp.len, w: f.w || sp.w, t: f.t || sp.t, vx: f.vx, vy: f.vy, ft: f.ft, n: f.n, pts: f.pts, en, view, cx: CASTLE.x, cy: CASTLE.y, heroes: S.heroes.map(h => [h.x, h.y]) };
+    const o = { h: f.h, s: f.s, lv: f.lv || 1, u: f.u, dev: DEV, bt: f.bt, dl: f.dl, pet: sp.pet, frz: f.frz, cx2: f.cx, cy2: f.cy, p: f.p, me, sid: f.id, life: f.life, R2: f.R, x: f.x, y: f.y, hx: f.hx, hy: f.hy, x2: f.x2, y2: f.y2, r: f.r || sp.r || 2, len: f.len || sp.len, w: f.w || sp.w, t: f.t || sp.t, vx: f.vx, vy: f.vy, ft: f.ft, n: f.n, pts: f.pts, en, view, cx: CASTLE.x, cy: CASTLE.y, heroes: S.heroes.map(h => [h.x, h.y]) };
     const go = () => W3D.vfx('el', o);
     if (f.u) setTimeout(go, 420); else go();
   }
@@ -1971,8 +2016,12 @@ class Main extends Phaser.Scene {
         this.tweens.add({ targets: g, alpha: 0, duration: 220, onComplete: () => g.destroy() }); Snd.play('zap');
         break;
       }
-      case 'mt': if (window.W3D) W3D.vfx('el', { h: 'taro', s: 'mt', id: f.id, x: f.x, y: f.y, t: f.life, drop: f.drop }); break;
-      case 'mtgone': if (window.W3D) W3D.vfx('el', { h: 'taro', s: 'mtgone', id: f.id, x: f.x, y: f.y }); break;
+      case 'mt': if (window.W3D) W3D.vfx('el', { h: 'taro', s: 'mt', id: f.id, x: f.x, y: f.y, t: f.life, drop: f.drop, lotus: f.lotus }); break;
+      case 'mtgone': if (window.W3D) W3D.vfx('el', { h: 'taro', s: 'mtgone', id: f.id, x: f.x, y: f.y, lotus: f.lotus }); break;
+      case 'steam': if (window.W3D) W3D.vfx('el', { h: 'shiro', s: 'steam', id: f.id, x: f.x, y: f.y, t: f.t }); break;
+      case 'storm': if (window.W3D) W3D.vfx('el', { h: 'mike', s: 'storm', id: f.id, mid: f.mid, kind: f.kind, x: f.x, y: f.y, vx: f.vx, vy: f.vy, r: f.r, t: f.t, d: f.d }); break;
+      case 'fox9a': if (window.W3D) W3D.vfx('el', { h: 'shiro', s: 'f9a', id: f.id, a: f.a, x: f.x, y: f.y, x2: f.x2, y2: f.y2, pts: f.pts }); break;
+      case 'fox9end': if (window.W3D) W3D.vfx('el', { h: 'shiro', s: 'f9end', id: f.id, how: f.how, x: f.x, y: f.y }); break;
       case 'lava': if (window.W3D) W3D.vfx('el', { h: 'taro', s: 'lava', id: f.id, x: f.x, y: f.y, t: f.t }); break;
       case 'spell': { if (f.ex !== undefined && f.p === me) setTimeout(() => { if (local) { local.x = f.ex; local.y = f.ey; } }, ((f.dl || 0) + .15) * 1000 / (window.__vfxTS || 1)); this.spellFx(f); const sp = HEROES[f.h].sp[f.s]; if (window.W3D && f.dl) { if (f.u) elTint(HEROES[f.h].el); setTimeout(() => W3D.flash(f.x, f.y, sp.col, 4.5, 700, 3), f.dl * 1000); } else if (window.W3D) { const glob = sp.k === 'global' || f.g; W3D.flash(glob ? f.hx : f.x, glob ? f.hy : f.y, sp.col, glob ? 5 : 3.5, glob ? 900 : 600, glob ? 5 : 2); if (f.u) elTint(HEROES[f.h].el); } break; }
       case 'pop': { if (U3() && f.id) U3().monsterDie(f.id); combo();
@@ -2044,7 +2093,7 @@ class Main extends Phaser.Scene {
     const h = S.heroes[me];
     if (h) {
       if (!local) local = { x: h.x, y: h.y, f: h.f, fl: h.fl };
-      const mv = JOY.on && Math.hypot(JOY.x, JOY.y) > .2;
+      const mv = JOY.on && Math.hypot(JOY.x, JOY.y) > .2 && !(window.__castLock > performance.now()); // 詠唱: rooted while summoning
       if (mv) {
         const sp = h.dn ? 0 : 3.2, nx = local.x + JOY.x * sp * dt, ny = local.y + JOY.y * sp * dt / SN * .85;
         const ok = (x, y) => { const o = hexAt(x, y); return o && HWALK[o.t]; };
@@ -2056,7 +2105,7 @@ class Main extends Phaser.Scene {
       if (this.follow) { const c = this.cameras.main, wv = c.worldView, tx = sx(local.x), ty = sy(local.x, local.y) + 20; c.centerOn(wv.centerX + (tx - wv.centerX) * Math.min(1, dt * 6), wv.centerY + (ty - wv.centerY) * Math.min(1, dt * 6)); }
     }
       if (S.status !== 'wave') { for (const h of S.heroes) h.atkT = 0; for (const c of S.clones) c.atkT = 0; } // attacks never linger between waves
-  if (isAuth() && S.status === 'build') { stepTroops(dt); teamStep(dt); }
+  if (isAuth() && S.status === 'build') { stepTroops(dt); teamStep(dt); stepSums(dt); }
   if (isAuth() && S.status === 'wave' && !(performance.now() < (window.__hsUntil || 0))) { let left = dt * S.speed; while (left > 0) { const s = Math.min(.05, left); step(s); left -= s; if (S.status !== 'wave') break; } }
     if (role === 'host') { this.netT -= dt; if (this.netT <= 0) { this.netT = .1; send(snapshot()); } }
     else if (role === 'solo') fxq.length = 0;
