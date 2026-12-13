@@ -66,7 +66,7 @@ HEROES.momo.sp.push({ n: '天の川', e: '🌌', lv: 99, cd: 55, k: 'prism', dl:
 HEROES.momo.sp.push({ n: '千剣・天光', e: '⚔️', lv: 99, cd: 60, k: 'swords', dl: 4.3, r: 15, g: 50, c: 500, fire: 7, d: 75, fin: 700, col: 0xffe8a8 }); // sp[7]: 50 gates behind Momo, 500 swords of light (天の川 sp[6] kept for a later star spell)
 HEROES.kuro.sp.push({ n: '月蝕', e: '🌘', lv: 99, cd: 55, k: 'bind', dl: .35, r: 11, c: 60, d: 2800, bt: 1.7, col: 0xff2a4a });
 HEROES.kuro.sp.push({ n: '黒猫領域展開', e: '🐈‍⬛', lv: 99, cd: 60, k: 'domain', dl: .8, r: 5, t: 4.2, dps: 520, slow: .75, d: 1800, col: 0x7b2cbf });
-HEROES.kuro.sp.push({ n: '黒月閃', e: '🌑', lv: 99, cd: 60, k: 'yami', dl: 1.8, len: 34, w: 3, d: 2600, sh: 1.1, moon: 900, col: 0x7b2cbf }); // sp[7]: one darkness-cloaked katana stroke that splits the world, sheathe → everything on the line is cut (Yami-inspired)
+HEROES.kuro.sp.push({ n: '黒月閃', e: '🌑', lv: 99, cd: 60, k: 'yami', dl: 1.8, len: 34, w: 3, d: 3200, sh: 1.1, col: 0x7b2cbf }); // sp[7]: one darkness-cloaked katana stroke that splits the world, sheathe → everything on the line is cut (Yami-inspired)
 const SPL = { // id: [hero whose spell it is, slot, ultimate: a slot number = that hero's ★ ult, or [name, emoji] = a powered-up form]
   f0: ['shino', 5, 5, [{ r: 1.6, d: 230, burn: 20, dl: .7, cd: 9, stun: 0, kb: 0 }, { r: 2, d: 360, burn: 25, dl: .85, cd: 9, stun: 0, kb: 1 }, { r: 2.6, d: 560, burn: 30, dl: 1, cd: 10, stun: .3, kb: 2 }]], f1: ['shino', 6, 6, [{ len: 5, w: 1, d: 260, bt: .8, dl: .55, cd: 10, kb: .4, burn: 15 }, { len: 6.5, w: 1.25, d: 420, bt: 1, dl: .7, cd: 10, kb: .5, burn: 20 }, { len: 8.5, w: 1.5, d: 650, bt: 1.3, dl: .85, cd: 11, kb: .7, burn: 25 }]], // f2: ['shino', 2, ['インフェルノ', '🔥']], (paused)
   i0: ['shiro', 5, 5, [{ n: '氷鏡', e: '🪞', r: 1.6, d: 300, dl: .5, cd: 10, slow: .5, n6: 6 }, { n: '氷鏡', e: '🪞', r: 2, d: 470, dl: .55, cd: 10, slow: .55, n6: 6 }, { n: '氷鏡', e: '🪞', r: 2.5, d: 720, dl: .6, cd: 11, slow: .6, n6: 6 }]],
@@ -628,11 +628,10 @@ function castSpell(p, slot, aim) {
     case 'yami': { // 🌑 宵断ち: Kuro's katana, cloaked in darkness, throws crescent cuts that slice the air itself. MAX 黒月閃: one stroke splits the world along a line; when the blade is sheathed, everything on that line is cut, then a black moon bursts
       if (so.lv < 4) { const bx = tg.x - h.x, by = tg.y - h.y, L = Math.hypot(bx, by) || 1, a0 = Math.atan2(by, bx); f.pts = []; f.len = sp.len; f.w = sp.w;
         for (let i = 0; i < sp.c; i++) { const a = a0 + (i - (sp.c - 1) / 2) * .3, ux = Math.cos(a), uy = Math.sin(a), t = sp.dl + i * .22; S.pend.push({ t: S.time + t, line: [h.x, h.y, ux, uy, sp.len, sp.w], x: h.x, y: h.y, r: 0, d: sp.d * m, slow: .5, kb: .3, p }); f.pts.push([r2(ux), r2(uy), r2(t)]); } break; }
-      const ls = enemiesNear(h, 20); let cx = h.x + 6, cy = h.y, bn = -1; for (const e of ls) { const n = ls.filter(o => Math.hypot(o.x - e.x, o.y - e.y) < 3).length; if (n > bn) { bn = n; cx = e.x; cy = e.y; } }
+      const ls = enemiesNear(h, 12); let cx = h.x + 6, cy = h.y, bn = -1; /* stay on screen */ for (const e of ls) { const n = ls.filter(o => Math.hypot(o.x - e.x, o.y - e.y) < 3).length; if (n > bn) { bn = n; cx = e.x; cy = e.y; } }
       const tl = (Math.random() - .5) * .45, ux = Math.sin(tl), uy = Math.cos(tl); const lx = cx - ux * sp.len / 2, ly = cy - uy * sp.len / 2, line = [lx, ly, ux, uy, sp.len, sp.w]; // 次元斬り: one near-vertical cut down the whole screen through the thickest crowd
       S.pend.push({ t: S.time + sp.dl, line, x: cx, y: cy, r: 0, d: sp.d * m * .12, stun: sp.sh + .5, p });                 // the stroke: everything on the line freezes, already cut
       S.pend.push({ t: S.time + sp.dl + sp.sh, line, x: cx, y: cy, r: 0, d: sp.d * m, kb: .8, p });                       // sheathe — the cut lands
-      S.pend.push({ t: S.time + sp.dl + sp.sh + .3, x: cx, y: cy, r: 5, d: sp.moon * m, stun: .8, kb: 1.5, p });           // the black moon
       f.x = r2(cx); f.y = r2(cy); f.len = sp.len; f.w = sp.w; f.pts = [[r2(ux), r2(uy)]]; f.fin = r2(sp.dl + sp.sh); break; }
     case 'bind': { // 🌑 影縫い: kunai stitch the shadows of the nearest enemies (bound), then shadow hands drag them. MAX 月蝕: an eclipse — Kuro is behind every enemy at once; one sheathe and they all fall
       const ls = enemiesNear(so.lv < 4 ? tg : h, sp.r).sort((a, b) => dist(a, tg) - dist(b, tg)).slice(0, sp.c); f.pts = ls.map(e => [r2(e.x), r2(e.y)]);
@@ -1990,6 +1989,7 @@ class Main extends Phaser.Scene {
     if (sp.k === 'freeze') en = f.g ? inView() : near(f.x, f.y, f.r || sp.r);
     else if (sp.k === 'global' || ((f.lv || 1) >= 4 && ['fox', 'bind', 'barrier', 'prism'].includes(sp.k))) en = inView();
     else if (['mirror', 'domain', 'barrier'].includes(sp.k)) en = near(f.x, f.y, (f.R || f.r || sp.r) + 1);
+    else if (sp.k === 'yami') en = inView(); // the cuts need every enemy on screen to stand the tears on
     else if (sp.k === 'meteor' || (sp.k === 'spikes' && (f.lv || 1) >= 4)) en = near(f.x, f.y, (f.r || sp.r) + 1);
     else if (sp.k === 'beam' || sp.k === 'wblade' || sp.k === 'spikes') { const dx = (f.x2 - f.hx), dy = (f.y2 - f.hy), L = Math.hypot(dx, dy) || 1; en = S.enemies.filter(e => { const ex = (e.px ?? e.x) - f.hx, ey = (e.py ?? e.y) - f.hy, t = (ex * dx + ey * dy) / L; return t > 0 && t < L && Math.abs(ex * dy - ey * dx) / L < (f.w || sp.w || 1) * .6 + .3; }).map(e => [e.px ?? e.x, e.py ?? e.y]); }
     const o = { h: f.h, s: f.s, lv: f.lv || 1, u: f.u, dev: DEV, bt: f.bt, fin: f.fin, dl: f.dl, pet: sp.pet, frz: f.frz, cx2: f.cx, cy2: f.cy, p: f.p, me, sid: f.id, life: f.life, R2: f.R, x: f.x, y: f.y, hx: f.hx, hy: f.hy, x2: f.x2, y2: f.y2, r: f.r || sp.r || 2, len: f.len || sp.len, w: f.w || sp.w, t: f.t || sp.t, vx: f.vx, vy: f.vy, ft: f.ft, n: f.n, pts: f.pts, en, view, cx: CASTLE.x, cy: CASTLE.y, heroes: S.heroes.map(h => [h.x, h.y]) };

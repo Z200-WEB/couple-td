@@ -624,6 +624,11 @@ void main(){ float al = vUv.x, ac = (vUv.y - .5) * 2.; float prof = pow(max(0., 
   float edge = exp(-abs(d) * 26.), glow = exp(-max(d, 0.) * 7.) * .35 * (1. - ins);
   vec3 c = mix(mix(vec3(.62, .3, .95), inner, ins), vec3(.96, .9, 1.), edge * .85);
   float a = clamp(ins + edge + glow, 0., 1.) * uA * smoothstep(0., .05, al) * smoothstep(1., .95, al); gl_FragColor = vec4(c, a); }`;
+function dimCut(x, y, H, T, o = {}) { // a thin standing tear in space at (x,y), H tall (world): snaps open, holds, then shuts with a flash at T (o.shut = flash colour hit)
+  const [wx, gy, wz] = WP(x, y), w = o.w ?? .5, u = { uOpen: { value: 0 }, uT: { value: 0 }, uA: { value: 1 }, uSeed: { value: Math.random() * 30 } };
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(H, w * 4), new THREE.ShaderMaterial({ uniforms: u, vertexShader: UVVS, fragmentShader: VSFS, transparent: true, depthWrite: false, toneMapped: false }));
+  m.rotation.set(CAMX, 0, PI / 2 + (o.tilt ?? 0)); m.position.set(wx, gy + H * .5 * Math.cos(CAMX) + (o.lift ?? 0), wz + H * .5 * Math.sin(CAMX)); m.renderOrder = 19; C.scene.add(m); /* base on the ground, standing toward the camera's up */
+  const O = o.open ?? .07; anim([m], T + .12, (t, k) => { u.uT.value = t; u.uOpen.value = t < O ? .5 * (t / O) : t < T ? .5 : Math.max(0, .5 * (1 - (t - T) / .1)); if (k >= 1) { C.scene.remove(m); m.geometry.dispose(); m.material.dispose(); } }); return m; }
 function voidStrip(x1, y1, x2, y2, w, T, o = {}) { // the air torn open along a cut: a black void with violet lips, lying just above the ground
   const [ax, ag, az] = WP(x1, y1, .5), [bx, bg, bz] = WP(x2, y2, .5), len = Math.hypot(bx - ax, bz - az), u = { uOpen: { value: 0 }, uT: { value: 0 }, uA: { value: 1 }, uSeed: { value: Math.random() * 30 } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(len, w * 2 * 2), new THREE.ShaderMaterial({ uniforms: u, vertexShader: UVVS, fragmentShader: VSFS, transparent: true, depthWrite: false, toneMapped: false }));
@@ -1554,8 +1559,8 @@ const SPELLS = {
         at(Math.max(0, t - .05) * 1000, () => { sfx('wb_slice', { v: .6, rate: .8 + i * .08 }); sfx('whoosh', { v: .4, rate: 1.2 }); kick(.35);
           slash(hx, hy, Math.atan2(uy, ux) * 0 + yawTo(hx, hy, hx + ux, hy + uy), { s: 2.4, h: 1, el: 'dark', c1: 0xe9d5ff, c2: PD.b, c3: PD.d, dur: .3, tilt: .15, flip: fl, core: 0xf3e8ff, core2: PD.b });
           crescentFly(hx, hy, hx + ux * LEN, hy + uy * LEN, 'dark', { R: W * 1.2, w: W * .14, arc: 2.6, dur: .16, s: 1.5, h: .8, c: 0x14051f, edge: 0xf3e8ff });
-          voidStrip(hx + ux * .6, hy + uy * .6, hx + ux * LEN, hy + uy * LEN, W * .16, .6, { grow: .1 }); window.__slice && window.__slice(new THREE.Vector3(...WP(hx, hy, .5)), new THREE.Vector3(...WP(hx + ux * LEN, hy + uy * LEN, .5)), { off: .025, w: .004, rev: .08, open: .08, hold: .25, close: .06, flip: fl });
-          at(260, () => onLine(hx, hy, ux, uy, LEN, W).slice(0, 10).forEach(([ex, ey]) => { darkBurst(ex, ey, .8); C.tStar(ex, ey, 0xe9d5ff, .7, { h: .7, life: .18 }); })); }); });
+          voidStrip(hx + ux * .6, hy + uy * .6, hx + ux * LEN, hy + uy * LEN, W * .16, .6, { grow: .1 });
+          onLine(hx, hy, ux, uy, LEN, W).slice(0, 10).forEach(([ex, ey]) => { const d = Math.hypot(ex - hx, ey - hy); at(40 + d / LEN * 160, () => { dimCut(ex, ey, 2.4, .32, { w: .45, tilt: (Math.random() - .5) * .2 }); C.tStar(ex, ey, 0xf3e8ff, .5, { h: 1, life: .15 }); shapes(ex, ey, 3, [0xffffff, 0xc77dff], 5, { r: .1, h: 1, hr: .8, spd: 1.5, out: 1, vy: .5, grav: .3, life: .4, size: .22 }); }); }); }); });
       return; }
     // ---- MAX 黒月閃 ----
     const DL = o.dl || 1.8, FIN = o.fin || DL + 1.1, x = o.x, y = o.y, [ux, uy] = P[0], L = LEN, ax = x - ux * L / 2, ay = y - uy * L / 2, bx = x + ux * L / 2, by = y + uy * L / 2, yaw = Math.atan2(uy, ux);
@@ -1568,21 +1573,17 @@ const SPELLS = {
       if (tk >= FIN + .4) { K.dispose(); return false; }
       if (tk > FIN - .1) { const f = Math.max(0, 1 - (tk - FIN + .1) / .4); K.fade(f); K.root.scale.setScalar(Math.max(.01, f)); } return true; });
     at((DL - .5) * 1000, () => sfx('sword_shing', { v: .8, rate: .55 }));
-    at(DL * 1000, () => { // the stroke: one cut across the world
-      K.swing(yaw + 1.9, yaw - 1.9, .14); sfx('wb_slice', { v: 1, rate: .6 }); sfx('exp_beam', { v: .5, rate: 2, dur: .3 }); sfx('whoosh', { v: .9, rate: .6 }); bigHit(1.2); shk(500, .02); kick(1.4);
-      slash(hx, hy, yawTo(hx, hy, hx + ux, hy + uy), { s: 7, h: 1.2, el: 'dark', c1: 0xf3e8ff, c2: PD.b, c3: PD.d, dur: .45, tilt: .1, core: 0xffffff, core2: 0xc77dff });
-      const ln = tubeLine(new THREE.Vector3(...WP(ax, ay, .9)), new THREE.Vector3(...WP(bx, by, .9)), .09, 0xffffff, .2); anim([ln], .5, (t, u) => { ln.material.opacity = 1 - u; });
-      voidStrip(ax, ay, bx, by, W * .1, FIN - DL + .3, { grow: .08 }); crescentFly(ax, ay, bx, by, 'dark', { R: 4, w: .35, arc: 2.8, dur: .14, s: 1.6, h: 1, c: 0x0a0212, edge: 0xffffff });
-      window.__slice && window.__slice(new THREE.Vector3(...WP(ax, ay, .5)), new THREE.Vector3(...WP(bx, by, .5)), { off: .085, w: .008, rev: .1, open: .2, hold: FIN - DL - .34, close: .07 }); // 次元斬り: the whole world is cut and slides apart along the line — until the click
-      onLine(ax, ay, ux, uy, L, W).slice(0, 30).forEach(([ex, ey], i) => at(i * 10, () => { C.tStar(ex, ey, 0xe9d5ff, .9, { h: .8, life: .25 }); shapes(ex, ey, 4, [0xffffff, 0xc77dff], 5, { r: .2, h: .8, hr: .3, spd: 2, out: 1, vy: 1, grav: .3, life: .6, size: .28 }); }));
-      for (let i = 0; i < 18; i++) { const u = i / 17; at(i * 12, () => motes(ax + ux * L * u, ay + uy * L * u, 3, [0xffffff, 0xc77dff, 0x2b0a4a], { h: .9, r: .3, up: .6, spd: .6, life: .9, size: .3 })); } });
-    at((FIN - .05) * 1000, () => { sfx('tick', { v: 1, rate: .55 }); darkBurst(hx, hy, 1.2); }); // click — the blade melts back into the dark
-    at(FIN * 1000, () => { // everything on the line is cut at once, then the black moon
-      sfx('exp_boom', { v: 1, rate: .7 }); sfx('ice_shatter', { v: .6, rate: .55 }); bigHit(1.6); shk(800, .032); kick(1.8); C.lines && C.lines(600, { col: '230,210,255', n: 80 });
-      const n = Math.round(L / 1.2); for (let i = 0; i <= n; i++) { const u = i / n; at(i * 14, () => { darkBurst(ax + ux * L * u, ay + uy * L * u, 1.3); if (i % 3 === 0) C.tStar(ax + ux * L * u, ay + uy * L * u, 0xf3e8ff, 1.1, { h: .9, life: .25 }); }); }
-      at(300, () => { sfx('exp_boom', { v: .9, rate: .5 }); const moon = crescentMesh(0x0a0212, 0xe9d5ff, 4.8, 1.5, 2.2), [mx2, mg, mz] = WP(x, y, 4); moon.position.set(mx2, mg, mz); moon.rotation.set(CAMX, 0, -yaw - .6); moon.renderOrder = 20; C.scene.add(moon);
-        anim([moon], 1.1, (t, u) => { moon.scale.setScalar(.3 + 1.4 * (1 - Math.pow(1 - u, 3))); moon.material.uniforms.uA.value = u < .7 ? 1 : (1 - u) / .3; if (u >= 1) { C.scene.remove(moon); moon.geometry.dispose(); moon.material.dispose(); } });
-        darkBurst(x, y, 3); for (let i = 0; i < 3; i++) at(i * 110, () => C.tRing(x, y, i % 2 ? 0xc77dff : 0xf3e8ff, 3 + i * 2.2, { life: .5 })); smoke(x, y, 30, { c: 0x14051f, r: 3, size: 3, spd: 3, up: 1, life: 1.6, h: .5 }); }); });
+    at(DL * 1000, () => { // the stroke: one cut runs to the end of the map; on every enemy it passes a thin tear in space stands up — and holds
+      K.swing(yaw + 1.9, yaw - 1.9, .14); sfx('wb_slice', { v: 1, rate: .6 }); sfx('exp_beam', { v: .5, rate: 2, dur: .3 }); sfx('whoosh', { v: .9, rate: .6 }); bigHit(1.2); shk(350, .014); kick(1.2);
+      slash(hx, hy, yawTo(hx, hy, hx + ux, hy + uy), { s: 7, h: 1.2, el: 'dark', c1: 0xf3e8ff, c2: PD.b, c3: PD.d, dur: .4, tilt: .1, core: 0xffffff, core2: 0xc77dff });
+      crescentFly(ax, ay, bx, by, 'dark', { R: 4, w: .3, arc: 2.6, dur: .18, s: 1.6, h: 1, c: 0x0a0212, edge: 0xffffff });
+      voidStrip(ax, ay, bx, by, W * .08, FIN - DL + .2, { grow: .08 }); // a hairline crack along the whole cut
+      onLine(ax, ay, ux, uy, L, W).slice(0, 40).forEach(([ex, ey]) => { const along = ((ex - ax) * ux + (ey - ay) * uy) / L; at(along * 180, () => { dimCut(ex, ey, 3.4, FIN - DL - along * .18, { w: .55, tilt: (Math.random() - .5) * .25 }); C.tStar(ex, ey, 0xf3e8ff, .7, { h: 1.4, life: .18 }); }); }); });
+    at((FIN - .05) * 1000, () => sfx('tick', { v: 1, rate: .55 })); // click — the blade is home
+    at(FIN * 1000, () => { // …and only now does everything on the line come apart: every tear snaps shut with a flash; a great tear splits the crowd from the ground to the sky
+      sfx('wb_slice', { v: 1, rate: .45 }); sfx('ice_shatter', { v: .45, rate: .7 }); bigHit(1.5); shk(500, .02); kick(1.5); C.lines && C.lines(500, { col: '235,220,255', n: 70 });
+      onLine(ax, ay, ux, uy, L, W).slice(0, 40).forEach(([ex, ey], i) => at(i * 8, () => { C.tStar(ex, ey, 0xffffff, .9, { h: 1.2, life: .2 }); shapes(ex, ey, 4, [0xffffff, 0xc77dff], 5, { r: .1, h: 1.2, hr: 1.4, spd: 2.2, out: 1, vy: .4, grav: .2, life: .5, size: .24 }); }));
+      dimCut(x, y, 22, .75, { w: 1.1, open: .06 }); sfx('exp_beam', { v: .6, rate: .7, dur: .5 }); });
   },
   kuro0: o => { rune(o.hx, o.hy, o.r, 'dark', 1); for (let k = 0; k < 6; k++) { const a0 = k / 6 * 6.28; crescentFly(o.hx, o.hy, o.hx, o.hy, 'dark', { R: .38, w: .3, arc: 5.6, dur: .7, s: 1, spin: 25, h: .7 }); const m = 0; let t = 0; C.list.push(dt => { t += dt; const a = a0 + t * 9, r = Math.min(o.r, t * o.r * 3); motes(o.hx + Math.cos(a) * r, o.hy + Math.sin(a) * r, 1, PAL.dark.b, { r: .05, h: .7, hr: 0, up: 0, spd: .1, life: .3, size: .3, k: .8 }); if (t > .7) { darkBurst(o.hx + Math.cos(a) * r, o.hy + Math.sin(a) * r, .5); return false; } return true; }); } },
   kuro1: o => { const n = o.n || 5; rune(o.hx, o.hy, 1.6, 'dark', 1.2); for (let i = 0; i < n; i++) { const a = i / n * 6.283, x = o.hx + Math.cos(a) * 1.2, y = o.hy + Math.sin(a) * 1.2; later(i * 70, () => { smoke(x, y, 6, { c: 0x2b1640, r: .3, size: .8, up: .8, life: .8 }); motes(x, y, 8, PAL.dark.b, { r: .3, up: 2, spd: 1, life: .6, size: .25, k: .85 }); C.tRing(x, y, PAL.dark.b, .6, { life: .3, k: .9 }); }); } },
