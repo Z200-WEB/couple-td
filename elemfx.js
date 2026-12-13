@@ -642,15 +642,30 @@ function darkPillar(x, y, H, W) { // 🌑 the darkness Kuro's blade draws in: a 
   const [wx, gy, wz] = WP(x, y), u = { uT: { value: 0 }, uA: { value: 0 } }, g = new THREE.PlaneGeometry(W, H); g.translate(0, H / 2, 0);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, vertexShader: UVVS, fragmentShader: PILFS, transparent: true, depthWrite: false, toneMapped: false })); m.rotation.x = CAMX; m.position.set(wx, gy, wz); m.scale.y = .01; m.renderOrder = 7; C.scene.add(m);
   return { m, u, dispose() { C.scene.remove(m); g.dispose(); m.material.dispose(); } }; }
+const WALLFS = `varying vec2 vUv; uniform float uT, uA, uHead, uTail; ${NOISE2}
+void main(){ float x = vUv.x, y = vUv.y; if (x > uHead) discard;
+  float n = n2(vec2(x * 5. + uT * .35, uT * .55)), n2b = n2(vec2(x * 13. - uT * .6, y * 3. + uT * .9));
+  float e = .72 + .22 * n + .06 * n2b; float a = smoothstep(e, e - .22, y) * smoothstep(0., .06, y);
+  float tl = uTail + (n2(vec2(x * 7., y * 4. + uT * .7)) - .5) * .12; a *= smoothstep(tl, tl + .12, x) * smoothstep(uHead, uHead - .025, x);
+  float sw = n2(vec2(x * 16. - uT * .5, y * 5. + uT * 1.1)) * .6 + n2(vec2(x * 40. + uT, y * 12. - uT * 1.6)) * .4;
+  vec3 col = mix(vec3(.42), vec3(.86), sw); a *= .3 + .45 * sw;
+  gl_FragColor = vec4(col, a * uA); }`;
+function smokeWall(x1, y1, x2, y2, H) { // 🌑 the slash's afterimage left behind as a gray smoke wall standing along the path; head/tail (0..1) are moved by the caller
+  const N = 48, up = new THREE.Vector3(0, Math.cos(CAMX), Math.sin(CAMX)), pos = [], uv = [], idx = [];
+  for (let i = 0; i <= N; i++) { const t = i / N, [wx, gy, wz] = WP(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t); pos.push(wx, gy, wz, wx + up.x * H, gy + up.y * H, wz + up.z * H); uv.push(t, 0, t, 1); if (i < N) { const k = i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  const u = { uT: { value: 0 }, uA: { value: 1 }, uHead: { value: 0 }, uTail: { value: -.2 } }, m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, vertexShader: UVVS, fragmentShader: WALLFS, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+  m.renderOrder = 19; C.scene.add(m); return { m, u, dispose() { C.scene.remove(m); g.dispose(); m.material.dispose(); } }; }
 function finRun(x1, y1, x2, y2, R, dur, o = {}) { // the black slash: an ink fin sweeps along the ground from (x1,y1) to (x2,y2), a white afterimage trailing, a scar and ink left behind
+  const SW = o.wall ? smokeWall(x1, y1, x2, y2, R * .95) : null, WH = o.wallHold ?? .3, WF = o.wallFade ?? .6;
   const F = inkFin(R), A = o.ghost ? inkFin(R, 1) : null, sgn = x2 >= x1 ? 1 : -1, sc = scarLine(x1, y1, x2, y2, o.sw ?? .12, dur + (o.scarT ?? .6)); F.g.scale.x = sgn; if (A) A.g.scale.x = sgn;
   const pos = (g, u) => { const [wx, gy, wz] = WP(x1 + (x2 - x1) * u, y1 + (y2 - y1) * u); g.position.set(wx, gy - R * .02, wz); };
-  let t = 0, inkT = 0; C.list.push(dt => { t += dt; const u = Math.min(1, t / dur), e = 1 - Math.pow(1 - u, 1.25); F.u.uT.value = t; pos(F.g, e); sc.grow(e);
+  let t = 0, inkT = 0; C.list.push(dt => { t += dt; const u = Math.min(1, t / dur), e = 1 - Math.pow(1 - u, 1.25); F.u.uT.value = t; pos(F.g, e); sc.grow(e); if (SW) { SW.u.uT.value = t; SW.u.uHead.value = e + .02; const tf = t - dur - WH; SW.u.uTail.value = tf < 0 ? -.2 : -.2 + 1.3 * Math.min(1, tf / WF); if (o.wallEnd !== undefined && t > o.wallEnd) SW.u.uA.value = Math.max(0, 1 - (t - o.wallEnd) / .25); }
     if (A) { const ua = Math.max(0, Math.min(1, (t - .06) / dur)); pos(A.g, 1 - Math.pow(1 - ua, 1.25)); A.mat.opacity = .2 * Math.max(0, 1 - u * .8); }
     inkT += dt; if (u < 1 && inkT > .02) { inkT = 0; const px = x1 + (x2 - x1) * e, py = y1 + (y2 - y1) * e; smoke(px, py, 1, { c: 0x050505, r: R * .05, size: R * .12, up: R * .08, spd: .3, life: .7, h: R * .05 }); shapes(px, py, 2, [0x000000, 0x1a1a1a, 0xffffff], 4, { r: R * .05, h: R * .3, hr: R * .3, spd: 1.2, out: 1, vy: .6, grav: .6, life: .5, size: R * .03 }); }
     if (u >= 1) { const k = Math.max(0, 1 - (t - dur) / .18); F.u.uA.value = k; F.g.scale.y = 1 + (1 - k) * .15; if (A) A.mat.opacity = .3 * k; }
     const sk = o.scarT ?? .6; if (t > dur + .18) sc.fade(Math.max(0, 1 - (t - dur - .18) / sk));
-    if (t > dur + .2 + sk) { F.dispose(); A && A.dispose(); sc.dispose(); return false; } return true; }); }
+    if (t > dur + .2 + Math.max(sk, SW ? WH + WF : 0)) { F.dispose(); A && A.dispose(); sc.dispose(); SW && SW.dispose(); return false; } return true; }); }
 const VSFS = `varying vec2 vUv; uniform float uOpen, uT, uA, uSeed; ${NOISE2}
 void main(){ float al = vUv.x, ac = (vUv.y - .5) * 2.; float prof = pow(max(0., sin(3.14159 * al)), .35);
   float jag = (n2(vec2(al * 30. + uSeed, uSeed)) - .5) * .35 + (n2(vec2(al * 90., 3.)) - .5) * .15; float w = uOpen * prof * (.75 + .4 * n2(vec2(al * 18. + uSeed * 2., 5.)));
@@ -1593,8 +1608,7 @@ const SPELLS = {
       P.forEach(([ux, uy, t], i) => { const yaw = Math.atan2(uy, ux), fl = i % 2, x1 = hx + ux * .3, y1 = hy + uy * .3, x2 = hx + ux * LEN, y2 = hy + uy * LEN;
         at(Math.max(0, t - .18) * 1000, () => K.swing(yaw + (fl ? -1.3 : 1.3), yaw + (fl ? 1.3 : -1.3), .16));
         at(Math.max(0, t - .1) * 1000, () => { sfx('wb_slice', { v: .6, rate: .8 + i * .08 }); sfx('whoosh', { v: .5, rate: 1.1 }); kick(.35);
-          finRun(x1, y1, x2, y2, 4.5, .2, { sw: .1, scarT: .5 });
-          band(x1, y1, x2, y2, { w: .028, delay: .14, open: .07, hold: .22, close: .07, slide: .02 }); at(140, () => sfx('rift_crack', { v: .3, rate: 1.3 })); }); });
+          finRun(x1, y1, x2, y2, 4.5, .2, { sw: .1, scarT: .5, wall: 1, wallHold: .12, wallFade: .5 }); }); });
       return; }
     // ---- MAX 黒月閃 ----
     const DL = o.dl || 1.8, FIN = o.fin || DL + 1.8, [ux, uy] = P[0], L = LEN, ax = hx + ux * .5, ay = hy + uy * .5, bx = hx + ux * L, by = hy + uy * L, yaw = Math.atan2(uy, ux);
@@ -1611,11 +1625,10 @@ const SPELLS = {
       if (tk >= FIN + .4) { K.dispose(); return false; }
       if (tk > FIN - .1) { const f = Math.max(0, 1 - (tk - FIN + .1) / .4); K.fade(f); K.root.scale.setScalar(Math.max(.01, f)); } return true; });
     at((DL - .5) * 1000, () => sfx('sword_shing', { v: .8, rate: .55 }));
-    at(DL * 1000, () => { // ② the stroke: a gray flash, the fin sweeps and leaves a thin black line …
-      K.swing(yaw + 1.9, yaw - 1.9, .14); window.__mono && window.__mono(220); window.__hitStop && window.__hitStop(100); sfx('wb_slice', { v: 1, rate: .55 }); sfx('whoosh', { v: 1, rate: .5 }); sfx('rock_spike', { v: .5, rate: .6 }); shk(420, .018); kick(1.3); C.lines && C.lines(450, { col: '255,255,255', n: 60 });
-      finRun(ax, ay, bx, by, 20, .8, { ghost: 1, sw: .3, scarT: FIN - DL + .4 });
-      // ③ … then along it the band of space opens: slid and inverted, spiky edges, gray around — and holds until the sheathe
-      band(ax, ay, bx, by, { w: .075, delay: .85, open: .12, hold: FIN - DL - .97, close: .07, slide: .045 }); at(850, () => { sfx('rift_open', { v: .6, rate: .9 }); shk(250, .01); }); });
+    at(DL * 1000, () => { // ② the stroke: the fin sweeps and leaves a thin black line …
+      K.swing(yaw + 1.9, yaw - 1.9, .14); window.__hitStop && window.__hitStop(100); sfx('wb_slice', { v: 1, rate: .55 }); sfx('whoosh', { v: 1, rate: .5 }); sfx('rock_spike', { v: .5, rate: .6 }); shk(420, .018); kick(1.3); C.lines && C.lines(450, { col: '255,255,255', n: 60 });
+      // ③ the slash leaves its gray afterimage behind as a smoke wall along the path; it dissolves from the back toward the front like ink in water, and what is left goes with the sheathe
+      finRun(ax, ay, bx, by, 20, .8, { sw: .3, scarT: FIN - DL + .4, wall: 1, wallHold: .15, wallFade: FIN - DL - .8, wallEnd: FIN - DL }); });
     at((FIN - .3) * 1000, () => sfx('tsuba', { v: 1 })); // 鍔鳴り — the blade slides home
     at(FIN * 1000, () => { sfx('sword_hit', { v: 1, rate: .55 }); sfx('rock_boom', { v: .5, rate: .8 }); window.__hitStop && window.__hitStop(120); bigHit(1.4); shk(500, .02); kick(1.5); });
   },
