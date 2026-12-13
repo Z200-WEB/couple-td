@@ -600,7 +600,7 @@ function rippleGate(d) { const u = { uOpen: { value: 0 }, uT: { value: Math.rand
   const m = new THREE.Mesh(new THREE.PlaneGeometry(d, d), new THREE.ShaderMaterial({ uniforms: u, vertexShader: UVVS, fragmentShader: RIPGFS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
   m.rotation.set(CAMX, 0, 0); m.renderOrder = 18; C.scene.add(m); m.u = u; return m; }
 // 🌑 katana kit: a darkness-cloaked katana (curved blade, small tsuba, wrapped grip); a "void strip" = the air torn open along a cut
-let KTG = null; function katanaGeo() { if (KTG) return KTG; const parts = [], Bl = new THREE.Color(.18, .12, .26), Ed = new THREE.Color(.95, .85, 1.2), Ts = new THREE.Color(.55, .42, .2), Gr = new THREE.Color(.08, .04, .12);
+let KTG = null; function katanaGeo() { if (KTG) return KTG; const parts = [], Bl = new THREE.Color(.1, .1, .11), Ed = new THREE.Color(1.1, 1.1, 1.1), Ts = new THREE.Color(.35, .35, .35), Gr = new THREE.Color(.05, .05, .05);
   const add = (g, c, x, y, rz = 0, sx = 1, sz = 1) => { g = g.toNonIndexed(); g.scale(sx, 1, sz); g.rotateZ(rz); g.translate(x, y, 0); const n = g.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.deleteAttribute('uv'); g.deleteAttribute('normal'); parts.push(g); };
   const N = 7; for (let i = 0; i < N; i++) { const t0 = i / N, t1 = (i + 1) / N, y0 = -.1 + t0 * 1.05, y1 = -.1 + t1 * 1.05, c0 = .06 * t0 * t0, c1 = .06 * t1 * t1, len = Math.hypot(y1 - y0, c1 - c0), w = .055 * (1 - t0 * .25);
     add(new THREE.BoxGeometry(w, len * 1.02, .016), Bl, (c0 + c1) / 2, (y0 + y1) / 2, -Math.atan2(c1 - c0, y1 - y0)); add(new THREE.BoxGeometry(.012, len * 1.02, .018), Ed, (c0 + c1) / 2 - w * .5, (y0 + y1) / 2, -Math.atan2(c1 - c0, y1 - y0)); }
@@ -608,13 +608,40 @@ let KTG = null; function katanaGeo() { if (KTG) return KTG; const parts = [], Bl
   let pos = []; let col = []; for (const g of parts) { pos.push(...g.attributes.position.array); col.push(...g.attributes.color.array); }
   KTG = new THREE.BufferGeometry(); KTG.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); KTG.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return KTG; }
 function katana(L) { // a floating katana beside the caster: aim(yaw) lays it flat pointing that way, swing(a,b,dur) sweeps it, glow/fade/dispose
-  const root = new THREE.Group(), piv = new THREE.Group(), m = new THREE.Mesh(katanaGeo(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, toneMapped: false })), h = new THREE.Mesh(katanaGeo(), new THREE.MeshBasicMaterial({ color: 0x9d4edd, transparent: true, opacity: .4, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  const root = new THREE.Group(), piv = new THREE.Group(), m = new THREE.Mesh(katanaGeo(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, toneMapped: false })), h = new THREE.Mesh(katanaGeo(), new THREE.MeshBasicMaterial({ color: 0x5a5a5a, transparent: true, opacity: .4, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
   h.scale.set(2.6, 1.04, 2.6); piv.add(m, h); piv.rotation.z = -PI / 2; piv.scale.setScalar(L); root.add(piv); C.scene.add(root); let sw = null;
   const K = { root, aim(a) { root.rotation.y = -a; }, glow(g) { h.material.opacity = Math.max(0, .45 + .4 * g); }, fade(f) { m.material.opacity = f; h.material.opacity = Math.min(h.material.opacity, .7 * f); },
     swing(a, b, dur) { let t = 0; sw = dt => { t += dt; const u = Math.min(1, t / dur), e = 1 - Math.pow(1 - u, 3); root.rotation.y = -(a + (b - a) * e); return u < 1; }; },
     dispose() { C.scene.remove(root); m.material.dispose(); h.material.dispose(); } };
-  C.list.push(dt => { if (!root.parent) return false; if (sw && !sw(dt)) sw = null; if (Math.random() < .5) { const p = new THREE.Vector3(L * (.2 + Math.random() * .7), 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), root.rotation.y).add(root.position); smoke(p.x / 2, p.z / 2, 1, { c: 0x1a0626, size: .5, up: .3, spd: .1, life: .5, h: p.y - C.ground(p.x / 2, p.z / 2) }); } return true; });
+  C.list.push(dt => { if (!root.parent) return false; if (sw && !sw(dt)) sw = null; if (Math.random() < .5) { const p = new THREE.Vector3(L * (.2 + Math.random() * .7), 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), root.rotation.y).add(root.position); smoke(p.x / 2, p.z / 2, 1, { c: 0x0b0b0b, size: .5, up: .3, spd: .1, life: .5, h: p.y - C.ground(p.x / 2, p.z / 2) }); } return true; });
   return K; }
+// ---- 🌑 v85 ink fin: the upper half of a crescent standing up out of the ground, one sharp tip at the top; white razor edge in front, torn ink behind ----
+let FING = null; function finGeo() { if (FING) return FING; const N = 40, a = 1.72, th = .46, pos = [], uv = [], idx = [];
+  for (let i = 0; i <= N; i++) { const t = i / N, ca = Math.cos(a * t), sa = Math.sin(a * t), w = th * Math.pow(1 - t, 1.15) + .004; pos.push(ca, sa, 0, ca * (1 - w), sa * (1 - w), 0); uv.push(t, 1, t, 0); if (i < N) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } }
+  FING = new THREE.BufferGeometry(); FING.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); FING.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); FING.setIndex(idx); return FING; }
+const FINFS = `varying vec2 vUv; uniform float uT, uA, uW; ${NOISE2}
+void main(){ float t = vUv.x, s = vUv.y; float n = n2(vec2(t * 16. - uT * 5., s * 3.)) * .6 + n2(vec2(t * 41. - uT * 9., s * 7.)) * .4;
+  if (s < .42 * n * (1. - t * .5) + .02 || (t > .985 && s < .5)) discard;
+  float str = n2(vec2(t * 60., s * 5. - uT * 6.)); vec3 col = vec3(.015) + vec3(.07) * str * (1. - s);
+  float ed = smoothstep(.9 - .04 * n, .975, s); col = mix(col, vec3(1.15), ed * uW); col += vec3(.25) * smoothstep(.7, .9, s) * (1. - ed) * uW * .5;
+  gl_FragColor = vec4(col, uA * (ed > .5 ? 1. : .97)); }`;
+function inkFin(R, white) { // returns a group (origin = base on the ground); flip(dir) faces it along screen-x
+  const u = { uT: { value: 0 }, uA: { value: 1 }, uW: { value: 1 } }, mat = white ? new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .45, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }) : new THREE.ShaderMaterial({ uniforms: u, vertexShader: UVVS, fragmentShader: FINFS, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  const m = new THREE.Mesh(finGeo(), mat), g = new THREE.Group(); m.scale.set(R, R, 1); m.position.x = -R * .86; g.add(m); g.rotation.x = CAMX; m.renderOrder = white ? 20 : 21; C.scene.add(g);
+  return { g, m, u, mat, dispose() { C.scene.remove(g); mat.dispose(); } }; }
+function scarLine(x1, y1, x2, y2, w, T) { // a thin black scar on the ground along the cut, fading out
+  const [ax, ag, az] = WP(x1, y1, .06), [bx, bg, bz] = WP(x2, y2, .06), len = Math.hypot(bx - ax, bz - az), m = new THREE.Mesh(new THREE.PlaneGeometry(1, w), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .9, depthWrite: false, toneMapped: false }));
+  m.rotation.order = 'YXZ'; m.rotation.set(-PI / 2, -Math.atan2(bz - az, bx - ax), 0); m.renderOrder = 8; C.scene.add(m);
+  return { grow(u) { const L = Math.max(.01, len * u); m.scale.x = L; m.position.set(ax + (bx - ax) / len * L / 2, (ag + bg) / 2, az + (bz - az) / len * L / 2); }, fade(f) { m.material.opacity = .9 * f; }, dispose() { C.scene.remove(m); m.geometry.dispose(); m.material.dispose(); } }; }
+function finRun(x1, y1, x2, y2, R, dur, o = {}) { // the black slash: an ink fin sweeps along the ground from (x1,y1) to (x2,y2), a white afterimage trailing, a scar and ink left behind
+  const F = inkFin(R), A = o.ghost ? inkFin(R, 1) : null, sgn = x2 >= x1 ? 1 : -1, sc = scarLine(x1, y1, x2, y2, o.sw ?? .12, dur + (o.scarT ?? .6)); F.g.scale.x = sgn; if (A) A.g.scale.x = sgn;
+  const pos = (g, u) => { const [wx, gy, wz] = WP(x1 + (x2 - x1) * u, y1 + (y2 - y1) * u); g.position.set(wx, gy - R * .02, wz); };
+  let t = 0, inkT = 0; C.list.push(dt => { t += dt; const u = Math.min(1, t / dur), e = 1 - Math.pow(1 - u, 1.25); F.u.uT.value = t; pos(F.g, e); sc.grow(e);
+    if (A) { const ua = Math.max(0, Math.min(1, (t - .06) / dur)); pos(A.g, 1 - Math.pow(1 - ua, 1.25)); A.mat.opacity = .2 * Math.max(0, 1 - u * .8); }
+    inkT += dt; if (u < 1 && inkT > .02) { inkT = 0; const px = x1 + (x2 - x1) * e, py = y1 + (y2 - y1) * e; smoke(px, py, 1, { c: 0x050505, r: R * .05, size: R * .12, up: R * .08, spd: .3, life: .7, h: R * .05 }); shapes(px, py, 2, [0x000000, 0x1a1a1a, 0xffffff], 4, { r: R * .05, h: R * .3, hr: R * .3, spd: 1.2, out: 1, vy: .6, grav: .6, life: .5, size: R * .03 }); }
+    if (u >= 1) { const k = Math.max(0, 1 - (t - dur) / .18); F.u.uA.value = k; F.g.scale.y = 1 + (1 - k) * .15; if (A) A.mat.opacity = .3 * k; }
+    const sk = o.scarT ?? .6; if (t > dur + .18) sc.fade(Math.max(0, 1 - (t - dur - .18) / sk));
+    if (t > dur + .2 + sk) { F.dispose(); A && A.dispose(); sc.dispose(); return false; } return true; }); }
 const VSFS = `varying vec2 vUv; uniform float uOpen, uT, uA, uSeed; ${NOISE2}
 void main(){ float al = vUv.x, ac = (vUv.y - .5) * 2.; float prof = pow(max(0., sin(3.14159 * al)), .35);
   float jag = (n2(vec2(al * 30. + uSeed, uSeed)) - .5) * .35 + (n2(vec2(al * 90., 3.)) - .5) * .15; float w = uOpen * prof * (.75 + .4 * n2(vec2(al * 18. + uSeed * 2., 5.)));
@@ -1547,43 +1574,36 @@ const SPELLS = {
     (o.en || []).slice(0, 40).forEach(([x, y], i) => later(500 + i * 25, () => { beamPillar(x, y, .35, 6, PAL.light.c, .6, { a: .45, k: .8 }); lightBurst(x, y, .6); })); },
 
   // ===== 🌑 KURO =====
-  kuro7: o => { // 宵断ち: a katana cloaked in darkness appears in Kuro's hand-space and throws crescent cuts that slice the air — a black void tears open along each cut. MAX 黒月閃: the blade is drawn slowly from its scabbard in a darkening world, one stroke splits everything along a line, the blade is sheathed — click — and the line bursts, then a black moon
-    const mx = (o.lv || 1) >= 4, at = timeline(), hx = o.hx, hy = o.hy, P = o.pts || [[1, 0, .45]], LEN = o.len || 7, W = o.w || 1.3, PD = PAL.dark, [hwx, hgy, hwz] = WP(hx, hy);
-    const onLine = (lx, ly, ux, uy, len, w) => (o.en || []).filter(([ex, ey]) => { const t = (ex - lx) * ux + (ey - ly) * uy; return t > 0 && t < len && Math.abs((ex - lx) * uy - (ey - ly) * ux) < w / 2 + .3; });
-    const K = katana(mx ? 3.6 : 2.2); K.root.position.set(hwx, hgy + (mx ? 1.4 : 1.1), hwz); darkBurst(hx, hy, mx ? 1.4 : .8); sfx('whoosh', { v: .35, rate: 1.5 });
-    if (!mx) { // each cut: the blade sweeps across, a crescent of darkness flies along the line, the air tears open behind it
+  kuro7: o => { // 宵断ち / 黒月閃 (Yami's 次元斬り, feel only): the katana cuts and a black ink fin — the upper half of a crescent standing out of the ground — sweeps straight from Kuro at the enemy; along its path a pane of glass rises from the ground toward the sky (grayscale through it, window.__glass), then fades. Black / white / gray only.
+    const mx = (o.lv || 1) >= 4, at = timeline(), hx = o.hx, hy = o.hy, P = o.pts || [[1, 0, .45]], LEN = o.len || 7, [hwx, hgy, hwz] = WP(hx, hy);
+    const V = (x, y) => { const [a, b, c] = WP(x, y); return new THREE.Vector3(a, b, c); }, pane = (x1, y1, x2, y2, op) => window.__glass && window.__glass(V(x1, y1), V(x2, y2), op);
+    const K = katana(mx ? 3.6 : 2.2); K.root.position.set(hwx, hgy + (mx ? 1.4 : 1.1), hwz); smoke(hx, hy, 4, { c: 0x080808, r: .6, size: 1, up: .5, life: .6 }); sfx('whoosh', { v: .35, rate: 1.5 });
+    if (!mx) { // each cut: the blade sweeps, a hero-sized ink fin runs at the target, a low pane of glass rises behind it and fades
       const yaw0 = Math.atan2(P[0][1], P[0][0]); K.aim(yaw0 + 1.3); let tk = 0; const tEnd = Math.max(...P.map(p => p[2])) + .5;
-      C.list.push(dt => { tk += dt; K.root.position.y = hgy + 1.1 + Math.sin(tk * 3) * .05; K.glow(.5 + .3 * Math.sin(tk * 8)); if (tk >= tEnd + .3) { K.dispose(); return false; } K.fade(tk > tEnd ? 1 - (tk - tEnd) / .3 : Math.min(1, tk / .15)); return true; });
-      P.forEach(([ux, uy, t], i) => { const yaw = Math.atan2(uy, ux), fl = i % 2;
+      C.list.push(dt => { tk += dt; K.root.position.y = hgy + 1.1 + Math.sin(tk * 3) * .05; K.glow(.3 + .2 * Math.sin(tk * 8)); if (tk >= tEnd + .3) { K.dispose(); return false; } K.fade(tk > tEnd ? 1 - (tk - tEnd) / .3 : Math.min(1, tk / .15)); return true; });
+      P.forEach(([ux, uy, t], i) => { const yaw = Math.atan2(uy, ux), fl = i % 2, x2 = hx + ux * LEN, y2 = hy + uy * LEN;
         at(Math.max(0, t - .18) * 1000, () => K.swing(yaw + (fl ? -1.3 : 1.3), yaw + (fl ? 1.3 : -1.3), .16));
-        at(Math.max(0, t - .05) * 1000, () => { sfx('wb_slice', { v: .6, rate: .8 + i * .08 }); sfx('whoosh', { v: .4, rate: 1.2 }); kick(.35);
-          slash(hx, hy, Math.atan2(uy, ux) * 0 + yawTo(hx, hy, hx + ux, hy + uy), { s: 2.4, h: 1, el: 'dark', c1: 0xe9d5ff, c2: PD.b, c3: PD.d, dur: .3, tilt: .15, flip: fl, core: 0xf3e8ff, core2: PD.b });
-          crescentFly(hx, hy, hx + ux * LEN, hy + uy * LEN, 'dark', { R: W * 1.2, w: W * .14, arc: 2.6, dur: .16, s: 1.5, h: .8, c: 0x14051f, edge: 0xf3e8ff });
-          voidStrip(hx + ux * .6, hy + uy * .6, hx + ux * LEN, hy + uy * LEN, W * .16, .6, { grow: .1 });
-          onLine(hx, hy, ux, uy, LEN, W).slice(0, 10).forEach(([ex, ey]) => { const d = Math.hypot(ex - hx, ey - hy); at(40 + d / LEN * 160, () => { dimCut(ex, ey, 2.4, .32, { w: .45, tilt: (Math.random() - .5) * .2 }); C.tStar(ex, ey, 0xf3e8ff, .5, { h: 1, life: .15 }); shapes(ex, ey, 3, [0xffffff, 0xc77dff], 5, { r: .1, h: 1, hr: .8, spd: 1.5, out: 1, vy: .5, grav: .3, life: .4, size: .22 }); }); }); }); });
+        at(Math.max(0, t - .1) * 1000, () => { sfx('wb_slice', { v: .6, rate: .8 + i * .08 }); sfx('whoosh', { v: .5, rate: 1.1 }); kick(.35);
+          finRun(hx + ux * .3, hy + uy * .3, x2, y2, 4.5, .2, { sw: .1, scarT: .5 });
+          at(60, () => pane(hx + ux * .3, hy + uy * .3, x2, y2, { H: 6, rise: .4, hold: .1, fade: .5 })); }); });
       return; }
-    // ---- MAX 黒月閃 ----
-    const DL = o.dl || 1.8, FIN = o.fin || DL + 1.1, x = o.x, y = o.y, [ux, uy] = P[0], L = LEN, ax = x - ux * L / 2, ay = y - uy * L / 2, bx = x + ux * L / 2, by = y + uy * L / 2, yaw = Math.atan2(uy, ux);
-    dimSky(x, y, 0x07000f, .7, .5, FIN + .6, 1); window.__pull && window.__pull(.3, 500, (FIN + .8) * 1000, 900); SN2() && SN2().duck(FIN + 2);
-    sfx('rock_rumble', { v: .5, rate: .7 }); sfx('exp_charge2', { v: .45, rate: .5, dur: DL }); C.lines && C.lines(DL * 1000, { col: '40,0,60', n: 50 });
+    // ---- MAX 黒月閃: the blade forms out of darkness; one stroke — a black fin bigger than the castle sweeps straight at the enemy, a pane of glass rises slowly from the ground to the sky along its path — click — everything on the line is cut and the glass fades ----
+    const DL = o.dl || 1.8, FIN = o.fin || DL + 1.1, [ux, uy] = P[0], L = LEN, ax = hx + ux * .5, ay = hy + uy * .5, bx = hx + ux * L, by = hy + uy * L, yaw = Math.atan2(uy, ux);
+    dimSky(hx, hy, 0x050505, .6, .5, FIN + .6, 1); window.__pull && window.__pull(.3, 500, (FIN + .8) * 1000, 900); SN2() && SN2().duck(FIN + 2);
+    sfx('rock_rumble', { v: .5, rate: .7 }); sfx('exp_charge2', { v: .45, rate: .5, dur: DL });
     K.aim(yaw + 1.9); K.root.scale.setScalar(.01);
-    let tk = 0; C.list.push(dt => { tk += dt; // draw (slowly), hold, sheathe
-      if (tk < DL) { const u = Math.min(1, tk / (DL - .15)); K.root.scale.setScalar(Math.max(.01, u * u * (3 - 2 * u))); K.glow(.3 + u * 1.2); if (Math.random() < .35) { smoke(hx, hy, 1, { c: 0x12051c, r: 2.2, size: 1, spd: -.6, up: .5, life: .8, h: .2 }); motes(hx, hy, 2, [PD.b, 0x2b0a4a, 0xe9d5ff], { r: 2.4, in: 1, h: .3, hr: 2, spd: 2, up: .4, life: .6, size: .35 }); } }
-      else if (tk > DL + .35 && tk < FIN) { const u = Math.min(1, (tk - DL - .35) / (FIN - DL - .45)); K.glow(1.2 + u); if (Math.random() < .6) smoke(hx, hy, 1, { c: 0x12051c, r: .8, size: 1, spd: .2, up: .3, life: .7, h: 1.2 }); } // held still, darkness gathering
+    let tk = 0; C.list.push(dt => { tk += dt; // the blade forms slowly as darkness gathers into it; a white glint runs along its edge
+      if (tk < DL) { const u = Math.min(1, tk / (DL - .15)); K.root.scale.setScalar(Math.max(.01, u * u * (3 - 2 * u))); K.glow(.2 + u * .6 + (Math.random() < .15 ? .6 : 0)); if (Math.random() < .5) smoke(hx + rnd(-2.4, 2.4), hy + rnd(-2.4, 2.4), 1, { c: 0x050505, r: .3, size: 1.1, spd: -1.2, up: .4, life: .7, h: .3 }); }
+      else if (tk > DL + .35 && tk < FIN) { if (Math.random() < .5) smoke(hx, hy, 1, { c: 0x050505, r: .8, size: 1, spd: .2, up: .3, life: .7, h: 1.2 }); }
       if (tk >= FIN + .4) { K.dispose(); return false; }
       if (tk > FIN - .1) { const f = Math.max(0, 1 - (tk - FIN + .1) / .4); K.fade(f); K.root.scale.setScalar(Math.max(.01, f)); } return true; });
     at((DL - .5) * 1000, () => sfx('sword_shing', { v: .8, rate: .55 }));
-    at(DL * 1000, () => { // the stroke: one cut runs to the end of the map; on every enemy it passes a thin tear in space stands up — and holds
-      K.swing(yaw + 1.9, yaw - 1.9, .14); sfx('wb_slice', { v: 1, rate: .6 }); sfx('exp_beam', { v: .5, rate: 2, dur: .3 }); sfx('whoosh', { v: .9, rate: .6 }); bigHit(1.2); shk(350, .014); kick(1.2);
-      slash(hx, hy, yawTo(hx, hy, hx + ux, hy + uy), { s: 7, h: 1.2, el: 'dark', c1: 0xf3e8ff, c2: PD.b, c3: PD.d, dur: .4, tilt: .1, core: 0xffffff, core2: 0xc77dff });
-      crescentFly(ax, ay, bx, by, 'dark', { R: 4, w: .3, arc: 2.6, dur: .18, s: 1.6, h: 1, c: 0x0a0212, edge: 0xffffff });
-      voidStrip(ax, ay, bx, by, W * .08, FIN - DL + .2, { grow: .08 }); // a hairline crack along the whole cut
-      onLine(ax, ay, ux, uy, L, W).slice(0, 40).forEach(([ex, ey]) => { const along = ((ex - ax) * ux + (ey - ay) * uy) / L; at(along * 180, () => { dimCut(ex, ey, 3.4, FIN - DL - along * .18, { w: .55, tilt: (Math.random() - .5) * .25 }); C.tStar(ex, ey, 0xf3e8ff, .7, { h: 1.4, life: .18 }); }); }); });
+    at(DL * 1000, () => { // the stroke
+      K.swing(yaw + 1.9, yaw - 1.9, .14); window.__hitStop && window.__hitStop(100); sfx('wb_slice', { v: 1, rate: .55 }); sfx('whoosh', { v: 1, rate: .5 }); sfx('rock_spike', { v: .5, rate: .6 }); shk(420, .018); kick(1.3); C.lines && C.lines(450, { col: '255,255,255', n: 60 });
+      finRun(ax, ay, bx, by, 20, .8, { ghost: 1, sw: .35, scarT: FIN - DL + .6 });
+      at(120, () => pane(ax, ay, bx, by, { H: 46, rise: FIN - DL - .1, hold: .25, fade: 1, flashAt: FIN - DL - .12 })); });
     at((FIN - .05) * 1000, () => sfx('tick', { v: 1, rate: .55 })); // click — the blade is home
-    at(FIN * 1000, () => { // …and only now does everything on the line come apart: every tear snaps shut with a flash; a great tear splits the crowd from the ground to the sky
-      sfx('wb_slice', { v: 1, rate: .45 }); sfx('ice_shatter', { v: .45, rate: .7 }); bigHit(1.5); shk(500, .02); kick(1.5); C.lines && C.lines(500, { col: '235,220,255', n: 70 });
-      onLine(ax, ay, ux, uy, L, W).slice(0, 40).forEach(([ex, ey], i) => at(i * 8, () => { C.tStar(ex, ey, 0xffffff, .9, { h: 1.2, life: .2 }); shapes(ex, ey, 4, [0xffffff, 0xc77dff], 5, { r: .1, h: 1.2, hr: 1.4, spd: 2.2, out: 1, vy: .4, grav: .2, life: .5, size: .24 }); }));
-      dimCut(x, y, 22, .75, { w: 1.1, open: .06 }); sfx('exp_beam', { v: .6, rate: .7, dur: .5 }); });
+    at(FIN * 1000, () => { sfx('wb_slice', { v: 1, rate: .4 }); sfx('ice_shatter', { v: .5, rate: .6 }); bigHit(1.3); shk(450, .018); kick(1.4); });
   },
   kuro0: o => { rune(o.hx, o.hy, o.r, 'dark', 1); for (let k = 0; k < 6; k++) { const a0 = k / 6 * 6.28; crescentFly(o.hx, o.hy, o.hx, o.hy, 'dark', { R: .38, w: .3, arc: 5.6, dur: .7, s: 1, spin: 25, h: .7 }); const m = 0; let t = 0; C.list.push(dt => { t += dt; const a = a0 + t * 9, r = Math.min(o.r, t * o.r * 3); motes(o.hx + Math.cos(a) * r, o.hy + Math.sin(a) * r, 1, PAL.dark.b, { r: .05, h: .7, hr: 0, up: 0, spd: .1, life: .3, size: .3, k: .8 }); if (t > .7) { darkBurst(o.hx + Math.cos(a) * r, o.hy + Math.sin(a) * r, .5); return false; } return true; }); } },
   kuro1: o => { const n = o.n || 5; rune(o.hx, o.hy, 1.6, 'dark', 1.2); for (let i = 0; i < n; i++) { const a = i / n * 6.283, x = o.hx + Math.cos(a) * 1.2, y = o.hy + Math.sin(a) * 1.2; later(i * 70, () => { smoke(x, y, 6, { c: 0x2b1640, r: .3, size: .8, up: .8, life: .8 }); motes(x, y, 8, PAL.dark.b, { r: .3, up: 2, spd: 1, life: .6, size: .25, k: .85 }); C.tRing(x, y, PAL.dark.b, .6, { life: .3, k: .9 }); }); } },

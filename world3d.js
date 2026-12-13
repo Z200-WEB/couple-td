@@ -8,7 +8,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { vfxInit, vfx, vfxUpdate, vfxGround } from './vfx3d.js?v=67';
+import { vfxInit, vfx, vfxUpdate, vfxGround } from './vfx3d.js?v=70';
 import * as U from './units3d.js?v=40';
 
 const V = '?v=22';
@@ -16,7 +16,7 @@ const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map();
 const S3 = Math.sqrt(3);
 const EL = 50 * Math.PI / 180, SN = Math.sin(EL), CS = Math.cos(EL);
-let slice = null, SL = null, gtao = null, renderer, scene, camera, composer, bloom, tilt, grade, sun, hemi, lights = [], water = null, holder = null, MAP = null, T = null;
+let slice = null, SL = null, glass = null, GW = [], gtao = null, renderer, scene, camera, composer, bloom, tilt, grade, sun, hemi, lights = [], water = null, holder = null, MAP = null, T = null;
 let lost = false, lastMap = null, lastTheme = null, mountEl = null;
 let atlas = null, matStd = null, matTree = null, quality = 3, slowFrames = 0, lastT = 0, qWin = [], qHold = 0, qLock = /[?&]qlock/.test(location.search), qSlow = 0, qFast = 0, fpsEl = null, uTime = { value: 0 };
 const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
@@ -364,6 +364,21 @@ function init(el) {
         c.rgb = mix(c.rgb, vec3(.02, 0., .05), core * on); c.rgb += (vec3(1., .95, 1.) * rim + vec3(.62, .3, 1.) * glow) * on * (1. + uFlash * 1.5) + vec3(.85, .75, 1.) * uFlash * .22;
         gl_FragColor = vec4(c.rgb, 1.); }` });
   slice.enabled = false; composer.addPass(slice);
+  // 次元斬り v85: a pane of glass stands up along the cut — up to 4 walls; through each pane the world is seen in grayscale, with a jagged top edge (window.__glass)
+  glass = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uO: { value: [0, 1, 2, 3].map(() => new THREE.Vector2()) }, uE1: { value: [0, 1, 2, 3].map(() => new THREE.Vector2(1, 0)) }, uE2: { value: [0, 1, 2, 3].map(() => new THREE.Vector2(0, 1)) }, uAl: { value: [0, 0, 0, 0] }, uN: { value: [10, 10, 10, 10] }, uSd: { value: [0, 1, 2, 3] }, uFx: { value: [0, 0, 0, 0] }, uAsp: { value: 1 } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uO[4], uE1[4], uE2[4]; uniform float uAl[4], uN[4], uSd[4], uFx[4], uAsp; varying vec2 vUv;
+      float h1(float x){ return fract(sin(x * 127.1) * 43758.5453); }
+      void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; vec2 q = vUv * vec2(uAsp, 1.); float L = dot(c, vec3(.3, .59, .11));
+        for (int i = 0; i < 4; i++) { if (uAl[i] <= 0.) continue; vec2 e1 = uE1[i], e2 = uE2[i], r = q - uO[i]; float det = e1.x * e2.y - e1.y * e2.x; if (abs(det) < 1e-7) continue;
+          float s = (r.x * e2.y - r.y * e2.x) / det, v = (e1.x * r.y - e1.y * r.x) / det, l1 = length(e1), l2 = length(e2);
+          float k = s * uN[i] + uSd[i], f = fract(k), tp = 1. - (.03 + .09 * h1(floor(k) + uSd[i])) * (1. - abs(f - .5) * 2.) - .02 * h1(floor(k * 3.) + uSd[i]);
+          float ins = step(0., s) * step(s, 1.) * step(0., v) * step(v, tp);
+          vec3 g = vec3(L * 1.05 + .05); float refl = smoothstep(.985, 1., sin((s * l1 * 9. + v * l2 * 5.) * 3.14159)) * .18;
+          float dS = min(s, 1. - s) * l1, dT = (tp - v) * l2, ln = (1. - smoothstep(.0008, .0026, min(dS, dT))) * step(0., v) * step(v, tp + .002) * step(-.002, s) * step(s, 1.002);
+          c = mix(c, g + refl, ins * uAl[i]); c = mix(c, vec3(1.), ln * uAl[i] * (.55 + .45 * uFx[i])); c += ins * uAl[i] * uFx[i] * .35; }
+        gl_FragColor = vec4(c, 1.); }` });
+  glass.enabled = false; composer.addPass(glass);
   // start at the level this device settled on last time (or ?q=0..3 to force)
   let q0 = isMobile ? 2 : 3; try { const v = localStorage.getItem('ctd-q'); if (v !== null) q0 = +v; } catch (e) {}
   if (isMobile) q0 = Math.min(q0, 2); const qm = location.search.match(/[?&]q=(\d)/); if (qm) q0 = +qm[1];
@@ -397,6 +412,8 @@ window.__slice = (A, B, o = {}) => { // A, B: world points on the cut; o: off (s
   const pa = new THREE.Vector2(a.x * .5 + .5, a.y * .5 + .5), pb = new THREE.Vector2(b.x * .5 + .5, b.y * .5 + .5), t = new THREE.Vector2((pb.x - pa.x) * asp, pb.y - pa.y); if (t.lengthSq() < 1e-8) t.set(0, 1); t.normalize();
   SL = { t0: performance.now(), rev: o.rev ?? .12, open: o.open ?? .15, hold: o.hold ?? .5, close: o.close ?? .08, off: (o.off ?? .03) * (o.flip ? -1 : 1), w: o.w ?? .006 };
   slice.uniforms.uP.value.copy(pa.clone().lerp(pb, .5)); slice.uniforms.uT.value.copy(t); slice.uniforms.uAsp.value = asp; slice.uniforms.uW.value = SL.w; slice.enabled = true; };
+window.__glass = (A, B, o = {}) => { // A, B: world points on the ground at the two ends of the cut; o: H (world height), rise, hold, fade (s), flashAt (s, edge flash)
+  if (!glass) return; if (GW.length >= 4) GW.shift(); GW.push({ A: A.clone(), B: B.clone(), H: o.H ?? 6, rise: o.rise ?? .4, hold: o.hold ?? .2, fade: o.fade ?? .5, fl: o.flashAt ?? -1, sd: Math.random() * 50, t0: performance.now() }); glass.enabled = true; };
 window.__pull = (k = .3, a = 300, h = 1000, o = 500) => { PULL = { k, a, h, o, t0: performance.now() }; };
 function pullK() { if (!PULL) return 1; const t = performance.now() - PULL.t0, { k, a, h, o } = PULL; if (t >= a + h + o) { PULL = null; return 1; } const s = x => x * x * (3 - 2 * x), e = t < a ? s(t / a) : t < a + h ? 1 : s(1 - (t - a - h) / o); return 1 / (1 + k * e); }
 function punchK() { return punchK0() * pullK(); }
@@ -429,6 +446,12 @@ function render(view, dt) {
   if (SL) { const t = (performance.now() - SL.t0) / 1000, U = slice.uniforms, e = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3), T1 = SL.rev, T2 = T1 + SL.open, T3 = T2 + SL.hold, T4 = T3 + SL.close;
     U.uRev.value = -1.5 + 3.5 * e(t / T1); U.uLine.value = t < T4 ? 1 : Math.max(0, 1 - (t - T4) / .25); U.uOff.value = t < T1 ? 0 : t < T2 ? SL.off * e((t - T1) / SL.open) : t < T3 ? SL.off : t < T4 ? SL.off * (1 - e((t - T3) / SL.close)) : 0;
     U.uFlash.value = t < T1 + .06 ? .6 : t > T3 && t < T4 + .15 ? 1 - Math.abs(t - T4) / .15 : 0; if (t > T4 + .3) { SL = null; slice.enabled = false; } }
+  if (GW.length) { const U = glass.uniforms, asp = (renderer.domElement.width || 1) / (renderer.domElement.height || 1), sc = v => { const p = v.clone().project(camera); return new THREE.Vector2((p.x * .5 + .5) * asp, p.y * .5 + .5); }, now = performance.now();
+    GW = GW.filter(w => (now - w.t0) / 1000 < w.rise + w.hold + w.fade); U.uAsp.value = asp;
+    for (let i = 0; i < 4; i++) { const w = GW[i]; if (!w) { U.uAl.value[i] = 0; continue; } const t = (now - w.t0) / 1000, r = Math.min(1, t / w.rise), h = w.H * (1 - Math.pow(1 - r, 2.2)) + .01;
+      const a = sc(w.A), b = sc(w.B), c = sc(w.A.clone().add(new THREE.Vector3(0, h, 0))); U.uO.value[i].copy(a); U.uE1.value[i].copy(b.clone().sub(a)); U.uE2.value[i].copy(c.clone().sub(a));
+      U.uAl.value[i] = t < w.rise + w.hold ? Math.min(1, t / .06) : Math.max(0, 1 - (t - w.rise - w.hold) / w.fade); U.uN.value[i] = Math.max(2, b.distanceTo(a) / .035); U.uSd.value[i] = w.sd; U.uFx.value[i] = w.fl >= 0 && t >= w.fl ? Math.max(0, 1 - (t - w.fl) / .25) : 0; }
+    if (!GW.length) glass.enabled = false; }
   composer.render();
   // adaptive quality
   if (lastT) {

@@ -629,7 +629,7 @@ function castSpell(p, slot, aim) {
       if (so.lv < 4) { const bx = tg.x - h.x, by = tg.y - h.y, L = Math.hypot(bx, by) || 1, a0 = Math.atan2(by, bx); f.pts = []; f.len = sp.len; f.w = sp.w;
         for (let i = 0; i < sp.c; i++) { const a = a0 + (i - (sp.c - 1) / 2) * .3, ux = Math.cos(a), uy = Math.sin(a), t = sp.dl + i * .22; S.pend.push({ t: S.time + t, line: [h.x, h.y, ux, uy, sp.len, sp.w], x: h.x, y: h.y, r: 0, d: sp.d * m, slow: .5, kb: .3, p }); f.pts.push([r2(ux), r2(uy), r2(t)]); } break; }
       const ls = enemiesNear(h, 12); let cx = h.x + 6, cy = h.y, bn = -1; /* stay on screen */ for (const e of ls) { const n = ls.filter(o => Math.hypot(o.x - e.x, o.y - e.y) < 3).length; if (n > bn) { bn = n; cx = e.x; cy = e.y; } }
-      const tl = (Math.random() - .5) * .45, ux = Math.sin(tl), uy = Math.cos(tl); const lx = cx - ux * sp.len / 2, ly = cy - uy * sp.len / 2, line = [lx, ly, ux, uy, sp.len, sp.w]; // 次元斬り: one near-vertical cut down the whole screen through the thickest crowd
+      const dx = cx - h.x, dy = cy - h.y, dd = Math.hypot(dx, dy) || 1, ux = dx / dd, uy = dy / dd, line = [h.x, h.y, ux, uy, sp.len, sp.w]; /* straight from Kuro at the densest crowd */ // 次元斬り: one near-vertical cut down the whole screen through the thickest crowd
       S.pend.push({ t: S.time + sp.dl, line, x: cx, y: cy, r: 0, d: sp.d * m * .12, stun: sp.sh + .5, p });                 // the stroke: everything on the line freezes, already cut
       S.pend.push({ t: S.time + sp.dl + sp.sh, line, x: cx, y: cy, r: 0, d: sp.d * m, kb: .8, p });                       // sheathe — the cut lands
       f.x = r2(cx); f.y = r2(cy); f.len = sp.len; f.w = sp.w; f.pts = [[r2(ux), r2(uy)]]; f.fin = r2(sp.dl + sp.sh); break; }
