@@ -8,7 +8,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { vfxInit, vfx, vfxUpdate, vfxGround } from './vfx3d.js?v=73';
+import { vfxInit, vfx, vfxUpdate, vfxGround } from './vfx3d.js?v=75';
 import * as U from './units3d.js?v=40';
 
 const V = '?v=22';
@@ -364,22 +364,19 @@ function init(el) {
         c.rgb = mix(c.rgb, vec3(.02, 0., .05), core * on); c.rgb += (vec3(1., .95, 1.) * rim + vec3(.62, .3, 1.) * glow) * on * (1. + uFlash * 1.5) + vec3(.85, .75, 1.) * uFlash * .22;
         gl_FragColor = vec4(c.rgb, 1.); }` });
   slice.enabled = false; composer.addPass(slice);
-  // 次元斬り v87: thin blade-cut lines standing up from the ground (up to 12): space beside each line is cut and slid a little, grayscale in a thin band, white core / black rims; an impact frame turns the area around them black & white (window.__cuts)
-  glass = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uP: { value: Array.from({ length: 12 }, () => new THREE.Vector2()) }, uU: { value: Array.from({ length: 12 }, () => new THREE.Vector2(0, .01)) }, uK: { value: new Array(12).fill(0) }, uSd: { value: new Array(12).fill(0) }, uOff: { value: 0 }, uImp: { value: 0 }, uFx: { value: 0 }, uW: { value: .006 }, uAsp: { value: 1 } },
+  // 次元斬り v90 (from the Yami clip): along the slash path a band of space opens — inside it the world is slid sideways and colour-inverted, its two edges are straight with thin spikes, the area around it goes gray; up to 3 bands; uMono = whole-screen gray flash at the stroke (window.__band / window.__mono)
+  glass = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uA: { value: [0, 1, 2].map(() => new THREE.Vector2()) }, uB: { value: [0, 1, 2].map(() => new THREE.Vector2(1, 0)) }, uW: { value: [.05, .05, .05] }, uK: { value: [0, 0, 0] }, uSd: { value: [0, 1, 2] }, uSl: { value: [.03, .03, .03] }, uMono: { value: 0 }, uAsp: { value: 1 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uP[12], uU[12]; uniform float uK[12], uSd[12], uOff, uImp, uFx, uW, uAsp; varying vec2 vUv;
-      void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; vec2 q = vUv * vec2(uAsp, 1.); float imp = 0.;
-        for (int i = 0; i < 12; i++) { if (uK[i] <= 0.) continue; float H = length(uU[i]); if (H < 1e-4) continue; vec2 un = uU[i] / H, nn = vec2(-un.y, un.x), r = q - uP[i];
-          float al = dot(r, un), t = al / H, pr = dot(r, nn); if (t < -.02 || t > 1.) continue; float k = uK[i];
-          pr += (abs(fract(al * 55. + uSd[i]) - .5) - .25) * .006 * (1. - t * .5); // a slightly jagged, cracked line
-          float tp = 1. - pow(clamp(t, 0., 1.), 3.), w = uW * (.4 + .6 * tp) * (1. + uFx * 1.5), ad = abs(pr), band = .032 * tp;
-          imp = max(imp, (1. - smoothstep(.05, .12, ad)) * step(0., t) * k);
-          if (ad < band) { float fall = 1. - ad / band; vec2 o = nn * sign(pr) * uOff * k * fall * tp; o.x /= uAsp; vec3 cs = texture2D(tDiffuse, clamp(vUv - o, 0., 1.)).rgb; float L = dot(cs, vec3(.3, .59, .11));
-            c = mix(c, mix(cs, vec3(L * 1.1 + .04), .9), k * (.55 + .45 * fall)); }
-          float rim = 1. - smoothstep(w, w + .0014, ad), core = 1. - smoothstep(w * .35, w * .35 + .0009, ad);
-          c = mix(c, vec3(0.), (rim - core) * k * .95); c = mix(c, vec3(1.2), core * k); }
-        if (uImp > 0.) { float L = dot(c, vec3(.3, .59, .11)); vec3 bw = vec3(smoothstep(.28, .34, L)); c = mix(c, bw, uImp * imp); }
-        gl_FragColor = vec4(c, 1.); }` });
+    fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uA[3], uB[3]; uniform float uW[3], uK[3], uSd[3], uSl[3], uMono, uAsp; varying vec2 vUv;
+      float h1(float x){ return fract(sin(x * 127.1) * 43758.5453); }
+      float spike(float al, float sd, float w){ float k = al * 34. + sd, i = floor(k), f = fract(k), hh = h1(i + sd * 3.); float tall = hh > .72 ? 1.6 : (hh > .45 ? .55 : .18); float pk = .3 + .4 * h1(i * 1.7 + sd); return w * tall * max(0., 1. - abs(f - pk) / .14); }
+      void main(){ vec3 c0 = texture2D(tDiffuse, vUv).rgb, c = c0; vec2 q = vUv * vec2(uAsp, 1.); float gray = 0.;
+        for (int i = 0; i < 3; i++) { if (uK[i] <= 0.) continue; vec2 d = uB[i] - uA[i]; float L = length(d); if (L < 1e-4) continue; vec2 dn = d / L, nn = vec2(-dn.y, dn.x), r = q - uA[i];
+          float al = dot(r, dn), pr = dot(r, nn), t = al / L; if (t < 0. || t > 1.) continue; float w = uW[i] * uK[i];
+          float eU = w + spike(al, uSd[i], uW[i] * .9) * uK[i], eD = w + spike(al, uSd[i] + 7.3, uW[i] * .9) * uK[i], e = pr > 0. ? eU : eD;
+          if (abs(pr) < e) { vec2 o = (dn * uSl[i] + nn * uSl[i] * .25) * uK[i]; o.x /= uAsp; vec3 cs = texture2D(tDiffuse, fract(vUv - o)).rgb; float li = 1. - dot(cs, vec3(.3, .59, .11)); c = clamp(vec3(.18, .78, .86) * (.35 + li * 1.25) + vec3(.9, 1., 1.) * smoothstep(.75, 1., li) * .35, 0., 1.); /* the clip's cyan: luminance inverted, tinted */ float ln = 1. - smoothstep(0., .0025, e - abs(pr)); c = mix(c, vec3(.04), ln * .8); }
+          else gray = max(gray, (1. - smoothstep(e, e + uW[i] * 2.6, abs(pr))) * uK[i]); }
+        float Lm = dot(c, vec3(.3, .59, .11)); c = mix(c, vec3(Lm * 1.05), max(gray * .85, uMono)); gl_FragColor = vec4(c, 1.); }` });
   glass.enabled = false; composer.addPass(glass);
   // start at the level this device settled on last time (or ?q=0..3 to force)
   let q0 = isMobile ? 2 : 3; try { const v = localStorage.getItem('ctd-q'); if (v !== null) q0 = +v; } catch (e) {}
@@ -414,8 +411,10 @@ window.__slice = (A, B, o = {}) => { // A, B: world points on the cut; o: off (s
   const pa = new THREE.Vector2(a.x * .5 + .5, a.y * .5 + .5), pb = new THREE.Vector2(b.x * .5 + .5, b.y * .5 + .5), t = new THREE.Vector2((pb.x - pa.x) * asp, pb.y - pa.y); if (t.lengthSq() < 1e-8) t.set(0, 1); t.normalize();
   SL = { t0: performance.now(), rev: o.rev ?? .12, open: o.open ?? .15, hold: o.hold ?? .5, close: o.close ?? .08, off: (o.off ?? .03) * (o.flip ? -1 : 1), w: o.w ?? .006 };
   slice.uniforms.uP.value.copy(pa.clone().lerp(pb, .5)); slice.uniforms.uT.value.copy(t); slice.uniforms.uAsp.value = asp; slice.uniforms.uW.value = SL.w; slice.enabled = true; };
-window.__cuts = (pts, o = {}) => { // pts: [[worldVec3 ground point, start delay s], …] (≤12); o: H (world), rise, hold (s, after each line's start), fade, off (slide), impactAt (s from now; 0 = none)
-  if (!glass) return; const now = performance.now(); GW = pts.slice(0, 12).map(([p, d], i) => ({ p: p.clone(), d, sd: Math.random() * 9 })); GC = { t0: now, H: o.H ?? 6, rise: o.rise ?? .4, hold: o.hold ?? .3, fade: o.fade ?? .4, off: o.off ?? .006, imp: o.impactAt ?? 0, end: Math.max(...GW.map(w => w.d)) + (o.rise ?? .4) + (o.hold ?? .3) + (o.fade ?? .4) }; glass.enabled = true; };
+window.__band = (A, B, o = {}) => { // A, B: world points at the ends of the slash path (lift them to body height); o: w (screen-height half-width), delay, open, hold, close (s), slide
+  if (!glass) return; if (GW.length >= 3) GW.shift(); GW.push({ A: A.clone(), B: B.clone(), w: o.w ?? .05, d: o.delay ?? 0, op: o.open ?? .1, hold: o.hold ?? .4, cl: o.close ?? .08, sl: o.slide ?? .03, sd: Math.random() * 40, t0: performance.now() }); glass.enabled = true; };
+window.__bandClose = () => { const now = performance.now(); for (const w of GW) { const t = (now - w.t0) / 1000; if (t < w.d + w.op + w.hold) w.hold = Math.max(0, t - w.d - w.op); } };
+window.__mono = (ms = 180) => { GC = { t0: performance.now(), ms }; if (glass) glass.enabled = true; };
 window.__pull = (k = .3, a = 300, h = 1000, o = 500) => { PULL = { k, a, h, o, t0: performance.now() }; };
 function pullK() { if (!PULL) return 1; const t = performance.now() - PULL.t0, { k, a, h, o } = PULL; if (t >= a + h + o) { PULL = null; return 1; } const s = x => x * x * (3 - 2 * x), e = t < a ? s(t / a) : t < a + h ? 1 : s(1 - (t - a - h) / o); return 1 / (1 + k * e); }
 function punchK() { return punchK0() * pullK(); }
@@ -448,13 +447,13 @@ function render(view, dt) {
   if (SL) { const t = (performance.now() - SL.t0) / 1000, U = slice.uniforms, e = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3), T1 = SL.rev, T2 = T1 + SL.open, T3 = T2 + SL.hold, T4 = T3 + SL.close;
     U.uRev.value = -1.5 + 3.5 * e(t / T1); U.uLine.value = t < T4 ? 1 : Math.max(0, 1 - (t - T4) / .25); U.uOff.value = t < T1 ? 0 : t < T2 ? SL.off * e((t - T1) / SL.open) : t < T3 ? SL.off : t < T4 ? SL.off * (1 - e((t - T3) / SL.close)) : 0;
     U.uFlash.value = t < T1 + .06 ? .6 : t > T3 && t < T4 + .15 ? 1 - Math.abs(t - T4) / .15 : 0; if (t > T4 + .3) { SL = null; slice.enabled = false; } }
-  if (GC) { const U = glass.uniforms, asp = (renderer.domElement.width || 1) / (renderer.domElement.height || 1), t = (performance.now() - GC.t0) / 1000, sc = v => { const p = v.clone().project(camera); return new THREE.Vector2((p.x * .5 + .5) * asp, p.y * .5 + .5); };
-    U.uAsp.value = asp; const ti = GC.imp > 0 ? t - GC.imp : -1; U.uImp.value = ti >= 0 && ti < .26 ? 1 : 0; U.uFx.value = ti >= 0 ? Math.max(0, 1 - ti / .3) : 0; U.uOff.value = GC.off * (ti >= 0 ? Math.max(0, 1 - ti / .06) : 1);
-    for (let i = 0; i < 12; i++) { const w = GW[i]; if (!w) { U.uK.value[i] = 0; continue; } const lt = t - w.d; if (lt < 0) { U.uK.value[i] = 0; continue; }
-      const r = Math.min(1, lt / GC.rise), h = GC.H * (1 - Math.pow(1 - r, 2.4)) + .01, a = sc(w.p), b = sc(w.p.clone().add(new THREE.Vector3(0, h, 0)));
-      U.uP.value[i].copy(a); U.uU.value[i].copy(b.sub(a)); U.uSd.value[i] = w.sd; const fs = GC.imp > 0 ? GC.imp + .22 : w.d + GC.rise + GC.hold;
-      U.uK.value[i] = Math.min(1, lt / .05) * (t < fs ? 1 : Math.max(0, 1 - (t - fs) / GC.fade)); }
-    if (t > (GC.imp > 0 ? Math.max(GC.end, GC.imp + .22 + GC.fade) : GC.end) + .05) { GC = null; GW = []; glass.enabled = false; } }
+  if (glass && glass.enabled) { const U = glass.uniforms, asp = (renderer.domElement.width || 1) / (renderer.domElement.height || 1), now = performance.now(), sc = v => { const p = v.clone().project(camera); return new THREE.Vector2((p.x * .5 + .5) * asp, p.y * .5 + .5); };
+    U.uAsp.value = asp; U.uMono.value = GC ? Math.max(0, 1 - (now - GC.t0) / GC.ms) : 0; if (GC && now - GC.t0 > GC.ms) GC = null;
+    GW = GW.filter(w => (now - w.t0) / 1000 < w.d + w.op + w.hold + w.cl);
+    for (let i = 0; i < 3; i++) { const w = GW[i]; if (!w) { U.uK.value[i] = 0; continue; } const t = (now - w.t0) / 1000 - w.d, e1 = w.op + w.hold;
+      U.uK.value[i] = t < 0 ? 0 : t < w.op ? 1 - Math.pow(1 - t / w.op, 3) : t < e1 ? 1 : Math.max(0, 1 - (t - e1) / w.cl);
+      U.uA.value[i].copy(sc(w.A)); U.uB.value[i].copy(sc(w.B)); U.uW.value[i] = w.w; U.uSd.value[i] = w.sd; U.uSl.value[i] = w.sl; }
+    if (!GW.length && !GC) glass.enabled = false; }
   composer.render();
   // adaptive quality
   if (lastT) {
