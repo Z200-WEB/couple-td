@@ -629,7 +629,7 @@ function castSpell(p, slot, aim) {
       if (so.lv < 4) { const bx = tg.x - h.x, by = tg.y - h.y, L = Math.hypot(bx, by) || 1, a0 = Math.atan2(by, bx); f.pts = []; f.len = sp.len; f.w = sp.w;
         for (let i = 0; i < sp.c; i++) { const a = a0 + (i - (sp.c - 1) / 2) * .3, ux = Math.cos(a), uy = Math.sin(a), t = sp.dl + i * .22; S.pend.push({ t: S.time + t, line: [h.x, h.y, ux, uy, sp.len, sp.w], x: h.x, y: h.y, r: 0, d: sp.d * m, slow: .5, kb: .3, p }); f.pts.push([r2(ux), r2(uy), r2(t)]); } break; }
       const ls = enemiesNear(h, 20); let cx = h.x + 6, cy = h.y, bn = -1; for (const e of ls) { const n = ls.filter(o => Math.hypot(o.x - e.x, o.y - e.y) < 3).length; if (n > bn) { bn = n; cx = e.x; cy = e.y; } }
-      let ux = cx - h.x, uy = cy - h.y, L = Math.hypot(ux, uy); if (L < .5) { ux = 1; uy = 0; L = 1; } ux /= L; uy /= L; const lx = cx - ux * sp.len / 2, ly = cy - uy * sp.len / 2, line = [lx, ly, ux, uy, sp.len, sp.w];
+      const tl = (Math.random() - .5) * .45, ux = Math.sin(tl), uy = Math.cos(tl); const lx = cx - ux * sp.len / 2, ly = cy - uy * sp.len / 2, line = [lx, ly, ux, uy, sp.len, sp.w]; // 次元斬り: one near-vertical cut down the whole screen through the thickest crowd
       S.pend.push({ t: S.time + sp.dl, line, x: cx, y: cy, r: 0, d: sp.d * m * .12, stun: sp.sh + .5, p });                 // the stroke: everything on the line freezes, already cut
       S.pend.push({ t: S.time + sp.dl + sp.sh, line, x: cx, y: cy, r: 0, d: sp.d * m, kb: .8, p });                       // sheathe — the cut lands
       S.pend.push({ t: S.time + sp.dl + sp.sh + .3, x: cx, y: cy, r: 5, d: sp.moon * m, stun: .8, kb: 1.5, p });           // the black moon

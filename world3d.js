@@ -8,7 +8,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { vfxInit, vfx, vfxUpdate, vfxGround } from './vfx3d.js?v=64';
+import { vfxInit, vfx, vfxUpdate, vfxGround } from './vfx3d.js?v=65';
 import * as U from './units3d.js?v=40';
 
 const V = '?v=22';
@@ -16,7 +16,7 @@ const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map();
 const S3 = Math.sqrt(3);
 const EL = 50 * Math.PI / 180, SN = Math.sin(EL), CS = Math.cos(EL);
-let gtao = null, renderer, scene, camera, composer, bloom, tilt, grade, sun, hemi, lights = [], water = null, holder = null, MAP = null, T = null;
+let slice = null, SL = null, gtao = null, renderer, scene, camera, composer, bloom, tilt, grade, sun, hemi, lights = [], water = null, holder = null, MAP = null, T = null;
 let lost = false, lastMap = null, lastTheme = null, mountEl = null;
 let atlas = null, matStd = null, matTree = null, quality = 3, slowFrames = 0, lastT = 0, qWin = [], qHold = 0, qLock = /[?&]qlock/.test(location.search), qSlow = 0, qFast = 0, fpsEl = null, uTime = { value: 0 };
 const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
@@ -354,6 +354,16 @@ function init(el) {
       void main(){ vec4 c = texture2D(tDiffuse, vUv); vec3 g = c.rgb * uTint; float l = dot(g, vec3(.299,.587,.114)); g = mix(vec3(l), g, 1.12); g = (g - .5) * 1.05 + .5;
         float v = 1. - smoothstep(.35, .95, length((vUv - .5) * vec2(1.1, 1.))); g *= mix(.78, 1., v); gl_FragColor = vec4(g, 1.); }` });
   composer.addPass(grade);
+  // 次元斬り: the whole picture is cut along a line and the two halves slide apart, then snap back (window.__slice)
+  slice = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uP: { value: new THREE.Vector2(.5, .5) }, uT: { value: new THREE.Vector2(0, 1) }, uAsp: { value: 1 }, uOff: { value: 0 }, uLine: { value: 0 }, uW: { value: .006 }, uRev: { value: 2 }, uFlash: { value: 0 } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uP, uT; uniform float uAsp, uOff, uLine, uW, uRev, uFlash; varying vec2 vUv;
+      void main(){ vec2 q = (vUv - uP) * vec2(uAsp, 1.); vec2 n = vec2(-uT.y, uT.x); float d = dot(q, n), al = dot(q, uT), s = d < 0. ? -1. : 1.;
+        vec2 sh = uT * uOff * s; sh.x /= uAsp; vec4 c = texture2D(tDiffuse, clamp(vUv - sh, 0., 1.));
+        float on = step(al, uRev) * uLine, ad = abs(d), core = 1. - smoothstep(uW * .5, uW * .5 + .0015, ad), rim = exp(-pow((ad - uW * .55) / .0022, 2.)), glow = exp(-ad * 45.) * .4;
+        c.rgb = mix(c.rgb, vec3(.02, 0., .05), core * on); c.rgb += (vec3(1., .95, 1.) * rim + vec3(.62, .3, 1.) * glow) * on * (1. + uFlash * 1.5) + vec3(.85, .75, 1.) * uFlash * .22;
+        gl_FragColor = vec4(c.rgb, 1.); }` });
+  slice.enabled = false; composer.addPass(slice);
   // start at the level this device settled on last time (or ?q=0..3 to force)
   let q0 = isMobile ? 2 : 3; try { const v = localStorage.getItem('ctd-q'); if (v !== null) q0 = +v; } catch (e) {}
   if (isMobile) q0 = Math.min(q0, 2); const qm = location.search.match(/[?&]q=(\d)/); if (qm) q0 = +qm[1];
@@ -382,6 +392,11 @@ function impactInit(el, cv) {
   window.__lines = (ms = 600, o = {}) => { LINES = { t0: performance.now(), ms, n: o.n || 46, col: o.col || '255,255,255', a: o.a ?? .85 }; LCV.style.display = 'block'; };
 }
 let PULL = null; // cinematic camera pull-back for ultimates: ease out, hold, ease back
+window.__slice = (A, B, o = {}) => { // A, B: world points on the cut; o: off (slide, screen height units), w (line width), rev/open/hold/close (s), flip
+  if (!slice || !camera) return; const a = A.clone().project(camera), b = B.clone().project(camera), asp = (renderer.domElement.width || 1) / (renderer.domElement.height || 1);
+  const pa = new THREE.Vector2(a.x * .5 + .5, a.y * .5 + .5), pb = new THREE.Vector2(b.x * .5 + .5, b.y * .5 + .5), t = new THREE.Vector2((pb.x - pa.x) * asp, pb.y - pa.y); if (t.lengthSq() < 1e-8) t.set(0, 1); t.normalize();
+  SL = { t0: performance.now(), rev: o.rev ?? .12, open: o.open ?? .15, hold: o.hold ?? .5, close: o.close ?? .08, off: (o.off ?? .03) * (o.flip ? -1 : 1), w: o.w ?? .006 };
+  slice.uniforms.uP.value.copy(pa.clone().lerp(pb, .5)); slice.uniforms.uT.value.copy(t); slice.uniforms.uAsp.value = asp; slice.uniforms.uW.value = SL.w; slice.enabled = true; };
 window.__pull = (k = .3, a = 300, h = 1000, o = 500) => { PULL = { k, a, h, o, t0: performance.now() }; };
 function pullK() { if (!PULL) return 1; const t = performance.now() - PULL.t0, { k, a, h, o } = PULL; if (t >= a + h + o) { PULL = null; return 1; } const s = x => x * x * (3 - 2 * x), e = t < a ? s(t / a) : t < a + h ? 1 : s(1 - (t - a - h) / o); return 1 / (1 + k * e); }
 function punchK() { return punchK0() * pullK(); }
@@ -411,6 +426,9 @@ function render(view, dt) {
   for (const l of lights) { if (l.intensity > 0) { const k = Math.max(0, (l.userData.until - now) / l.userData.dur); l.intensity = l.userData.max * k * k; if (k <= 0) l.intensity = 0; } }
   tilt.uniforms.uAmt.value = Math.min(1, Math.max(0, (hw - 3) / 5));
   vfxUpdate(Math.min(dt, .05), view); updateBirds(uTime.value);
+  if (SL) { const t = (performance.now() - SL.t0) / 1000, U = slice.uniforms, e = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3), T1 = SL.rev, T2 = T1 + SL.open, T3 = T2 + SL.hold, T4 = T3 + SL.close;
+    U.uRev.value = -1.5 + 3.5 * e(t / T1); U.uLine.value = t < T4 ? 1 : Math.max(0, 1 - (t - T4) / .25); U.uOff.value = t < T1 ? 0 : t < T2 ? SL.off * e((t - T1) / SL.open) : t < T3 ? SL.off : t < T4 ? SL.off * (1 - e((t - T3) / SL.close)) : 0;
+    U.uFlash.value = t < T1 + .06 ? .6 : t > T3 && t < T4 + .15 ? 1 - Math.abs(t - T4) / .15 : 0; if (t > T4 + .3) { SL = null; slice.enabled = false; } }
   composer.render();
   // adaptive quality
   if (lastT) {
