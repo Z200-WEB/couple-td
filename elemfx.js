@@ -658,14 +658,17 @@ function smokeWall(x1, y1, x2, y2, H) { // 🌑 the slash's afterimage left behi
   m.renderOrder = 19; C.scene.add(m); return { m, u, dispose() { C.scene.remove(m); g.dispose(); m.material.dispose(); } }; }
 function finRun(x1, y1, x2, y2, R, dur, o = {}) { // the black slash: an ink fin sweeps along the ground from (x1,y1) to (x2,y2), a white afterimage trailing, a scar and ink left behind
   const SW = o.wall ? smokeWall(x1, y1, x2, y2, R * .95) : null, WH = o.wallHold ?? .3, WF = o.wallFade ?? .6;
+  const EN = o.echo || 0, EC = []; // 残像: gray afterimages of the fin left standing along the path, faint near Kuro, brighter toward the front
+  const echoAt = k => { const f = (k + 1) / (EN + 1), G = inkFin(R, 1); G.g.scale.x = x2 >= x1 ? 1 : -1; G.mat.color.setHex(0xc8c8c8); const op = .16 + .34 * f; G.mat.opacity = op; const [wx, gy, wz] = WP(x1 + (x2 - x1) * f, y1 + (y2 - y1) * f); G.g.position.set(wx, gy - R * .02, wz); G.m.renderOrder = 18; EC.push({ G, op, f, x: x1 + (x2 - x1) * f, y: y1 + (y2 - y1) * f, gone: 0 }); };
+  const echoBurst = () => EC.forEach((c, i) => { if (c.gone) return; c.gone = 1; c.t0 = t + i * .012; shapes(c.x, c.y, 7, [0xffffff, 0xbdbdbd, 0x8a8a8a], 3, { r: R * .35, h: R * .45, hr: R * .45, spd: 2.2, out: 1, vy: 1.6, grav: -.25, life: .8, size: R * .035 }); });
   const F = inkFin(R), A = o.ghost ? inkFin(R, 1) : null, sgn = x2 >= x1 ? 1 : -1, sc = scarLine(x1, y1, x2, y2, o.sw ?? .12, dur + (o.scarT ?? .6)); F.g.scale.x = sgn; if (A) A.g.scale.x = sgn;
   const pos = (g, u) => { const [wx, gy, wz] = WP(x1 + (x2 - x1) * u, y1 + (y2 - y1) * u); g.position.set(wx, gy - R * .02, wz); };
-  let t = 0, inkT = 0; C.list.push(dt => { t += dt; const u = Math.min(1, t / dur), e = 1 - Math.pow(1 - u, 1.25); F.u.uT.value = t; pos(F.g, e); sc.grow(e); if (SW) { SW.u.uT.value = t; SW.u.uHead.value = e + .02; const tf = t - dur - WH; SW.u.uTail.value = tf < 0 ? -.2 : -.2 + 1.3 * Math.min(1, tf / WF); if (o.wallEnd !== undefined && t > o.wallEnd) SW.u.uA.value = Math.max(0, 1 - (t - o.wallEnd) / .25); }
+  let t = 0, inkT = 0; C.list.push(dt => { t += dt; const u = Math.min(1, t / dur), e = 1 - Math.pow(1 - u, 1.25); F.u.uT.value = t; pos(F.g, e); sc.grow(e); while (EC.length < EN && e >= (EC.length + 1) / (EN + 1)) echoAt(EC.length); for (const c of EC) { if (c.gone) { const k = Math.max(0, 1 - (t - c.t0) / .18); c.G.mat.opacity = c.op * k; c.G.g.scale.y = 1 + (1 - k) * .25; } else if (o.echoEnd === undefined && t > dur + (o.echoHold ?? .25)) echoBurst(); else c.G.mat.opacity = c.op * (.85 + .15 * Math.sin(t * 9 + c.f * 7)); } if (o.echoEnd !== undefined && t > o.echoEnd) echoBurst(); if (SW) { SW.u.uT.value = t; SW.u.uHead.value = e + .02; const tf = t - dur - WH; SW.u.uTail.value = tf < 0 ? -.2 : -.2 + 1.3 * Math.min(1, tf / WF); if (o.wallEnd !== undefined && t > o.wallEnd) SW.u.uA.value = Math.max(0, 1 - (t - o.wallEnd) / .25); }
     if (A) { const ua = Math.max(0, Math.min(1, (t - .06) / dur)); pos(A.g, 1 - Math.pow(1 - ua, 1.25)); A.mat.opacity = .2 * Math.max(0, 1 - u * .8); }
     inkT += dt; if (u < 1 && inkT > .02) { inkT = 0; const px = x1 + (x2 - x1) * e, py = y1 + (y2 - y1) * e; smoke(px, py, 1, { c: 0x050505, r: R * .05, size: R * .12, up: R * .08, spd: .3, life: .7, h: R * .05 }); shapes(px, py, 2, [0x000000, 0x1a1a1a, 0xffffff], 4, { r: R * .05, h: R * .3, hr: R * .3, spd: 1.2, out: 1, vy: .6, grav: .6, life: .5, size: R * .03 }); }
     if (u >= 1) { const k = Math.max(0, 1 - (t - dur) / .18); F.u.uA.value = k; F.g.scale.y = 1 + (1 - k) * .15; if (A) A.mat.opacity = .3 * k; }
     const sk = o.scarT ?? .6; if (t > dur + .18) sc.fade(Math.max(0, 1 - (t - dur - .18) / sk));
-    if (t > dur + .2 + Math.max(sk, SW ? WH + WF : 0)) { F.dispose(); A && A.dispose(); sc.dispose(); SW && SW.dispose(); return false; } return true; }); }
+    if (t > dur + .2 + Math.max(sk, SW ? WH + WF : 0, EN ? (o.echoEnd ?? dur + (o.echoHold ?? .25)) - dur + .3 : 0)) { F.dispose(); A && A.dispose(); sc.dispose(); SW && SW.dispose(); EC.forEach(c => c.G.dispose()); return false; } return true; }); }
 const VSFS = `varying vec2 vUv; uniform float uOpen, uT, uA, uSeed; ${NOISE2}
 void main(){ float al = vUv.x, ac = (vUv.y - .5) * 2.; float prof = pow(max(0., sin(3.14159 * al)), .35);
   float jag = (n2(vec2(al * 30. + uSeed, uSeed)) - .5) * .35 + (n2(vec2(al * 90., 3.)) - .5) * .15; float w = uOpen * prof * (.75 + .4 * n2(vec2(al * 18. + uSeed * 2., 5.)));
@@ -1608,7 +1611,7 @@ const SPELLS = {
       P.forEach(([ux, uy, t], i) => { const yaw = Math.atan2(uy, ux), fl = i % 2, x1 = hx + ux * .3, y1 = hy + uy * .3, x2 = hx + ux * LEN, y2 = hy + uy * LEN;
         at(Math.max(0, t - .18) * 1000, () => K.swing(yaw + (fl ? -1.3 : 1.3), yaw + (fl ? 1.3 : -1.3), .16));
         at(Math.max(0, t - .1) * 1000, () => { sfx('wb_slice', { v: .6, rate: .8 + i * .08 }); sfx('whoosh', { v: .5, rate: 1.1 }); kick(.35);
-          finRun(x1, y1, x2, y2, 4.5, .2, { sw: .1, scarT: .5, wall: 1, wallHold: .12, wallFade: .5 }); }); });
+          finRun(x1, y1, x2, y2, 4.5, .2, { sw: .1, scarT: .5, echo: 3, echoHold: .25 }); at(450, () => sfx('ice_shatter', { v: .25, rate: 1.6 })); }); });
       return; }
     // ---- MAX 黒月閃 ----
     const DL = o.dl || 1.8, FIN = o.fin || DL + 1.8, [ux, uy] = P[0], L = LEN, ax = hx + ux * .5, ay = hy + uy * .5, bx = hx + ux * L, by = hy + uy * L, yaw = Math.atan2(uy, ux);
@@ -1627,10 +1630,10 @@ const SPELLS = {
     at((DL - .5) * 1000, () => sfx('sword_shing', { v: .8, rate: .55 }));
     at(DL * 1000, () => { // ② the stroke: the fin sweeps and leaves a thin black line …
       K.swing(yaw + 1.9, yaw - 1.9, .14); window.__hitStop && window.__hitStop(100); sfx('wb_slice', { v: 1, rate: .55 }); sfx('whoosh', { v: 1, rate: .5 }); sfx('rock_spike', { v: .5, rate: .6 }); shk(420, .018); kick(1.3); C.lines && C.lines(450, { col: '255,255,255', n: 60 });
-      // ③ the slash leaves its gray afterimage behind as a smoke wall along the path; it dissolves from the back toward the front like ink in water, and what is left goes with the sheathe
-      finRun(ax, ay, bx, by, 20, .8, { sw: .3, scarT: FIN - DL + .4, wall: 1, wallHold: .15, wallFade: FIN - DL - .8, wallEnd: FIN - DL }); });
+      // ③ 残像: the slash leaves 6 gray afterimages standing along its path (faint near Kuro, brighter toward the front); on the sheathe they all burst into gray dust at once
+      finRun(ax, ay, bx, by, 20, .8, { sw: .3, scarT: FIN - DL + .4, echo: 6, echoEnd: FIN - DL }); });
     at((FIN - .3) * 1000, () => sfx('tsuba', { v: 1 })); // 鍔鳴り — the blade slides home
-    at(FIN * 1000, () => { sfx('sword_hit', { v: 1, rate: .55 }); sfx('rock_boom', { v: .5, rate: .8 }); window.__hitStop && window.__hitStop(120); bigHit(1.4); shk(500, .02); kick(1.5); });
+    at(FIN * 1000, () => { sfx('ice_shatter', { v: .6, rate: .8 }); sfx('sword_hit', { v: 1, rate: .55 }); sfx('rock_boom', { v: .5, rate: .8 }); window.__hitStop && window.__hitStop(120); bigHit(1.4); shk(500, .02); kick(1.5); });
   },
   kuro0: o => { rune(o.hx, o.hy, o.r, 'dark', 1); for (let k = 0; k < 6; k++) { const a0 = k / 6 * 6.28; crescentFly(o.hx, o.hy, o.hx, o.hy, 'dark', { R: .38, w: .3, arc: 5.6, dur: .7, s: 1, spin: 25, h: .7 }); const m = 0; let t = 0; C.list.push(dt => { t += dt; const a = a0 + t * 9, r = Math.min(o.r, t * o.r * 3); motes(o.hx + Math.cos(a) * r, o.hy + Math.sin(a) * r, 1, PAL.dark.b, { r: .05, h: .7, hr: 0, up: 0, spd: .1, life: .3, size: .3, k: .8 }); if (t > .7) { darkBurst(o.hx + Math.cos(a) * r, o.hy + Math.sin(a) * r, .5); return false; } return true; }); } },
   kuro1: o => { const n = o.n || 5; rune(o.hx, o.hy, 1.6, 'dark', 1.2); for (let i = 0; i < n; i++) { const a = i / n * 6.283, x = o.hx + Math.cos(a) * 1.2, y = o.hy + Math.sin(a) * 1.2; later(i * 70, () => { smoke(x, y, 6, { c: 0x2b1640, r: .3, size: .8, up: .8, life: .8 }); motes(x, y, 8, PAL.dark.b, { r: .3, up: 2, spd: 1, life: .6, size: .25, k: .85 }); C.tRing(x, y, PAL.dark.b, .6, { life: .3, k: .9 }); }); } },
