@@ -85,6 +85,10 @@ function SFXGEN(SR = 22050, seed = 7, raw = false) {
     x = add(x, T(sec, t => { ph += 2 * Math.PI * (55 + 25 * Math.min(t / .8, 1)) / SR; return (Math.sin(ph) + .4 * Math.sin(ph * 2.01)) * Math.min(t / .5, 1) * Math.exp(-Math.max(t - .9, 0) / .4); }), .6); save('rift_open', verb(x, 1.6, .35, 5000)); }
   { const sec = 1.4, n = noise(sec); let x = mul(sweepBP(n, u => 400 + 2600 * u, .5, 1.6), t => Math.pow(Math.min(t / 1.1, 1), 2) * Math.exp(-Math.max(t - 1.1, 0) / .08));
     at(x, T(.3, t => Math.sin(2 * Math.PI * 90 * t) * Math.exp(-t / .06)), 1.1, .9); at(x, tink(4200, .08), 1.1, .4); save('rift_close', verb(x, 1.2, .3, 6000)); }
+  // 鍔鳴り (tsuba): the katana slides home — a soft scrape, then a crisp double metal "kachin" with a short ring and a low knock
+  { const x = Z(1.1); at(x, mul(sweepBP(noise(.3), u => 1600 + 3000 * u, .4, 1.2), t => Math.sin(Math.PI * Math.min(t / .3, 1)) * .55), 0, .45);
+    at(x, env(bp(noise(.02), 2500, 9000), t => Math.exp(-t / .002)), .3, .9); at(x, tink(2900, .03), .3, .7); at(x, ring(1320, .7, .14), .3, .75); at(x, tink(4700, .02), .318, .45); at(x, env(bp(noise(.02), 3000, 9000), t => Math.exp(-t / .0015)), .318, .6);
+    at(x, T(.2, t => Math.sin(2 * Math.PI * 140 * t) * Math.exp(-t / .03)), .3, .5); save('tsuba', verb(x, 1, .22, 7500)); }
   // liquid-gold gate: a drop into molten metal — a falling blip, a bubble, a shimmering ring
   { const x = Z(1.4); let ph = 0; at(x, T(.18, t => { ph += 2 * Math.PI * (1400 * Math.exp(-t * 22) + 300) / SR; return Math.sin(ph) * Math.exp(-t / .05); }), 0, 1);
     at(x, T(.12, t => Math.sin(2 * Math.PI * (500 + 900 * t / .12) * t) * Math.exp(-t / .04)), .03, .5); at(x, add(bell(1318, 1.2, .8, [[1, 1], [2.01, .4], [3.4, .2]]), bell(1976, 1.2, .6, [[1, 1], [2, .3]]), .5), .02, .35);
