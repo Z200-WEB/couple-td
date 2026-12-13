@@ -711,7 +711,7 @@ const SPELLS = {
   // ===== 🔥 SHINO =====
   shino5: o => { // EXPLOSION (Lv1-3 grow, Lv4 = full Megumin-style blast): crimson circles stack up in the sky, a lance of light drops through them, BOOM
     const lv = Math.min(4, o.lv || 4), R = o.r || 4.4, x = o.x, y = o.y, mx = lv >= 4;
-    const NC = [0, 2, 3, 4, 7][lv], T = [0, .7, .85, 1.0, 3.8][lv], S = mx ? 1.15 : .55 + lv * .12; // circles · charge time (s) · fx scale
+    const NC = [0, 2, 3, 4, 7][lv], T = [0, .7, .85, 1.0, 3.8][lv], S = mx ? 2 : .55 + lv * .12; // circles · charge time (s) · fx scale
     const RED = [0xff0a2a, 0xff1a1a, 0xff2a10, 0xff2a3a, 0xff0a3a, 0xff3a1a, 0xff6a7a];
     const SN = typeof Snd !== 'undefined' ? Snd : null, snd = (n, o) => SN && SN.sfx(n, o);
     if (SN) { SN.duck(T + (mx ? 3 : 1.2)); if (mx) snd('exp_charge2', { v: .75 }); }
@@ -720,7 +720,7 @@ const SPELLS = {
     const SIZES = [[1, .34], [1, .34, .62], [1, .34, .55, .78], [1, .3, .46, .82, .62, .2, .92]][lv - 1];
     for (let i = 0; i < NC; i++) {
       // ULT: a tower of circles rising from the bottom up, one every 0.5s (the older ones dim a little when the next appears); lower levels: nested circles
-      const u = NC > 1 ? i / (NC - 1) : 0, st = mx ? i * .5 : T * .78 * i / NC, h = mx ? i * 1.55 : 2.2 + i * .22, rr = mx ? R * .34 * (1 - u * .5) : R * .58 * SIZES[i];
+      const u = NC > 1 ? i / (NC - 1) : 0, st = mx ? i * .5 : T * .78 * i / NC, h = mx ? i * 2.6 : 2.2 + i * .22, rr = mx ? R * .34 * (1 - u * .5) : R * .58 * SIZES[i];
       later(st * 1000, () => { magicCircle(x, y, rr, h, T - st + .08, RED[i % RED.length], (i % 2 ? -1 : 1) * (.9 + i * .25), { glow: mx ? .25 : .15, expand: 1, disc: mx });
         motes(x, y, mx ? 10 : 5, [0xff3355, 0xff8a8a], { r: rr * 1.6, h, hr: .15, in: 1, spd: 2, up: 0, life: .45, size: .2 }); if (mx) shk(120, .002); });
     }
@@ -740,7 +740,7 @@ const SPELLS = {
       for (let k = 0; k < L; k++) later(k * 60, () => flames(x, y, Math.round((mx ? 30 : 10 + lv * 4)), { r: R * (.22 + k * .1), h: .3 + k * .45, hr: 1, size: (mx ? 1.9 : 1 + lv * .2) - k * .12, up: mx ? 2.8 : 1.8, spr: (mx ? 2.6 : 1.4) + k * .4, life: mx ? 1.2 : .8, c1: 0xff2a1a, c2: k % 2 ? 0xff5a1a : 0xff3a3a }));
       // 3) mushroom: stem + rising cap (bigger levels only)
       if (lv >= 2) {
-        const H = mx ? 8 : 2.5 + lv;
+        const H = mx ? 14 : 2.5 + lv;
         shell(x, y, R * (mx ? .24 : .16), H, { cone: 1, base: .1, dur: mx ? 1.7 : 1, in: .04, out: .5, scroll: [0, 3.5], ns: [3, 2.5], spin: 1.5, c1: 0xffd6c0, c2: 0xff4a1a, c3: 0xc2141f, grow: u => [1 + u * .5, .3 + .7 * (1 - Math.pow(1 - u, 2)), 1 + u * .5] });
         let ct = 0; const cd = mx ? 1.5 : .8; C.list.push(dt => { ct += dt; const u = Math.min(1, ct / cd), hh = 1.2 + (H - 1.5) * (1 - Math.pow(1 - u, 2)), rr = R * (mx ? .3 + .45 * u : .2 + .25 * u);
           flames(x, y, mx ? 4 : 2, { r: rr, h: hh, hr: .8, size: mx ? 1.7 : 1, up: .4, spr: 1.2, life: .9, c1: 0xff3a1a, c2: 0xff7a2a }); if (u > .35) smoke(x, y, 1, { c: 0x3a1a18, r: rr, h: hh + .5, size: mx ? 2 : 1.2, up: .6, spd: .6, life: mx ? 2 : 1.2 }); return u < 1; });
@@ -750,9 +750,9 @@ const SPELLS = {
       // 3b) ULT splash: a tall crimson fire cylinder bursts up and widens from the centre out to the edge of the blast
       if (mx) {
         const ease = u => 1 - Math.pow(1 - u, 2.4);
-        shell(x, y, R, 18, { base: .12, dur: 1.5, in: .02, out: .55, spin: 1.8, scroll: [.25, -2.6], ns: [9, 2.6], c1: 0xffd6c8, c2: 0xff3a2a, c3: 0xc0101e, grow: u => [.08 + .92 * ease(u), .35 + .65 * Math.min(1, u * 3), .08 + .92 * ease(u)] });
-        later(90, () => shell(x, y, R * 1.06, 12.6, { base: .2, dur: 1.6, in: .02, out: .5, spin: -1.4, scroll: [-.2, -2], ns: [7, 2], c1: 0xff6a5a, c2: 0xd0141f, c3: 0x6a0a12, grow: u => [.08 + .92 * ease(u), .3 + .7 * Math.min(1, u * 2.5), .08 + .92 * ease(u)] }));
-        for (let k = 0; k < 10; k++) later(k * 90, () => { const rr = R * (.15 + .85 * ease(k / 10)); for (let j = 0; j < 8; j++) { const a = j / 8 * 2 * PI + k; flames(x + Math.cos(a) * rr, y + Math.sin(a) * rr, 2, { r: .3, size: 1.1, up: 2.2, life: .7, c1: 0xff2a1a, c2: 0xff5a2a }); } });
+        shell(x, y, R, 30, { base: .12, dur: 1.5, in: .02, out: .55, spin: 1.8, scroll: [.25, -2.6], ns: [9, 2.6], c1: 0xffd6c8, c2: 0xff3a2a, c3: 0xc0101e, grow: u => [.08 + .92 * ease(u), .35 + .65 * Math.min(1, u * 3), .08 + .92 * ease(u)] });
+        later(90, () => shell(x, y, R * 1.06, 21, { base: .2, dur: 1.6, in: .02, out: .5, spin: -1.4, scroll: [-.2, -2], ns: [7, 2], c1: 0xff6a5a, c2: 0xd0141f, c3: 0x6a0a12, grow: u => [.08 + .92 * ease(u), .3 + .7 * Math.min(1, u * 2.5), .08 + .92 * ease(u)] }));
+        for (let k = 0; k < 10; k++) later(k * 90, () => { const rr = R * (.15 + .85 * ease(k / 10)); for (let j = 0; j < 8; j++) { const a = j / 8 * 2 * PI + k; flames(x + Math.cos(a) * rr, y + Math.sin(a) * rr, 3, { r: .5, size: 1.8, up: 3.4, life: .7, c1: 0xff2a1a, c2: 0xff5a2a }); } });
       }
       // 4) shockwaves
       shock(x, y, R * (mx ? 1.1 : 1), { dur: mx ? .5 : .35, c1: 0xffffff, c2: 0xff8a7a, c3: 0xd9221f });
