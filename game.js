@@ -538,7 +538,7 @@ function bhScan(h, ux, uy, L0, dl, sh, ui) { // 🌑 黒月 reactions: walk the 
 }
 function bhReact(q) { // the game side of the reactions (damage); the visuals are played by the 黒月 VFX itself so they also show outside waves
   const hit = (r, d, o = {}) => { const ne = enemiesNear(q, r); for (const e of ne) { hurt(e, d, { spell: 1, hero: q.p }); affect(e, o); } return ne; }, me1 = q.p === me;
-  if (q.yy) { const z = S.zones.find(o => o.zid === q.yy); if (z) z.until = S.time; knock(q, hit(q.rr, q.dd, { stun: .8 }), 3); if (me1) toast('☯ 陰陽！'); }
+  if (q.yy) { const z = S.zones.find(o => o.zid === q.yy); if (z) z.until = S.time; if (me1) toast('相殺…'); } // v97 (user): light × dark cancel out — both spells just vanish, no damage
   else if (q.grav || q.shat) { const i = (S.mts || []).findIndex(o => o.id === (q.grav || q.shat)); if (i >= 0) { S.mts.splice(i, 1); relink(); }
     if (q.grav) { S.zones.push({ x: q.x, y: q.y, r: 8, until: S.time + 1.3, dps: 80 * q.m, pull: 1, ps: 5, p: q.p, inv: 1 }); S.pend.push({ t: S.time + 1.3, x: q.x, y: q.y, r: 6.5, d: q.dd, stun: 1, kb: 4, p: q.p }); if (me1) toast('⛰️ 重力崩壊！'); }
     else { knock(q, hit(7, q.dd, { stun: .8, slow: .6 }), 3); if (me1) toast('🪷 砕氷！'); } }
@@ -653,7 +653,7 @@ function castSpell(p, slot, aim) {
       { const ui = e => 1 - Math.pow(1 - e, 1 / 1.25), N = 10, L0 = sp.len - 1.2, B = bhScan(h, ux, uy, L0, sp.dl, sp.sh, ui), fy = B.stop ? B.stop.e : 2, fe = B.fire && B.fire.e < fy ? B.fire.e : 2, D = sp.d * m; f.rx = []; // v96 reactions: the orb's path is checked against everything it can touch (☯ 陰陽 / ⛰️ 重力崩壊 / 🪷 砕氷 / 🌪️ 黒嵐 / 🔥 黒炎)
         if (fe < 2) { const q = B.fire, rest = (Math.min(1, fy) - q.e) * L0; S.pend.push({ t: S.time + q.t, bfire: 1, x: q.x, y: q.y, ux, uy, len: rest, dps: 130 * m, p, r: 0, d: 0 }); f.rx.push({ k: 'fire', t: r2(q.t), x: r2(q.x), y: r2(q.y) }); }
         if (B.stop) { const q = B.stop, R = { k: q.k, t: r2(q.t), x: r2(q.x), y: r2(q.y) };
-          if (q.k === 'yy') { const big = q.z.lb === 2; S.pend.push({ t: S.time + q.t, yy: q.z.zid, x: q.x, y: q.y, rr: big ? 9 : 6.5, dd: D * (big ? 2 : 1.5), big, p, r: 0, d: 0 }); Object.assign(R, { r: big ? 9 : 6.5, big: big ? 1 : 0, bx: r2(q.z.x), by: r2(q.z.y) }); }
+          if (q.k === 'yy') { const big = q.z.lb === 2; S.pend.push({ t: S.time + q.t, yy: q.z.zid, x: q.x, y: q.y, p, r: 0, d: 0 }); Object.assign(R, { r: big ? 9 : 6.5, big: big ? 1 : 0, bx: r2(q.z.x), by: r2(q.z.y) }); }
           else if (q.k === 'grav') { S.pend.push({ t: S.time + q.t, grav: q.mt.id, x: q.x, y: q.y, dd: D * 2, m, p, r: 0, d: 0 }); Object.assign(R, { id: q.mt.id, mx: r2(q.mt.x), my: r2(q.mt.y) }); }
           else if (q.k === 'ice') { S.pend.push({ t: S.time + q.t, shat: q.mt.id, x: q.x, y: q.y, dd: D * 1.6, p, r: 0, d: 0 }); Object.assign(R, { id: q.mt.id, mx: r2(q.mt.x), my: r2(q.mt.y) }); }
           else if (q.k === 'storm') { const z = q.z, rem = Math.max(2.5, z.until - (S.time + q.t)); S.pend.push({ t: S.time + q.t, bst: z.id, x: q.zx, y: q.zy, dd: D, p, r: 0, d: 0 }); Object.assign(R, { x: r2(q.zx), y: r2(q.zy), tid: z.id, vx: r2(z.vx || 0), vy: r2(z.vy || 0), r: r2(z.r * 1.8), dur: r2(rem * 2 + 2) }); }
