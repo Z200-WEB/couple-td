@@ -1774,7 +1774,7 @@ class Main extends Phaser.Scene {
     if (!v || v.k !== k) {
       if (v) v.c.destroy();
       const M = MF.heroes[k], spr = this.add.sprite(0, 0, 'h_' + k).setOrigin(M.origin[0], M.origin[1]).setScale(HSC);
-      const ring = this.add.image(0, 0, 'fx_circle_03').setScale(.28, .12).setTint(i === me ? 0xff7aa8 : 0x9b7bff).setAlpha(.9);
+      const ring = this.add.image(0, 0, 'fx_circle_03').setScale(.28, .12).setTint(i === me ? 0xff7aa8 : 0x9b7bff).setAlpha(.9).setVisible(false); // v94: the spinning ring under every hero is hidden (user)
       const tag = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '12px', fontStyle: '900', color: '#fff', stroke: '#2b2238', strokeThickness: 4, resolution: 3 }).setOrigin(.5, 1);
       const c = this.add.container(0, 0, [ring, spr, tag]);
       v = this.heroSpr[i] = { k, c, spr, ring, tag }; tag.y = -M.fh * HSC * M.origin[1] + 8;
