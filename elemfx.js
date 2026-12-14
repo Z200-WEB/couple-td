@@ -687,6 +687,14 @@ function riftBlack(x1, y1, x2, y2, w) { // 🌑 a black rift torn open along the
   const m = new THREE.Mesh(new THREE.PlaneGeometry(len, w), new THREE.ShaderMaterial({ uniforms: u, vertexShader: UVVS, fragmentShader: RIFTBFS, transparent: true, depthWrite: false, toneMapped: false }));
   m.rotation.order = 'YXZ'; m.rotation.set(-PI / 2, -Math.atan2(bz - az, bx - ax), 0); m.position.set((ax + bx) / 2, (ag + bg) / 2, (az + bz) / 2); m.renderOrder = 9; C.scene.add(m);
   return { m, u, dispose() { C.scene.remove(m); m.geometry.dispose(); m.material.dispose(); } }; }
+const ORBVS = 'varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); vP = position; gl_Position = projectionMatrix * viewMatrix * w; }';
+const ORBFS = `varying vec3 vN; varying vec3 vV; varying vec3 vP; uniform float uT, uA; ${NOISE2}
+void main(){ float fr = 1. - abs(dot(vN, vV)); float sw = n2(vec2(atan(vP.z, vP.x) * 2. + uT * 2.5, vP.y * 3. - uT * 1.5));
+  vec3 col = vec3(.01) + vec3(.06) * sw; col = mix(col, vec3(1.2), smoothstep(.55, .92, fr + sw * .12)); gl_FragColor = vec4(col, uA); }`;
+function blackOrb(R) { // 🌑 the compressed darkness: a black sphere with a white rim and a slowly turning swirl, plus a thin white ring
+  const u = { uT: { value: 0 }, uA: { value: 1 } }, g = new THREE.Group(), s = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), new THREE.ShaderMaterial({ uniforms: u, vertexShader: ORBVS, fragmentShader: ORBFS, transparent: true, toneMapped: false }));
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.32, .025, 6, 64), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8, toneMapped: false })); ring.rotation.x = CAMX; g.add(s, ring); s.renderOrder = 23; ring.renderOrder = 24; g.scale.setScalar(.01); C.scene.add(g);
+  return { g, s, ring, u, R, dispose() { C.scene.remove(g); s.geometry.dispose(); s.material.dispose(); ring.geometry.dispose(); ring.material.dispose(); } }; }
 function finRun(x1, y1, x2, y2, R, dur, o = {}) { // the black slash: an ink fin sweeps along the ground from (x1,y1) to (x2,y2), a white afterimage trailing, a scar and ink left behind
   const SW = o.wall ? smokeWall(x1, y1, x2, y2, R * .95) : null, WH = o.wallHold ?? .3, WF = o.wallFade ?? .6;
   const BL = o.bolt ? blackBolts(x1, y1, x2, y2, R * .75, o.bolt) : null, BH = o.boltHold ?? .4, BF = o.boltFade ?? .4; let zt = 0;
@@ -1653,35 +1661,29 @@ const SPELLS = {
         at(Math.max(0, t - .1) * 1000, () => { sfx('wb_slice', { v: .6, rate: .8 + i * .08 }); sfx('whoosh', { v: .5, rate: 1.1 }); kick(.35);
           finRun(x1, y1, x2, y2, 4.5, .4, { sw: .1, scarT: .5, bolt: 4, boltHold: .25, boltFade: .25 }); }); });
       return; }
-    // ---- MAX 黒月閃 (v90): the black aura gathered over Kuro is the blade — it leans back, then falls like a great tree along the line to the end of the field (damage); black lightning spills out of it at random; a black rift is left along the line, crackles for 2 s, then BOOM (damage) and black flames ----
-    const DL = o.dl || 1.8, FIN = o.fin || DL + .95, BOOM = o.boom || FIN + 2, SL = FIN - DL, [ux, uy] = P[0], L = LEN, ax = hx + ux * .5, ay = hy + uy * .5, bx = hx + ux * L, by = hy + uy * L, yaw = Math.atan2(uy, ux), sg = bx >= ax ? 1 : -1;
-    dimSky(hx, hy, 0x050505, .6, .5, BOOM + .8, 1); window.__pull && window.__pull(.3, 500, (BOOM + 1) * 1000, 900); SN2() && SN2().duck(BOOM + 1.5);
+    // ---- MAX 黒月閃 (v91): the black aura pillar gathers over Kuro, then spirals down into a black orb in front of him; it compresses, and is fired straight at the crowd (any direction) — slow and heavy, to the end of the field; black lightning spills off it; every piece of the line is hit as it passes; no explosion ----
+    const DL = o.dl || 1.8, FIN = o.fin || DL + 1.6, TR = FIN - DL, [ux, uy] = P[0], L = LEN, yaw = Math.atan2(uy, ux), RB = 2.6, H0 = 2.6;
+    const sx = hx + ux * 1.6, sy = hy + uy * 1.6, exx = hx + ux * L, eyy = hy + uy * L, op = (x, y) => { const [a, b, c] = WP(x, y, H0); return new THREE.Vector3(a, b, c); };
+    dimSky(hx, hy, 0x050505, .6, .5, FIN + .6, 1); window.__pull && window.__pull(.3, 500, (FIN + .8) * 1000, 900); SN2() && SN2().duck(FIN + 1.2);
     sfx('rock_rumble', { v: .5, rate: .7 }); sfx('exp_charge2', { v: .45, rate: .5, dur: DL });
     K.aim(yaw + 1.9); K.root.scale.setScalar(.01);
-    const [ex, eg, ez] = WP(bx, by), PLW = Math.max(10, Math.abs(ex - hwx) + 2), PH = 60, PL = darkPillar(hx, hy, PH, 18); let pk = 0, zt = 0;
-    const zapFrom = () => { PL.m.updateMatrixWorld(true); const src = PL.m.localToWorld(new THREE.Vector3(rnd(-4, 4), rnd(.15, .95) * PH, 0)), dst = src.clone().add(new THREE.Vector3(rnd(-6, 6), rnd(-5, 5), rnd(-4, 4))); zapBolt(src, dst, 1.3); if (Math.random() < .5) sfx('rift_crack', { v: .2, rate: 1.4 + Math.random() * .6 }); };
-    C.list.push(dt => { pk += dt; PL.u.uT.value = pk;
-      if (pk < DL - .45) { const u = Math.min(1, pk / .7); PL.m.scale.y = Math.max(.01, 1 - Math.pow(1 - u, 3)); PL.u.uA.value = Math.min(1, pk / .3); }
-      else if (pk < DL) { const u = (pk - DL + .45) / .45; PL.m.rotation.z = sg * .16 * Math.sin(u * PI / 2); if (Math.random() < .7) smoke(hx + rnd(-5, 5), hy + rnd(-5, 5), 1, { c: 0x050505, r: .3, size: 1.4, spd: -2.2, up: .8, life: .5, h: rnd(1, 6) }); } // ① lean back, the darkness is pulled in
-      else if (pk < FIN) { const u = (pk - DL) / SL, e = Math.pow(u, 2.3); PL.m.rotation.z = sg * .16 - sg * (PI / 2 + .16) * e; PL.m.scale.y = 1 + (PLW / PH - 1) * e; PL.m.scale.x = 1 - .5 * e; } // ② it falls — slow, then faster and faster
-      else { const f = Math.max(0, 1 - (pk - FIN) / .6); PL.m.rotation.z = -sg * PI / 2; PL.u.uA.value = f; if (f <= 0) { PL.dispose(); return false; } }
-      zt -= dt; if (pk > DL - .45 && pk < FIN + .4 && zt <= 0) { zt = .06 + Math.random() * .09; zapFrom(); } return true; });
+    const PL = darkPillar(hx, hy, 60, 18), OB = blackOrb(RB); OB.g.position.copy(op(sx, sy)); let pk = 0, zt = 0, mt = 0; const G0 = DL - .75; // G0: the pillar starts pouring into the orb
+    const zapOrb = (k = 1) => { const n = new THREE.Vector3(rnd(-1, 1), rnd(-.6, 1), rnd(-1, 1)).normalize(), a = OB.g.position.clone().add(n.clone().multiplyScalar(OB.g.scale.x * .95)); zapBolt(a, a.clone().add(n.multiplyScalar(rnd(2.5, 6) * k)).add(new THREE.Vector3(0, rnd(-1, 1), 0)), 1.1); if (Math.random() < .5) sfx('rift_crack', { v: .2, rate: 1.4 + Math.random() * .6 }); };
+    C.list.push(dt => { pk += dt; PL.u.uT.value = pk; OB.u.uT.value = pk; OB.ring.rotation.z += dt * 2.2;
+      if (pk < G0) { const u = Math.min(1, pk / .7); PL.m.scale.y = Math.max(.01, 1 - Math.pow(1 - u, 3)); PL.u.uA.value = Math.min(1, pk / .3); }
+      else if (pk < DL - .18) { const u = (pk - G0) / (DL - .18 - G0); PL.m.scale.y = Math.max(.01, 1 - u); PL.m.scale.x = 1 - .7 * u; PL.u.uA.value = 1 - u * .3; OB.g.scale.setScalar(Math.max(.01, RB * Math.pow(u, .7)));
+        mt -= dt; if (mt <= 0) { mt = .02; const a = Math.random() * 6.28, r = rnd(2.5, 6); smoke(sx + Math.cos(a) * r, sy + Math.sin(a) * r, 1, { c: 0x050505, r: .2, size: 1.2, spd: -3, up: .2, life: .45, h: rnd(.5, 5) }); } } // ① the pillar pours down, swirling, into the orb
+      else if (pk < DL) { const u = (pk - DL + .18) / .18; PL.u.uA.value = 0; OB.g.scale.setScalar(RB * (1 - .45 * Math.sin(u * PI / 2))); } // ② it compresses — a breath of silence
+      else if (pk < FIN) { const u = Math.min(1, (pk - DL) / TR), e = 1 - Math.pow(1 - u, 1.25), x = sx + (exx - sx) * e, y = sy + (eyy - sy) * e; OB.g.position.copy(op(x, y)); OB.g.scale.setScalar(RB * (pk - DL < .12 ? .55 + .6 * (pk - DL) / .12 : 1.15 + .05 * Math.sin(pk * 30)));
+        mt -= dt; if (mt <= 0) { mt = .025; smoke(x, y, 2, { c: 0x050505, r: RB * .4, size: 1.6, up: .6, spd: 1.4, life: .7, h: H0 }); if (Math.random() < .5) shapes(x, y, 2, [0xffffff, 0x9a9a9a, 0x000000], 3, { r: RB * .5, h: H0, hr: RB * .5, spd: 3, out: 1, vy: .8, grav: .6, life: .45, size: .16 }); } } // ③ fired: slow and heavy, black smoke and sparks behind
+      else { const f = Math.max(0, 1 - (pk - FIN) / .25); OB.g.scale.setScalar(Math.max(.01, RB * 1.15 * f)); OB.u.uA.value = f; if (f <= 0) { OB.dispose(); PL.dispose(); return false; } } // ④ it fades out at the end of the field (no explosion)
+      zt -= dt; if (pk > G0 && pk < FIN && zt <= 0) { zt = .07 + Math.random() * .08; zapOrb(pk > DL ? 1.2 : .8); } return true; });
     let tk = 0; C.list.push(dt => { tk += dt;
       if (tk < DL) { const u = Math.min(1, tk / (DL - .15)); K.root.scale.setScalar(Math.max(.01, u * u * (3 - 2 * u))); K.glow(.2 + u * .6 + (Math.random() < .15 ? .6 : 0)); }
-      if (tk >= FIN + .5) { K.dispose(); return false; } if (tk > FIN) { const f = Math.max(0, 1 - (tk - FIN) / .5); K.fade(f); K.root.scale.setScalar(Math.max(.01, f)); } return true; });
-    at(DL * 1000, () => { K.swing(yaw + 1.9, yaw - 1.9, SL * .8); sfx('whoosh', { v: 1, rate: .35 }); sfx('wind_roar', { v: .5, rate: .6 }); });
-    // ③ it lands: the whole line is struck, a black rift is torn open along it
-    const RF = riftBlack(ax, ay, bx, by, 2.2); RF.m.visible = false;
-    at(FIN * 1000, () => { window.__hitStop && window.__hitStop(140); sfx('rock_boom', { v: 1, rate: .7 }); sfx('wb_slice', { v: .8, rate: .45 }); bigHit(1.4); shk(600, .022); kick(1.6); C.lines && C.lines(450, { col: '255,255,255', n: 60 });
-      for (let i = 0; i < 14; i++) { const f = i / 13, x = ax + (bx - ax) * f, y = ay + (by - ay) * f; smoke(x, y, 3, { c: 0x050505, r: 1, size: 2, up: 1.2, spd: 2, life: .8 }); }
-      RF.m.visible = true; let rt = 0; C.list.push(dt => { rt += dt; RF.u.uT.value = rt; const T = BOOM - FIN; RF.u.uOpen.value = Math.min(1, rt / .25) * (rt < T ? 1 : Math.max(0, 1 - (rt - T) / .35)); RF.u.uFl.value = rt >= T ? Math.max(0, 1 - (rt - T) / .3) : 0;
-        if (rt < T && Math.random() < .25) { const f = Math.random(), x = ax + (bx - ax) * f, y = ay + (by - ay) * f, [wx, gy, wz] = WP(x, y, .1), a = new THREE.Vector3(wx, gy, wz); zapBolt(a, a.clone().add(new THREE.Vector3(rnd(-1.5, 1.5), rnd(1, 4), rnd(-1.5, 1.5))), .7); }
-        if (rt > T + .4) { RF.dispose(); return false; } return true; }); });
-    at((FIN + .3) * 1000, () => sfx('rift_open', { v: .6, rate: .7 }));
-    // ④ BOOM: the rift explodes from Kuro's end to the far end, then black flames burn along the line for a moment
-    at(BOOM * 1000, () => { window.__hitStop && window.__hitStop(120); sfx('exp_boom', { v: 1, rate: .65 }); sfx('rock_boom', { v: .8, rate: .55 }); bigHit(1.6); shk(700, .026); kick(1.8);
-      for (let i = 0; i < 16; i++) { const f = i / 15, x = ax + (bx - ax) * f, y = ay + (by - ay) * f; at(i * 18, () => { smoke(x, y, 5, { c: 0x050505, r: 1.2, size: 3, up: 3.5, spd: 3, life: 1.1 }); shapes(x, y, 6, [0x000000, 0xffffff, 0x555555], 3, { r: .6, h: 1, hr: 6, spd: 4, out: 1, vy: 5, grav: 1.2, life: .9, size: .35 }); if (i % 3 === 0) { const [wx, gy, wz] = WP(x, y, .2), a = new THREE.Vector3(wx, gy, wz); zapBolt(a, a.clone().add(new THREE.Vector3(rnd(-3, 3), rnd(3, 8), rnd(-3, 3))), 1.2); } }); }
-      let ft = 0, fe = 0; C.list.push(dt => { ft += dt; fe -= dt; if (fe <= 0) { fe = .03; const f = Math.random(), x = ax + (bx - ax) * f, y = ay + (by - ay) * f; smoke(x, y, 1, { c: 0x080808, r: .5, size: 1.1, up: 2.2, spd: .3, life: .7 }); if (Math.random() < .4) shapes(x, y, 1, [0xffffff, 0x9a9a9a], 3, { r: .4, h: .4, hr: .6, spd: .4, vy: 2.5, grav: -.3, life: .8, size: .14 }); } return ft < 1.2; }); });
+      if (tk >= DL + .8) { K.dispose(); return false; } if (tk > DL + .3) { const f = Math.max(0, 1 - (tk - DL - .3) / .5); K.fade(f); K.root.scale.setScalar(Math.max(.01, f)); } return true; });
+    at(G0 * 1000, () => { sfx('wind_charge', { v: .6, rate: .7 }); });
+    at(DL * 1000, () => { K.swing(yaw + 1.9, yaw - 1.9, .16); window.__hitStop && window.__hitStop(120); sfx('exp_beam', { v: 1, rate: .5, dur: TR }); sfx('rock_boom', { v: .8, rate: .6 }); sfx('wind_roar', { v: .6, rate: .55 }); bigHit(1.3); shk(500, .02); kick(1.5); C.lines && C.lines(500, { col: '255,255,255', n: 70 });
+      let st = 0; C.list.push(dt => { st += dt; if (st < TR) { if (Math.random() < .3) shk(80, .006); return true; } return false; }); });
   },
   kuro0: o => { rune(o.hx, o.hy, o.r, 'dark', 1); for (let k = 0; k < 6; k++) { const a0 = k / 6 * 6.28; crescentFly(o.hx, o.hy, o.hx, o.hy, 'dark', { R: .38, w: .3, arc: 5.6, dur: .7, s: 1, spin: 25, h: .7 }); const m = 0; let t = 0; C.list.push(dt => { t += dt; const a = a0 + t * 9, r = Math.min(o.r, t * o.r * 3); motes(o.hx + Math.cos(a) * r, o.hy + Math.sin(a) * r, 1, PAL.dark.b, { r: .05, h: .7, hr: 0, up: 0, spd: .1, life: .3, size: .3, k: .8 }); if (t > .7) { darkBurst(o.hx + Math.cos(a) * r, o.hy + Math.sin(a) * r, .5); return false; } return true; }); } },
   kuro1: o => { const n = o.n || 5; rune(o.hx, o.hy, 1.6, 'dark', 1.2); for (let i = 0; i < n; i++) { const a = i / n * 6.283, x = o.hx + Math.cos(a) * 1.2, y = o.hy + Math.sin(a) * 1.2; later(i * 70, () => { smoke(x, y, 6, { c: 0x2b1640, r: .3, size: .8, up: .8, life: .8 }); motes(x, y, 8, PAL.dark.b, { r: .3, up: 2, spd: 1, life: .6, size: .25, k: .85 }); C.tRing(x, y, PAL.dark.b, .6, { life: .3, k: .9 }); }); } },
