@@ -24,6 +24,7 @@ const Snd = (() => {
     const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = SMP[n]; s.playbackRate.value = o.rate || 1; g.gain.value = o.v ?? .8; s.connect(g); g.connect(ultBus); const t0 = ac.currentTime + (o.delay || 0); s.start(t0);
     if (o.dur) { g.gain.setTargetAtTime(0, t0 + o.dur, .12); s.stop(t0 + o.dur + .8); }
   }
+  function hush(sec) { if (!ac) return; const t = ac.currentTime; for (const [b, v] of [[sfxBus, .55], [musBus, .2]]) { b.gain.cancelScheduledValues(t); b.gain.setTargetAtTime(v * .12, t, .05); b.gain.setTargetAtTime(v, t + sec, .35); } } // 相殺: everything goes quiet for a moment
   function duck(sec) { if (!ac) return; const t = ac.currentTime; sfxBus.gain.cancelScheduledValues(t); sfxBus.gain.setTargetAtTime(.18, t, .08); sfxBus.gain.setTargetAtTime(.55, t + sec, .4); }
   function loadSamples() { const GEN = ['ice_chime','ice_crack','ice_shatter','ice_freeze','ice_boom','fox_howl','suzu','clap','ofuda','whoosh','aurora_pad','steam_burst','storm_ice','storm_sand','snap','tick','ice_bite','sword_shing','gate_open','sword_fire','sword_hit','rift_crack','rift_open','rift_close','ripple_drop','tsuba'];
     if (window.sfxgenStart) sfxgenStart(22050, o => { for (const n in o) { try { const b = ac.createBuffer(1, o[n].length, 22050); b.copyToChannel(o[n], 0); SMP[n] = b; } catch (e) {} } });
@@ -148,5 +149,5 @@ const Snd = (() => {
   function setMuted(m) { muted = m; try { localStorage.setItem('ctd-mute', m ? '1' : '0'); } catch (e) {} if (master) master.gain.value = m ? 0 : 1; }
   document.addEventListener('pointerdown', init, { passive: true });
   document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) ac.suspend(); else ac.resume(); });
-  return { play, sfx, duck, init, setMuted, setSong, setIntensity, get muted() { return muted; } };
+  return { play, sfx, duck, hush, init, setMuted, setSong, setIntensity, get muted() { return muted; } };
 })();
