@@ -8,7 +8,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { vfxInit, vfx, vfxUpdate, vfxGround } from './vfx3d.js?v=83';
+import { vfxInit, vfx, vfxUpdate, vfxGround } from './vfx3d.js?v=88';
 import * as U from './units3d.js?v=40';
 
 const V = '?v=22';
@@ -16,7 +16,7 @@ const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map();
 const S3 = Math.sqrt(3);
 const EL = 50 * Math.PI / 180, SN = Math.sin(EL), CS = Math.cos(EL);
-let slice = null, SL = null, glass = null, GW = [], GC = null, gtao = null, renderer, scene, camera, composer, bloom, tilt, grade, sun, hemi, lights = [], water = null, holder = null, MAP = null, T = null;
+let slice = null, SL = null, lens = null, LZ = null, glass = null, GW = [], GC = null, gtao = null, renderer, scene, camera, composer, bloom, tilt, grade, sun, hemi, lights = [], water = null, holder = null, MAP = null, T = null;
 let lost = false, lastMap = null, lastTheme = null, mountEl = null;
 let atlas = null, matStd = null, matTree = null, quality = 3, slowFrames = 0, lastT = 0, qWin = [], qHold = 0, qLock = /[?&]qlock/.test(location.search), qSlow = 0, qFast = 0, fpsEl = null, uTime = { value: 0 };
 const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
@@ -378,6 +378,14 @@ function init(el) {
           else gray = max(gray, (1. - smoothstep(e, e + uW[i] * 2.6, abs(pr))) * uK[i]); }
         float Lm = dot(c, vec3(.3, .59, .11)); c = mix(c, vec3(Lm * 1.05), max(gray * .85, uMono)); gl_FragColor = vec4(c, 1.); }` });
   glass.enabled = false; composer.addPass(glass);
+  // 🌑 v92 gravitational lens around the black orb: the picture near it is pulled in toward it (window.__lens(worldPos, worldRadius, k); k 0 = off)
+  lens = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uC: { value: new THREE.Vector2(.5, .5) }, uR: { value: .05 }, uK: { value: 0 }, uAsp: { value: 1 } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uC; uniform float uR, uK, uAsp; varying vec2 vUv;
+      void main(){ vec2 q = (vUv - uC) * vec2(uAsp, 1.); float r = length(q); vec2 uv = vUv;
+        if (r > 1e-4 && r < uR * 4.) { float b = uK * uR * uR / max(r, uR) * smoothstep(uR * 4., uR * 1.6, r) * smoothstep(uR * 1.02, uR * 1.4, r); /* the orb itself is never bent */ uv = vUv + (q / r) * b * vec2(1. / uAsp, 1.); }
+        gl_FragColor = vec4(texture2D(tDiffuse, clamp(uv, 0., 1.)).rgb, 1.); }` });
+  lens.enabled = false; composer.addPass(lens);
   // start at the level this device settled on last time (or ?q=0..3 to force)
   let q0 = isMobile ? 2 : 3; try { const v = localStorage.getItem('ctd-q'); if (v !== null) q0 = +v; } catch (e) {}
   if (isMobile) q0 = Math.min(q0, 2); const qm = location.search.match(/[?&]q=(\d)/); if (qm) q0 = +qm[1];
@@ -411,6 +419,7 @@ window.__slice = (A, B, o = {}) => { // A, B: world points on the cut; o: off (s
   const pa = new THREE.Vector2(a.x * .5 + .5, a.y * .5 + .5), pb = new THREE.Vector2(b.x * .5 + .5, b.y * .5 + .5), t = new THREE.Vector2((pb.x - pa.x) * asp, pb.y - pa.y); if (t.lengthSq() < 1e-8) t.set(0, 1); t.normalize();
   SL = { t0: performance.now(), rev: o.rev ?? .12, open: o.open ?? .15, hold: o.hold ?? .5, close: o.close ?? .08, off: (o.off ?? .03) * (o.flip ? -1 : 1), w: o.w ?? .006 };
   slice.uniforms.uP.value.copy(pa.clone().lerp(pb, .5)); slice.uniforms.uT.value.copy(t); slice.uniforms.uAsp.value = asp; slice.uniforms.uW.value = SL.w; slice.enabled = true; };
+window.__lens = (P, r, k) => { if (!lens) return; LZ = k > 0 ? { P: P.clone(), r, k } : null; lens.enabled = !!LZ; };
 window.__band = (A, B, o = {}) => { // A, B: world points at the ends of the slash path (lift them to body height); o: w (screen-height half-width), delay, open, hold, close (s), slide
   if (!glass) return; if (GW.length >= 3) GW.shift(); GW.push({ A: A.clone(), B: B.clone(), w: o.w ?? .05, d: o.delay ?? 0, op: o.open ?? .1, hold: o.hold ?? .4, cl: o.close ?? .08, sl: o.slide ?? .03, sd: Math.random() * 40, t0: performance.now() }); glass.enabled = true; };
 window.__bandClose = () => { const now = performance.now(); for (const w of GW) { const t = (now - w.t0) / 1000; if (t < w.d + w.op + w.hold) w.hold = Math.max(0, t - w.d - w.op); } };
@@ -447,6 +456,7 @@ function render(view, dt) {
   if (SL) { const t = (performance.now() - SL.t0) / 1000, U = slice.uniforms, e = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3), T1 = SL.rev, T2 = T1 + SL.open, T3 = T2 + SL.hold, T4 = T3 + SL.close;
     U.uRev.value = -1.5 + 3.5 * e(t / T1); U.uLine.value = t < T4 ? 1 : Math.max(0, 1 - (t - T4) / .25); U.uOff.value = t < T1 ? 0 : t < T2 ? SL.off * e((t - T1) / SL.open) : t < T3 ? SL.off : t < T4 ? SL.off * (1 - e((t - T3) / SL.close)) : 0;
     U.uFlash.value = t < T1 + .06 ? .6 : t > T3 && t < T4 + .15 ? 1 - Math.abs(t - T4) / .15 : 0; if (t > T4 + .3) { SL = null; slice.enabled = false; } }
+  if (LZ && lens) { const asp = (renderer.domElement.width || 1) / (renderer.domElement.height || 1), p = LZ.P.clone().project(camera), q = LZ.P.clone().add(new THREE.Vector3(0, LZ.r, 0)).project(camera); lens.uniforms.uAsp.value = asp; lens.uniforms.uC.value.set(p.x * .5 + .5, p.y * .5 + .5); lens.uniforms.uR.value = Math.max(.005, Math.hypot((q.x - p.x) * .5 * asp, (q.y - p.y) * .5)); lens.uniforms.uK.value = LZ.k; }
   if (glass && glass.enabled) { const U = glass.uniforms, asp = (renderer.domElement.width || 1) / (renderer.domElement.height || 1), now = performance.now(), sc = v => { const p = v.clone().project(camera); return new THREE.Vector2((p.x * .5 + .5) * asp, p.y * .5 + .5); };
     U.uAsp.value = asp; U.uMono.value = GC ? Math.max(0, 1 - (now - GC.t0) / GC.ms) : 0; if (GC && now - GC.t0 > GC.ms) GC = null;
     GW = GW.filter(w => (now - w.t0) / 1000 < w.d + w.op + w.hold + w.cl);
