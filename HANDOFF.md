@@ -20,7 +20,7 @@
 - `vfx3d.js` — VFX core, imports `elemfx.js?v=` and `qfx.js` (three.quarks particles)
 - `elemfx.js` — spell VFX: `SPELLS[hero+slot]` e.g. `shino5`, `mike6`, `taro5`, plus helpers (`mfx`, `magicCircle`, `spikes`, `fall`, `flatBand`, `groundCut`, `bolt3`, `bigHit`, `kick`...)
 - `sound.js` — `Snd.sfx(name,{v,rate,dur})`, `Snd.duck`; ultimate sounds listed in `UFILES`, files in `sfx/*.mp3`
-- **Cache versions must be bumped on every deploy**: elemfx `?v=` inside vfx3d.js → vfx3d `?v=` inside world3d.js → world3d/game/sound `?v=` inside index.html. (Current: game v93, world3d v110, vfx3d v94, elemfx v76, sound v27, sfxgen v4, units3d v40.)
+- **Cache versions must be bumped on every deploy**: elemfx `?v=` inside vfx3d.js → vfx3d `?v=` inside world3d.js → world3d/game/sound `?v=` inside index.html. (Current: game v94, world3d v110, vfx3d v94, elemfx v76, sound v27, sfxgen v4, units3d v40.)
 - Deploy (Claude, when GitHub isn't linked to the session): in the user's Chrome open /upload/main, rebuild each changed file in-page from raw.githubusercontent at HEAD + line patches, check lengths, set them on the file input via DataTransfer, commit directly to main, then confirm the new `?v=` is live on Pages.
 - Deploy = upload changed files at https://github.com/Z200-WEB/couple-td/upload/main (sounds: /upload/main/sfx) → "Commit directly to main" → wait ~100 s for Pages.
 
@@ -81,5 +81,6 @@
    - v97 (user: the ☯ burst wasn't cool → make it a 'minus' reaction): 黒月 × 日月の結界 is now 相殺 — both vanish at once (orb in .05 s, domes in .08 s), only grey dust drifts down (cancelPuff: rift_close + soft whoosh), NO damage, toast '相殺…'. yinYangBurst kept in elemfx but unused.
    - v98 (user: lines were left where the barrier was; don't vanish at once — fade from the touch point; + a moment of silence, black+white dust): __killBar(x,y,hx,hy) starts a dissolve wave from the touch point (KB.dis {x,z,w}, DUR 1.1+rw·.02): dome shader DOFS got uHit/uD (noisy discard + grey edge), sky orbs / starfields / MAX constellation stars+lines (KB.items) vanish when the wave reaches them, white+grey flecks fall from the front. 黒月 orb stops at the touch point and crumbles into black dust over .6 s. Snd.hush(.9) dips sfx+music buses (ult bus untouched so the soft rift_close/whoosh stay audible).
    - v99 (user: the black ball shouldn't shrink — it should vanish instantly with a 'pop' and leave smoke): 相殺 orb branch now disposes at once, snap sfx, dark + grey smoke cloud (~2 s) and a few black flecks; barrier dissolve unchanged.
+   - v100 game: 🌑 DARK spells are now in the NORMAL game (user: 'put every skill not in the game yet into the game'): d0 = 宵断ち / MAX 黒月 (with all 黒月 reactions), d1 = 影領域 / MAX 黒猫領域展開 (DEV gating removed; old 影千本 / 影の軍勢 forms no longer used). All SPL entries are now ungated.
    - Next: user check of 宵断ち/黒月閃, then 🌑 spell 2 (影領域 / 黒猫領域展開) — ask the user first; 天の川 parked for a star spell.
 4. Later: element reactions / couple fusion (🔥+⛰️ lava already works as the first one).
