@@ -139,12 +139,16 @@ const EN = {
   king: { hp: 4000, sp: .8, g: 250, boss: 2, lk: 5, fixed: 1, split: 'mush' }, yeti: { hp: 9000, sp: .8, g: 350, boss: 2, lk: 6, fixed: 1, armor: 1 },
   glub: { hp: 16000, sp: .8, g: 450, boss: 2, lk: 10, fixed: 1, fly: 1 }, bdemon: { hp: 28000, sp: .8, g: 600, boss: 2, lk: 12, fixed: 1, armor: 1 },
   dragon: { hp: 50000, sp: .75, g: 0, boss: 2, lk: 20, fixed: 1, fly: 1, phases: 1 },
+  // v101 castle-sized bosses (Quaternius CC0 models): wave 5 / 10 / 15 / 20, each with its own attacks and a rage at 50% HP
+  trex: { hp: 2200, sp: .95, g: 220, boss: 2, lk: 4, fixed: 1, dh: 1, bk: 'trex', spr: 'yeti' }, idrag: { hp: 6000, sp: .8, g: 320, boss: 2, lk: 6, fixed: 1, dh: 1, fly: 1, bk: 'ice', spr: 'dragon' },
+  trice: { hp: 11000, sp: .8, g: 420, boss: 2, lk: 8, fixed: 1, dh: 1, armor: 1, bk: 'trice', spr: 'yeti' }, fdrag: { hp: 22000, sp: .78, g: 600, boss: 2, lk: 12, fixed: 1, dh: 1, fly: 1, bk: 'final', spr: 'dragon' },
   // v29 skeleton hordes: cheap units drawn by the GPU crowd renderer, they come in big numbers
   sk_minion: { hp: 22, sp: 1.1, g: 1, horde: 1, w: [1, 50] }, zq_basic: { hp: 26, sp: .85, g: 1, horde: 1, w: [1, 50] }, sk_rogue: { hp: 16, sp: 2.2, g: 1, horde: 1, w: [4, 50] }, zq_rib: { hp: 12, sp: 1.6, g: 1, horde: 1, w: [2, 50] }, zq_arm: { hp: 20, sp: 2.0, g: 1, horde: 1, w: [3, 50] },
   sk_warrior: { hp: 60, sp: 1.15, g: 3, horde: 1, armor: 1, w: [5, 50] }, zq_chubby: { hp: 120, sp: .7, g: 4, horde: 1, armor: 1, w: [6, 50] }, sk_mage: { hp: 34, sp: 1.35, g: 2, horde: 1, w: [8, 50] },
 };
-const SPRT = ty => EN[ty] && EN[ty].horde ? 'blob' : ty; // 2D fallback sprite for crowd-only units
-const BOSS = ['king', 'yeti', 'glub', 'bdemon', 'dragon'], MINI = ['frog', 'monk', 'demon', 'birb', 'gole'];
+const SPRT = ty => EN[ty] && EN[ty].horde ? 'blob' : (EN[ty] && EN[ty].spr) || ty; // 2D fallback sprite for crowd-only units
+const BOSS = ['idrag', 'fdrag', 'glub', 'bdemon', 'dragon'], MINI = ['trex', 'trice', 'demon', 'birb', 'gole']; // v101: W5 🦖 / W10 🐉❄️ / W15 🦕 / W20 👑🐉
+const BKN = { trex: '🦖 ティラノ', ice: '🐉 こおりドラゴン', trice: '🦕 トリケラ', final: '👑 まおうドラゴン' };
 const EMOS = ['😘', '❤️', '🥰', '😂', '😮', '😡', '👍', '🙏'];
 const MAXW = () => (S && S.maxw) || 50;
 let STAGE = 0;
@@ -394,7 +398,7 @@ function makeWave(w) {
   return list;
 }
 function spawnEnemy(ty, pos, w = S.wave, noAffix = false) {
-  const E = EN[ty], hp = Math.round(E.fixed ? E.hp * BOSSK * (1 + (w - 10) * .01) : E.hp * (E.horde ? .35 * hpMul(w) : hpMul(w)));
+  const E = EN[ty], hp = Math.round(E.fixed ? E.hp * BOSSK * (E.dh ? D().hp : 1) * (1 + (w - 10) * .01) : E.hp * (E.horde ? .35 * hpMul(w) : hpMul(w)));
   const a = Math.random() * 6.28, rr = Math.random() * .22;
   if (!EN[ty].fly && pos.q !== undefined && !pos.noSpread) { const c = []; for (const o of HEX.values()) if (PASS[o.t] && FLOW.has(o.k) && !OCC.has(o.k) && dist(o, pos) < 3.2) c.push(o); if (c.length) pos = c[rnd(c.length)]; }
   const e = { id: ++uid, ty, wph: Math.random() * 6.28, wf: .5 + Math.random() * .7, x: pos.x + Math.cos(a) * rr * 1.5, y: pos.y + Math.sin(a) * rr * 1.5, ox: Math.cos(a) * rr, oy: Math.sin(a) * rr, hp, max: hp, ph: 0, stunT: 0, slowT: 0, slowF: 0, burnT: 0, burnD: 0, vx: 0, vy: 0, spMul: 1, last: -1, af: 0, sh: 0, hT: 0, sT: 6, rem: 99, at: 0, nk: null, fv: -1 };
@@ -452,6 +456,8 @@ function hurt(e, amt, src) {
   if (E.armor && src && src.arrow && !src.pierce) amt *= .45;
   if (e.stunT > 0) amt *= (src && src.moonCombo) ? 3 : 1.4;
   if (E.boss === 2 && src && src.spell) amt *= .6;
+  if (E.bk === 'trice' && e.sh > 0 && !(src && src.spell)) amt *= .3; // 🦕 its armour shell shrugs off towers — break it with spells
+  if (E.bk === 'ice' && e.burnT > 0) amt *= 1.6; // 🐉❄️ melts: everything hits harder while it burns
   const M = S.mods;
   if (M && src) {
     if (src.tw !== undefined) amt *= 1 + M.tdmg + (M.type[src.tw] || 0);
@@ -715,10 +721,30 @@ function castLove(p) {
 
 // ---------------- simulation ----------------
 const CASTLE = { x: 0, y: 0 };
+function bossAI(e, E, dt) { // v101: castle-sized bosses — roar / charge (dinos), breath (dragons), rage at 50%
+  const k = E.bk, nm = BKN[k];
+  if (!e.bk0) { e.bk0 = 1; e.aT = 5; if (k === 'trice') e.sh = Math.round(e.max * .4); fx({ k: 'bab', a: 'enter', b: k, x: r2(e.x), y: r2(e.y) }); fx({ k: 'banner', s: `${nm} が あらわれた！`, big: 1 }); }
+  if (!e.rage && e.hp < e.max * .5) { e.rage = 1; e.spMul = (e.spMul || 1) * 1.3; e.aT = Math.min(e.aT, 1); fx({ k: 'banner', s: `😡 ${nm} が おこった！`, big: 1 }); fx({ k: 'bab', a: 'roar', b: k, x: r2(e.x), y: r2(e.y), big: 1 }); }
+  if (e.chT > 0) e.chT -= dt;
+  e.aT -= dt * (e.rage ? 1.6 : 1); if (e.aT > 0 || e.stunT > 0) return;
+  if (k === 'trex' || k === 'trice') {
+    e.aS = (e.aS || 0) + 1;
+    if (k === 'trex' && e.aS % 2) { for (const o of enemiesNear(e, 7)) if (o !== e) o.hasteT = 4; fx({ k: 'bab', a: 'roar', b: k, x: r2(e.x), y: r2(e.y) }); e.aT = 7; } // roar: everything nearby speeds up
+    else { e.chT = 1.6; fx({ k: 'bab', a: 'charge', b: k, x: r2(e.x), y: r2(e.y), vx: r2(e.vx), vy: r2(e.vy) }); e.aT = k === 'trice' ? 7 : 8; } // charge: 3× speed, 4× damage to whatever blocks it
+    return;
+  }
+  let tg = null, bd = 10; for (const t of S.towers) { if (t.dead || t.hp <= 0) continue; const d = dist(t, e); if (d < bd) { bd = d; tg = t; } }
+  if (!tg) { e.aT = 2; return; }
+  const ice = k === 'ice', hit = S.towers.filter(t => !t.dead && t.hp > 0 && dist(t, tg) < 2.6);
+  for (const t of hit) { t.hp -= t.max * (ice ? .12 : .25); if (ice) t.frzT = e.rage ? 5 : 3.5; if (t.hp <= 0 && !t.dead) { t.dead = 1; S.broke = 1; } }
+  fx({ k: 'bab', a: 'breath', b: k, x: r2(e.x), y: r2(e.y), tx: r2(tg.x), ty: r2(tg.y), tws: hit.map(t => [r2(t.x), r2(t.y)]), dur: ice ? (e.rage ? 5 : 3.5) : 4 });
+  if (k === 'final' && e.rage) for (const o of enemiesNear(e, 8)) if (o !== e) o.hasteT = 4;
+  e.aT = ice ? 9 : 7;
+}
 function moveEnemy(e, dt) {
   const E = EN[e.ty];
   const m = e.stunT > 0 ? 0 : (1 - e.slowF);
-  const sp = E.sp * m * e.spMul * SPD * (E.fly ? FLYK : 1) * Math.sqrt((MAP.N || 16) / 16);
+  const sp = E.sp * m * e.spMul * SPD * (E.fly ? FLYK : 1) * Math.sqrt((MAP.N || 16) / 16) * (e.hasteT > 0 ? 1.4 : 1) * (e.chT > 0 ? 3 : 1);
   e.at = 0;
   if (e.blkT > 0 && !E.fly) { e.blkT -= dt; const t = S.troops && S.troops.find(t => t.id === e.blk && t.hp > 0); if (t && Math.hypot(t.x - e.x, t.y - e.y) < .9) { e.vx = (t.x - e.x) * .01; e.vy = (t.y - e.y) * .01; e.at = 1; if (e.stunT <= 0) t.hp -= edps(e) * .55 * (1 - e.slowF * .5) * dt; return; } }
   if (e.kvx || e.kvy) {
@@ -751,7 +777,7 @@ function moveEnemy(e, dt) {
     e.rem = (FLOW.get(nx.k) || 0) + 1;
     if (L < .12) {
       e.vx = e.vy = 0; e.at = 1;
-      if (e.stunT <= 0) { const blocker = oc.o; blocker.hp -= edps(e) * (1 - e.slowF * .5) * dt; e.atkDir = [nx.x - e.x, nx.y - e.y]; if (blocker.hp <= 0 && !blocker.dead) { blocker.dead = 1; S.broke = 1; } }
+      if (e.stunT <= 0) { const blocker = oc.o; blocker.hp -= edps(e) * (1 - e.slowF * .5) * (e.chT > 0 ? 4 : 1) * dt; e.atkDir = [nx.x - e.x, nx.y - e.y]; if (blocker.hp <= 0 && !blocker.dead) { blocker.dead = 1; S.broke = 1; } }
       return;
     }
     const v = Math.min(sp * dt, L); e.vx = dx / L * sp; e.vy = dy / L * sp; e.x += dx / L * v; e.y += dy / L * v; return;
@@ -808,6 +834,7 @@ function step(dt) {
     if (e.af & 16 && e.hp > 0) { e.hT -= dt; if (e.hT <= 0) { e.hT = 1.2; for (const o of S.enemies) if (o !== e && o.hp > 0 && dist(o, e) < 2) o.hp = Math.min(o.max, o.hp + o.max * .06); fx({ k: 'heal2', x: r2(e.x), y: r2(e.y) }); } }
     if (E.boss === 2 && e.hp > 0) { e.sT -= dt; if (e.sT <= 0 && e.rem > 3 && (e.nS = (e.nS || 0) + 1) <= 3) { e.sT = 10; const pool = ['blob', 'pblob', 'tribal', 'ninja', 'ghost', 'bee']; for (let k = 0; k < 3; k++) spawnEnemy(pool[Math.min(pool.length - 1, Math.floor(S.wave / 9) + rnd(2))], e, S.wave, true); fx({ k: 'boss', x: r2(e.x), y: r2(e.y) }); }
       if (!e.shOnce && e.hp < e.max * .5) { e.shOnce = 1; e.sh = e.max * .1; fx({ k: 'banner', s: '🛡️ ボスがバリアをはった！' }); } }
+    if (e.hasteT > 0) e.hasteT -= dt; if (E.bk && e.hp > 0) bossAI(e, E, dt);
     if (E.phases) {
       const f = e.hp / e.max, ph = f < .33 ? 2 : f < .66 ? 1 : 0;
       if (ph > e.ph) { e.ph = ph; e.spMul = ph === 1 ? 1.3 : 1.6; for (let k = 0; k < 6; k++) spawnEnemy(ph === 1 ? 'bee2' : 'ghost2', e, S.wave, true); fx({ k: 'boss', x: r2(e.x), y: r2(e.y) }); fx({ k: 'banner', s: ph === 1 ? '🐉 ドラゴンがおこった！' : '🐉 さいごのちから！', big: 1 }); }
@@ -833,6 +860,7 @@ function step(dt) {
   S.clones = S.clones.filter(c => { const o = S.heroes[c.p]; if (o && c.oa !== undefined) { const a = c.oa + S.time * .6; c.x += (o.x + Math.cos(a) * 1.25 - c.x) * Math.min(1, dt * 5); c.y += (o.y + Math.sin(a) * 1.25 - c.y) * Math.min(1, dt * 5); } heroAttack(c, c.p, dt, true); return c.until > S.time; });
   // towers
   for (const tw of S.towers) {
+    if (tw.frzT > 0) { tw.frzT -= dt; continue; } // ❄️ frozen by the ice dragon's breath
     const s = tw.s; if (!s.d && !s.slow && !s.sleep) continue;
     tw.cd = (tw.cd || 0) - dt * tw.rm * (S.buffT > 0 ? 1.6 : 1) * (1 + S.mods.tspd); if (tw.cd > 0) continue;
     const inR = enemiesNear(tw, s.r, s.air);
@@ -1757,7 +1785,7 @@ class Main extends Phaser.Scene {
       const is3 = U && U.monReady(e.ty); if (U && !is3) U.preloadMonsters([e.ty]);
       s.setVisible(!is3);
       const h3 = is3 ? (U.MON_H[e.ty] || 1.2) * (e.af & 32 ? 1.8 : 1) + (E.fly ? .8 : 0) : 0;
-      if (is3) L3.push({ id: e.id, ty: e.ty, x: e.px, y: e.py, vx: e.vx, vy: e.vy, at: e.at, fly: E.fly, elite: e.af & 32, stun: e.stunT, slow: e.slowT, burn: e.burnT, lift: e.liftT > 0, pet: e.petT > 0, hit: now < (s.flashT || 0) });
+      if (is3) L3.push({ id: e.id, ty: e.ty, rage: e.rage, x: e.px, y: e.py, vx: e.vx, vy: e.vy, at: e.at, fly: E.fly, elite: e.af & 32, stun: e.stunT, slow: e.slowT, burn: e.burnT, lift: e.liftT > 0, pet: e.petT > 0, hit: now < (s.flashT || 0) });
       const fy = M.fly ? -16 + Math.sin(now / 250 + e.id) * 3 : 0;
       let bx = 0; if (e.at) { const ph = (now / 140 + e.id) % 2; bx = ph < .5 ? ph * 8 : 0; if (ph < .1 && Math.random() < .3) this.burst(X + (s.flip ? -12 : 12), Y - 16, 'fx_spark_01', 0xffe0a0, 2, 60, 250, .12); }
       s.setPosition(X + (s.flip ? -bx : bx), Y + fy).setDepth(Y);
@@ -1781,6 +1809,7 @@ class Main extends Phaser.Scene {
     for (const [id, s] of this.enemies) if (!seen.has(id)) { s.destroy(); this.enemies.delete(id); }
     if (this.hz && this.hz.size > S.enemies.length + 50) for (const [id, z] of this.hz) if (!seen.has(id)) this.hz.delete(id);
     if (U) U.syncMonsters(L3, Math.min(dt, .1));
+    { const bb = document.getElementById('bossbar'), be = S.enemies.find(e => EN[e.ty].bk && e.hp > 0); if (bb) { if (be) { if (bb.style.display !== 'block') bb.style.display = 'block'; const n = BKN[EN[be.ty].bk] + (be.rage ? ' 😡' : ''); if (bb.dataset.n !== n) { bb.dataset.n = n; bb.querySelector('.bn').textContent = n; } bb.querySelector('.bf').style.width = (100 * Math.max(0, be.hp / be.max)).toFixed(1) + '%'; bb.querySelector('.bs').style.width = (be.sh > 0 ? Math.min(100, 100 * be.sh / be.max) : 0).toFixed(1) + '%'; } else if (bb.style.display !== 'none') bb.style.display = 'none'; } } // v101 boss HP bar
     this.edgeArrows();
   }
   edgeArrows() {
@@ -2097,6 +2126,7 @@ class Main extends Phaser.Scene {
       case 'hurt': { const now = this.time.now; if (now - lastHurt > 250) { lastHurt = now; this.cameras.main.shake(160, .008); Snd.play('hurt'); } if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) {} const c = this.castle(); this.burst(c.x, c.y - 40, 'fx_spark_01', 0xff6b6b, 8, 100); $('hHeart').classList.remove('hit'); void $('hHeart').offsetWidth; $('hHeart').classList.add('hit'); break; }
       case 'bubble': { const c = this.castle(); this.burst(c.x, c.y - 30, 'fx_spark_04', 0xa5d8ff, 6, 90); break; }
       case 'heal': { const c = this.castle(); this.rune(c.x, c.y, 2, 0xff8cc6, 1000, 'fx_magic_05'); for (let i = 0; i < 12; i++) this.time.delayedCall(i * 60, () => this.floatText(c.x + rnd(80) - 40, c.y - 30, '💖', '#ff8cc6', 18)); Snd.play('love'); break; }
+      case 'bab': if (window.W3D) W3D.vfx('el', { h: 'boss', s: f.a, b: f.b, x: f.x, y: f.y, tx: f.tx, ty: f.ty, tws: f.tws, dur: f.dur, vx: f.vx, vy: f.vy, big: f.big }); break;
       case 'boss': { const [X, Y] = P(f.x, f.y); if (window.W3D && W3D.vfx) { W3D.vfx('pillar', { x: f.x, y: f.y, col: 0xff3355, r: 1, hgt: 8 }); W3D.vfx('circle', { x: f.x, y: f.y, col: 0xff3355, r: 1.6 }); } this.efx('boss', X, Y - 40, 200); this.burst(X, Y - 40, 'fx_flare_01', 0xff6b6b, 40, 300, 700, .4); this.cameras.main.shake(500, .02); break; }
       case 'banner': {
         if (f.s.startsWith('Wave') && !f.s.includes('クリア')) Snd.play('wave');

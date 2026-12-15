@@ -9,7 +9,9 @@ const V = '?v=29';
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 let scene, ground = () => 0, atlasMat = null;
 // target world height per monster (≈ old sprite px / 38)
-export const MON_H = { zq_basic: 1.1, zq_arm: 1.08, zq_chubby: 1.3, zq_rib: .8, sk_minion: 1.05, sk_rogue: 1.02, sk_warrior: 1.12, sk_mage: 1.1, blob: 0.54, pblob: 0.54, spiky: 0.57, mush: 0.57, mush2: 0.85, cact: 1.0, orc: 1.1, orc2: 1.55, tribal: 0.95, alien: 0.9, ninja: 0.95, fish: 1.0, ghost: 0.66, bee: 0.63, hywirl: 0.66, squid: 0.85, ghost2: 0.9, bee2: 0.95, frog: 3.0, monk: 3.1, demon: 3.3, birb: 3.0, gole: 3.4, king: 5.2, yeti: 5.6, glub: 5.0, bdemon: 6.0, dragon: 7.0 };
+export const MON_H = { zq_basic: 1.1, zq_arm: 1.08, zq_chubby: 1.3, zq_rib: .8, sk_minion: 1.05, sk_rogue: 1.02, sk_warrior: 1.12, sk_mage: 1.1, blob: 0.54, pblob: 0.54, spiky: 0.57, mush: 0.57, mush2: 0.85, cact: 1.0, orc: 1.1, orc2: 1.55, tribal: 0.95, alien: 0.9, ninja: 0.95, fish: 1.0, ghost: 0.66, bee: 0.63, hywirl: 0.66, squid: 0.85, ghost2: 0.9, bee2: 0.95, frog: 3.0, monk: 3.1, demon: 3.3, birb: 3.0, gole: 3.4, king: 5.2, yeti: 5.6, glub: 5.0, bdemon: 6.0, dragon: 7.0, trex: 9, idrag: 10, trice: 8.5, fdrag: 12 }; // v101 bosses ≈ castle size
+const MON_FILE = { fdrag: 'idrag' }, clipKey = n => /(_Walk|^Flying_Idle)$/.test(n) ? 'move' : /(_Attack|^Punch)$/.test(n) ? 'atk' : /(_Death|^Death)$/.test(n) ? 'death' : n; // v101 boss glbs are the CC0 originals (clip names mapped here)
+const MON_TINT = { idrag: 0xa8e4ff, fdrag: 0xff9a8a }, MON_MATC = { trex: { LightYellow: 0xf2d98a, LightGreen: 0x9ad66f, Green: 0x3f9b4a, Black: 0x161616, Red: 0xd94a4a }, trice: { LightBrown: 0xf0cf8a, Purple: 0x8a6ad0, Brown: 0xc07f3a } }; // the dino pack's colours came out too dark — repaint by material name
 export const TOWER3D = [
   { m: 'building_tower_A_green', b: 'building_tower_base_green', gem: 0x9be15d, k: { bt: 'tower-round-bottom-a', md: 'tower-round-middle-a', tp: 'tower-round-top-a', w: 'weapon-ballista', c: 'g' } },
   { m: 'building_tower_B_red', b: 'building_tower_base_red', gem: 0x8a8f98, k: { bt: 'tower-round-bottom-c', md: 'tower-round-middle-c', tp: 'tower-round-top-c', w: 'weapon-cannon', c: 'o' } },
@@ -41,17 +43,17 @@ export function monReady(ty) { return CROWD_T[ty] ? !!(crowd && crowd.types[ty])
 export function preloadMonsters(types) {
   if (types.some(t => CROWD_T[t])) crowdLoad();
   for (const ty of types) if (!CROWD_T[ty] && !MON.has(ty) && !cache.has('mon_' + ty)) {
-    cache.set('mon_' + ty, load('mon_' + ty + '.glb' + V).then(g => {
+    cache.set('mon_' + ty, load('mon_' + (MON_FILE[ty] || ty) + '.glb' + V).then(g => {
       const root = g.scene; root.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(root), h = Math.max(.01, box.max.y - Math.max(0, box.min.y));
       root.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; if (o.material) { o.material.roughness = .7; o.material.metalness = 0; } } });
-      MON.set(ty, { scene: root, clips: Object.fromEntries(g.animations.map(a => [a.name, a])), scale: (MON_H[ty] || 1.2) / h, yoff: -box.min.y });
+      MON.set(ty, { scene: root, clips: Object.fromEntries(g.animations.map(a => [clipKey(a.name), a])), scale: (MON_H[ty] || 1.2) / h, yoff: -box.min.y });
     }).catch(e => console.warn('mon', ty, e)));
   }
 }
 function makeInst(ty) {
   const M = MON.get(ty), obj = SkeletonUtils.clone(M.scene), mats = [];
-  obj.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0x1c1c1c); if (o.material.map) o.material.emissiveMap = o.material.map; mats.push(o.material); } });
+  obj.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); if (MON_TINT[ty]) o.material.color.multiply(new THREE.Color(MON_TINT[ty])); const mc = MON_MATC[ty] && MON_MATC[ty][o.material.name]; if (mc !== undefined) o.material.color.set(mc); o.material.emissive = new THREE.Color(0x1c1c1c); if (o.material.map) o.material.emissiveMap = o.material.map; mats.push(o.material); } });
   const grp = new THREE.Group(); grp.add(obj); obj.position.y = M.yoff * M.scale; obj.scale.setScalar(M.scale);
   const mixer = new THREE.AnimationMixer(obj), act = {};
   for (const [k, c] of Object.entries(M.clips)) act[k] = mixer.clipAction(c);
@@ -90,7 +92,7 @@ export function syncMonsters(list, dt) {
     setAnim(I, e.at ? 'atk' : 'move');
     I.mixer.timeScale = e.stun ? 0 : e.slow ? .5 : 1;
     if (e.hit) I.flash = .1; I.flash = Math.max(0, I.flash - dt);
-    const em = I.flash > 0 ? 0xaaaaaa : e.pet ? 0x6a665c : e.stun ? 0x6080c0 : e.burn ? 0xb05020 : e.slow ? 0x5090c0 : e.elite ? 0x907020 : 0x404040;
+    const em = I.flash > 0 ? 0xaaaaaa : e.rage ? 0x8a1c1c : e.pet ? 0x6a665c : e.stun ? 0x6080c0 : e.burn ? 0xb05020 : e.slow ? 0x5090c0 : e.elite ? 0x907020 : 0x404040;
     if (I.em !== em) { I.em = em; for (const m of I.mats) m.emissive.setHex(em); }
     I.mixer.update(dt);
   }
