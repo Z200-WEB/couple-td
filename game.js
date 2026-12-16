@@ -2386,14 +2386,29 @@ if (DEV) {
 #devp.min>*:not(.dh){display:none}#devp .dh{font-size:12px;color:#ff8fa3;padding:2px 4px;cursor:pointer}#devp .dr{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
 #devp button{padding:5px 7px;border-radius:9px;background:#ffffff1c;color:#fff;font:700 11px sans-serif;border:0;min-height:0;height:auto;box-shadow:none}#devp button.on{background:#ff4d6d}#devp .cast{flex:1;font-size:15px;padding:9px;background:#ff2a4a}`;
   document.head.appendChild(st);
-  let dsp = 'f0', dlv = 1; const P = document.createElement('div'); P.id = 'devp'; document.body.appendChild(P);
+  let dsp = 'f0', dlv = 1, dtw = 10, dtl = 1; const P = document.createElement('div'); P.id = 'devp'; document.body.appendChild(P);
   const EL = ['fire', 'ice', 'wind', 'stone', 'light', 'dark'];
   const render = () => {
     P.innerHTML = `<div class="dh">🛠 DEV ▾</div><div class="dr"><select id="devSel">${EL.map(el => `<optgroup label="${EE[el]} ${ELN[el]}">${SPIDS.filter(id => spEl(id) === el).map(id => `<option value="${id}"${id === dsp ? ' selected' : ''}>${EE[el]} ${spAt(id, 1).n}</option>`).join('')}</optgroup>`).join('')}</select></div>`
       + `<div class="dr">${[1, 2, 3, 4].map(l => `<button data-l="${l}" class="${l === dlv ? 'on' : ''}">${l === 4 ? 'MAX' : 'Lv' + l}</button>`).join('')}</div>`
       + `<div class="dr"><button class="cast" data-c="1">✨ ${spAt(dsp, dlv).n} ${dlv === 4 ? 'MAX' : 'Lv' + dlv}</button></div>`
-      + `<div class="dr"><button data-z="1">🧟+20</button><button data-k="1">🧹</button><button data-w="1">▶Wave</button>${[.25, .5, 1].map(v => `<button data-v="${v}" class="${(window.__vfxTS || 1) === v ? 'on' : ''}">${v}x</button>`).join('')}<button data-zo="1.25">🔍+</button><button data-zo=".8">🔍−</button></div>`;
+      + `<div class="dr"><button data-z="1">🧟+20</button><button data-k="1">🧹</button><button data-w="1">▶Wave</button>${[.25, .5, 1].map(v => `<button data-v="${v}" class="${(window.__vfxTS || 1) === v ? 'on' : ''}">${v}x</button>`).join('')}<button data-zo="1.25">🔍+</button><button data-zo=".8">🔍−</button></div>`
+      + `<div style="color:#ff8fa3;font-size:12px;padding:6px 4px 0;border-top:1px solid #ff4d6d66;margin-top:4px">🏰 タワー・へいし テスト</div>` // v104 dev tools for the soldier / gate / spaceship update
+      + `<div class="dr">${[10, 11, 12, 13, 14, 15].map(t => `<button data-tt="${t}" class="${t === dtw ? 'on' : ''}">${TWE[t]}</button>`).join('')}</div>`
+      + `<div class="dr">${[1, 2, 3, 4].map(l => `<button data-tl="${l}" class="${l === dtl ? 'on' : ''}">${l === 4 ? 'MAX' : 'Lv' + l}</button>`).join('')}</div>`
+      + `<div class="dr"><button class="cast" data-tp="1">🏗 ${TW[dtw].n} ${dtl === 4 ? 'MAX' : 'Lv' + dtl}</button></div>`
+      + `<div class="dr"><button data-tall="1">🏰 ぜんぶ たてる</button><button data-g5="1">💰+5000</button><button data-prep="1">⏹ じゅんびへ</button></div>`
+      + `<div class="dr"><button data-arm="1">🚩 へいし ぜんしゅ×4</button><button data-arm="robot">🤖×3</button><button data-gate="1">🚪 もん+かべ</button></div>`
+      + `<div class="dr"><button data-fly="1">🐝 そら+10</button><button data-walk="1">🧟 あるく+15</button><button data-tclr="1">🧹 へいし けす</button></div>`;
   };
+  const devHex = (kind, used, ox = 0, oy = 0) => { const h = S.heroes[me]; let best = null, bd = 1e9; for (const o of HEX.values()) { if (used && used.has(o.k) || !canBuild(kind, o)) continue; const d = Math.hypot(o.x - h.x - ox, o.y - h.y - oy); if (d < 1.4) continue; if (d < bd) { bd = d; best = o; } } return best; };
+  const devTower = (t, lv, used) => { const o = devHex('t', used); if (!o) return toast('ばしょが ないよ'); used && used.add(o.k); const tw = { id: ++uid, t, q: o.q, r: o.r, lv, br: lv === 4 ? (Math.random() < .5 ? 0 : 1) : 0, own: me, spent: twCost(t), cd: 0 }; tw.hp = tw.max = towerMax(tw); S.towers.push(tw); relink(); fx({ k: 'build', x: o.x, y: o.y, up: lv > 1 ? 1 : 0 }); };
+  const devPrep = () => { if (S.status !== 'wave') return; S.enemies = []; S.spawn = []; endWave(); };
+  const devArmy = only => { const h = S.heroes[me]; S.gold[me] += 9999; const was = S.status; S.status = 'build';
+    let F = (S.flags || []).filter(f => f.p === me).slice(-1)[0]; if (!F || only === 1) { const o = devHex('t', null, 2.4, 0) || hexAt(h.x + 2, h.y); troopAct(me, { a: 'flag', x: r2(o.x), y: r2(o.y) }); F = S.flags.filter(f => f.p === me).slice(-1)[0]; }
+    for (const ty of only === 1 ? TTK : [only]) { if (!trLv(ty)[0]) devTower(TT[ty].tw, 1); for (let i = 0; i < (only === 1 ? 4 : 3); i++) troopAct(me, { a: 'buy', fl: F.id, ty }); }
+    S.status = was; };
+  const devGate = () => { const h = S.heroes[me]; const c = devHex('w', null, 0, -2.6); if (!c) return toast('ばしょが ないよ'); S.gold[me] += 999; handle(me, { a: 'gate', q: c.q, r: c.r }); for (const n of c.nb) if (Math.abs(n.y - c.y) < .2 && canBuild('w', n)) handle(me, { a: 'wall', q: n.q, r: n.r }); };
   const spawnDummies = () => { const h = S && S.heroes[me]; if (!h) return; for (let i = 0; i < 20; i++) { const e = spawnEnemy(i % 3 ? 'zq_basic' : 'sk_minion', { x: h.x + 2.6 + Math.random() * 2, y: h.y - 1.2 + Math.random() * 2.4, noSpread: 1 }, Math.max(1, S.wave), true); e.spMul = 0; e.hp = e.max = e.max * 3; } };
   P.onclick = ev => {
     const b = ev.target.closest('button,.dh'); if (!b || !S) return; const d = b.dataset;
@@ -2402,6 +2417,11 @@ if (DEV) {
     if (d.c) { const h = S.heroes[me]; if (!S.enemies.some(e => Math.hypot(e.x - h.x, e.y - h.y) < 8)) spawnDummies(); h.sl = [{ id: dsp, lv: dlv }, ...h.sl.filter(o => o.id !== dsp)].slice(0, MAXSL); h.cds = h.cds.map(() => 0); castSpell(me, 0); }
     if (d.z) spawnDummies(); if (d.k) { S.enemies = []; S.spawn = []; }
     if (d.w && S.status === 'build') act({ a: 'ready' });
+    if (d.tt) dtw = +d.tt; if (d.tl) dtl = +d.tl;
+    if (d.tp) devTower(dtw, dtl); if (d.tall) { const u = new Set(); for (const t of [10, 11, 12, 13, 14, 15]) devTower(t, dtl, u); }
+    if (d.g5) S.gold[me] += 5000; if (d.prep) devPrep();
+    if (d.arm) devArmy(d.arm === '1' ? 1 : d.arm); if (d.gate) devGate(); if (d.tclr) { S.troops = []; S.flags = []; }
+    if (d.fly || d.walk) { const h = S.heroes[me]; for (let i = 0; i < (d.fly ? 10 : 15); i++) { const e = spawnEnemy(d.fly ? 'bee' : (i % 3 ? 'zq_basic' : 'sk_minion'), { x: h.x + 4 + Math.random() * 2.5, y: h.y - 1.5 + Math.random() * 3, noSpread: 1 }, Math.max(1, S.wave), true); if (d.fly) e.spMul = 0; } if (S.status === 'build') toast('Wave ちゅうだけ うごくよ ▶Wave'); }
     if (d.v) window.__vfxTS = +d.v; if (d.zo && scene) scene.setZoom(scene.lz * +d.zo);
     render();
   };
