@@ -9,8 +9,8 @@ const V = '?v=29';
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 let scene, ground = () => 0, atlasMat = null;
 // target world height per monster (≈ old sprite px / 38)
-export const MON_H = { zq_basic: 1.1, zq_arm: 1.08, zq_chubby: 1.3, zq_rib: .8, sk_minion: 1.05, sk_rogue: 1.02, sk_warrior: 1.12, sk_mage: 1.1, blob: 0.54, pblob: 0.54, spiky: 0.57, mush: 0.57, mush2: 0.85, cact: 1.0, orc: 1.1, orc2: 1.55, tribal: 0.95, alien: 0.9, ninja: 0.95, fish: 1.0, ghost: 0.66, bee: 0.63, hywirl: 0.66, squid: 0.85, ghost2: 0.9, bee2: 0.95, frog: 3.0, monk: 3.1, demon: 3.3, birb: 3.0, gole: 3.4, king: 5.2, yeti: 5.6, glub: 5.0, bdemon: 6.0, dragon: 7.0, trex: 9, idrag: 10, trice: 8.5, fdrag: 12 }; // v101 bosses ≈ castle size
-const MON_FILE = { fdrag: 'idrag' }, clipKey = n => /(_Walk|^Flying_Idle)$/.test(n) ? 'move' : /(_Attack|^Punch)$/.test(n) ? 'atk' : /(_Death|^Death)$/.test(n) ? 'death' : n; // v101 boss glbs are the CC0 originals (clip names mapped here)
+export const MON_H = { zq_basic: 1.1, zq_arm: 1.08, zq_chubby: 1.3, zq_rib: .8, sk_minion: 1.05, sk_rogue: 1.02, sk_warrior: 1.12, sk_mage: 1.1, blob: 0.54, pblob: 0.54, spiky: 0.57, mush: 0.57, mush2: 0.85, cact: 1.0, orc: 1.1, orc2: 1.55, tribal: 0.95, alien: 0.9, ninja: 0.95, fish: 1.0, ghost: 0.66, bee: 0.63, hywirl: 0.66, squid: 0.85, ghost2: 0.9, bee2: 0.95, frog: 3.0, monk: 3.1, demon: 3.3, birb: 3.0, gole: 3.4, king: 5.2, yeti: 5.6, glub: 5.0, bdemon: 6.0, dragon: 7.0, trex: 9, idrag: 10, trice: 8.5, fdrag: 12, robot: 1.45 }; // v101 bosses ≈ castle size
+const MON_FILE = { fdrag: 'idrag', robot: 'robot' }, clipKey = n => /(_Walk|^Flying_Idle|^Walking)$/.test(n) ? 'move' : /(_Attack|^Punch)$/.test(n) ? 'atk' : /(_Death|^Death)$/.test(n) ? 'death' : n; // v101 boss glbs are the CC0 originals (clip names mapped here)
 const MON_TINT = { idrag: 0xa8e4ff, fdrag: 0xff9a8a }, MON_MATC = { trex: { LightYellow: 0xf2d98a, LightGreen: 0x9ad66f, Green: 0x3f9b4a, Black: 0x161616, Red: 0xd94a4a }, trice: { LightBrown: 0xf0cf8a, Purple: 0x8a6ad0, Brown: 0xc07f3a } }; // the dino pack's colours came out too dark — repaint by material name
 export const TOWER3D = [
   { m: 'building_tower_A_green', b: 'building_tower_base_green', gem: 0x9be15d, k: { bt: 'tower-round-bottom-a', md: 'tower-round-middle-a', tp: 'tower-round-top-a', w: 'weapon-ballista', c: 'g' } },
@@ -24,6 +24,11 @@ export const TOWER3D = [
   { m: 'building_church_blue', b: 'building_church_blue', gem: 0xd0bfff, s: 1.0 },
   { m: 'building_tower_B_blue', b: 'building_tower_base_blue', gem: 0xb197fc, k: { bt: 'tower-square-bottom-b', md: 'tower-square-middle-a', tp: 'tower-round-roof-c', w: 'tower-round-crystals', c: 'p', cr: 1 } },
   { m: 'building_barracks_blue', b: 'building_barracks_blue', gem: 0xff922b, s: .6 },
+  { m: 'building_tower_A_green', b: 'building_tower_base_green', gem: 0x8ce99a, k: { bt: 'tower-square-bottom-b', md: 'tower-square-middle-b', tp: 'tower-square-top-b', w: 'weapon-ballista', c: 'g' } }, // v102 archer
+  { m: 'building_barracks_blue', b: 'building_barracks_blue', gem: 0xadb5bd, s: .66 }, // tank fort
+  { m: 'building_tower_B_green', b: 'building_tower_base_green', gem: 0x4dd4ac, k: { bt: 'tower-square-bottom-c', md: 'tower-square-middle-c', tp: 'tower-square-top-c', w: 'weapon-turret', c: 't' } }, // robot factory
+  { m: 'building_tower_B_blue', b: 'building_tower_base_blue', gem: 0xb197fc, k: { bt: 'tower-round-bottom-b', md: 'tower-round-middle-b', tp: 'tower-round-roof-c', w: 'tower-round-crystals', c: 'p', cr: 1 } }, // mage
+  { m: 'building_tower_A_blue', b: 'building_tower_base_blue', gem: 0x66d9e8, k: { bt: 'tower-round-bottom-a', md: 'tower-round-middle-a', tp: 'tower-round-top-a', w: 'tower-round-crystals', c: 'b', cr: 1 } }, // spaceship base
 ];
 const BR = [0xffd36b, 0xff7ab8];
 const cache = new Map();
@@ -38,7 +43,7 @@ const TROOPS = ['knight', 'barbarian', 'rogue', 'mage'];
 const CROWD_T = { sk_minion: 1, sk_rogue: 1, sk_warrior: 1, sk_mage: 1, zq_basic: 1, zq_arm: 1, zq_chubby: 1, zq_rib: 1 };
 let crowd = null, crowdP = null; const clive = new Map(), cdying = [];
 let crowdFailT = 0;
-function crowdLoad() { if (!crowdP && scene && performance.now() - crowdFailT > 6000) crowdP = new Crowd(scene).load('units/', [...Object.keys(CROWD_T), ...TROOPS], n => TROOPS.includes(n) ? 48 : 900).then(c => { crowd = c; }).catch(e => { console.warn('crowd', e); window.__err && window.__err('crowd: ' + (e && e.message || e)); crowdFailT = performance.now(); crowdP = null; }); return crowdP; }
+function crowdLoad() { if (!crowdP && scene && performance.now() - crowdFailT > 6000) crowdP = new Crowd(scene).load('units/', [...Object.keys(CROWD_T), ...TROOPS], n => TROOPS.includes(n) ? 130 : 900).then(c => { crowd = c; }).catch(e => { console.warn('crowd', e); window.__err && window.__err('crowd: ' + (e && e.message || e)); crowdFailT = performance.now(); crowdP = null; }); return crowdP; }
 export function monReady(ty) { return CROWD_T[ty] ? !!(crowd && crowd.types[ty]) : MON.has(ty); }
 export function preloadMonsters(types) {
   if (types.some(t => CROWD_T[t])) crowdLoad();
@@ -103,6 +108,40 @@ export function syncMonsters(list, dt) {
   for (let i = dying.length - 1; i >= 0; i--) { const I = dying[i]; I.t += dt; I.mixer.update(dt); if (I.t > .8) { const k = Math.max(0, 1 - (I.t - .8) / .4); I.grp.scale.setScalar(k * I.grp.scale.x / Math.max(.01, I.lastK || 1)); I.lastK = k; } if (I.t > 1.2) { drop(I.grp); dying.splice(i, 1); } }
 }
 // ---- friendly troops (same GPU crowd) + rally flags ----
+const TROOP_CT = { knight: 'knight', archer: 'rogue', tank: 'barbarian', mage: 'mage' }; // v102 soldier type → baked crowd model
+const rlive = new Map(), rdy = [];
+function syncRobots(list, dt) { // 🤖 robots are few (≤10 each) so they are real skinned models
+  if (list.length && !MON.has('robot')) { preloadMonsters(['robot']); return; }
+  const seen = new Set();
+  for (const t of list) { seen.add(t.id); let I = rlive.get(t.id); if (!I) { I = makeInst('robot'); I.born = 0; rlive.set(t.id, I); }
+    I.born = Math.min(1, I.born + dt * 3); I.grp.scale.setScalar(Math.max(.01, I.born));
+    const sp = Math.hypot(t.vx, t.vy); if (sp > .05) { const yaw = Math.atan2(t.vx, t.vy); let d = yaw - I.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); I.yaw += d * Math.min(1, dt * 12); }
+    I.grp.position.set(2 * t.x, ground(t.x, t.y), 2 * t.y); I.grp.rotation.y = I.yaw; setAnim(I, t.at ? 'atk' : sp > .15 ? 'move' : (I.act.Idle ? 'Idle' : 'move')); I.mixer.update(dt); }
+  for (const [id, I] of rlive) if (!seen.has(id)) { rlive.delete(id); if (I.act.death) { setAnim(I, 'death'); I.t = 0; rdy.push(I); } else drop(I.grp); }
+  for (let i = rdy.length - 1; i >= 0; i--) { const I = rdy[i]; I.t += dt; I.mixer.update(dt); if (I.t > 1.2) { drop(I.grp); rdy.splice(i, 1); } }
+}
+// ---- 🚀 spaceship towers: ships hover over their tower and fly out to circle the enemy they shoot ----
+const slive = new Map(), beams = []; let shipM = null, shipP = null;
+function shipModels() { if (!shipP) shipP = Promise.all(['ship_bob.glb', 'ship_imp.glb'].map(u => load(u + V))).then(([a, b]) => { const prep = g => { const r = g.scene; r.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(r), sz = bx.getSize(new THREE.Vector3()), c = bx.getCenter(new THREE.Vector3()); const w = new THREE.Group(); r.position.sub(c); w.add(r); r.traverse(o => { if (o.isMesh) o.castShadow = true; }); return { g: w, s: 1 / Math.max(sz.x, sz.y, sz.z) }; }; shipM = [prep(a), prep(b)]; }).catch(e => console.warn('ship', e)); return shipP; }
+export function syncSpace(list, enemies, dt) {
+  if (!scene) return; if (list.length) shipModels(); if (!shipM) return;
+  const now = performance.now() / 1000, seen = new Set();
+  for (const T of list) { seen.add(T.id); let I = slive.get(T.id); const key = T.n + ':' + T.big;
+    if (I && I.key !== key) { I.ships.forEach(o => scene.remove(o.m)); I = null; }
+    if (!I) { const M = shipM[T.big ? 1 : 0], ships = []; for (let i = 0; i < T.n; i++) { const m = M.g.clone(true); m.scale.setScalar(M.s * (T.big ? 3.4 : 1.5)); scene.add(m); ships.push({ m, p: new THREE.Vector3(2 * T.x, 4, 2 * T.y), ph: i / T.n * 6.283 }); } I = { ships, key, k: 0 }; slive.set(T.id, I); }
+    let tg = null, bd = T.r; for (const e of enemies) { const d = Math.hypot(e.x - T.x, e.y - T.y); if (d < bd) { bd = d; tg = e; } }
+    const gy = ground(T.x, T.y);
+    I.ships.forEach((S0, i) => { const a = now * (tg ? 1.6 : .7) + S0.ph, cx = tg ? 2 * tg.x : 2 * T.x, cz = tg ? 2 * tg.y : 2 * T.y, rr = T.big ? 0 : tg ? 2.2 : .9 + .2 * i, hy = (tg ? ground(tg.x, tg.y) + (T.big ? 7 : 4.2) : gy + (T.big ? 7.5 : 5)) + Math.sin(now * 2 + i) * .25;
+      const goal = new THREE.Vector3(cx + Math.cos(a) * rr, hy, cz + Math.sin(a) * rr), prev = S0.p.clone(); S0.p.lerp(goal, Math.min(1, dt * (tg ? 3 : 2))); S0.m.position.copy(S0.p);
+      const v = S0.p.clone().sub(prev); if (v.lengthSq() > 1e-6) { const yaw = Math.atan2(v.x, v.z); let d = yaw - (S0.yaw || 0); d = Math.atan2(Math.sin(d), Math.cos(d)); S0.yaw = (S0.yaw || 0) + d * Math.min(1, dt * 8); } S0.m.rotation.set(0, S0.yaw || 0, Math.sin(now * 3 + i) * .15); }); }
+  for (const [id, I] of slive) if (!seen.has(id)) { I.ships.forEach(o => scene.remove(o.m)); slive.delete(id); }
+  for (let i = beams.length - 1; i >= 0; i--) { const B = beams[i]; B.t += dt; const f = 1 - B.t / B.d; B.m.material.opacity = Math.max(0, f) * (B.big ? 1 : .9); B.m.scale.x = B.m.scale.z = B.big ? 1 + (1 - f) * .6 : 1; if (f <= 0) { scene.remove(B.m); B.m.geometry.dispose(); B.m.material.dispose(); beams.splice(i, 1); } }
+}
+export function shipLaser(id, x, y, big) {
+  const I = slive.get(id); if (!I || !I.ships.length) return; const S0 = I.ships[(I.k = (I.k || 0) + 1) % I.ships.length], A = S0.p.clone(), Bv = new THREE.Vector3(2 * x, ground(x, y) + .5, 2 * y), L = A.distanceTo(Bv);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(big ? .35 : .07, big ? .35 : .07, L, 8, 1, true), new THREE.MeshBasicMaterial({ color: big ? 0xff6b9a : 0x66f0ff, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false }));
+  m.position.copy(A).add(Bv).multiplyScalar(.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), Bv.clone().sub(A).normalize()); m.renderOrder = 30; scene.add(m); beams.push({ m, t: 0, d: big ? .45 : .16, big });
+}
 const tlv = new Map(), tdy = []; const flags = new Map(); let flagM = null, flagP = null;
 const TATK = { knight: '1H_Melee_Attack_Chop', barbarian: '2H_Melee_Attack_Chop', rogue: '1H_Melee_Attack_Chop', mage: 'Spellcast_Shoot' };
 // list: troops [{id, ty, x, y, vx, vy, at}], rally: [{id, x, y}]
@@ -112,16 +151,18 @@ export function syncTroops(list, rally, dt) {
   if (crowd) {
     const seen = new Set();
     for (const t of list) {
+      if (t.ty === 'robot') continue; const ct = TROOP_CT[t.ty] || t.ty; if (!crowd.types[ct]) continue;
       seen.add(t.id); let C = tlv.get(t.id);
-      if (!C) { const hd = crowd.add(t.ty); if (!hd) continue; C = { hd, yaw: 0, anim: '', x: 2 * t.x, z: 2 * t.y, born: 0 }; tlv.set(t.id, C); }
+      if (!C) { const hd = crowd.add(ct); if (!hd) continue; C = { hd, yaw: 0, anim: '', x: 2 * t.x, z: 2 * t.y, born: 0, ct }; tlv.set(t.id, C); if (t.ty === 'tank') crowd.tint(hd, .55, .62, .75, .35); }
       const sp = Math.hypot(t.vx, t.vy); if (sp > .05) { const yaw = Math.atan2(t.vx, t.vy); let d = yaw - C.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); C.yaw += d * Math.min(1, dt * 12); }
       const k = Math.min(1, dt * 12); C.x += (2 * t.x - C.x) * k; C.z += (2 * t.y - C.z) * k; C.born = Math.min(1, C.born + dt * 3);
-      C.y = ground(C.x / 2, C.z / 2); const s = (.92 / crowd.types[t.ty].h) * (.4 + .6 * C.born) * (t.ty === 'barbarian' ? 1.05 : 1);
+      C.y = ground(C.x / 2, C.z / 2); const s = (.92 / crowd.types[ct].h) * (.4 + .6 * C.born) * (t.ty === 'tank' ? 1.3 : ct === 'barbarian' ? 1.05 : 1);
       crowd.place(C.hd, C.x, C.y, C.z, C.yaw, s);
-      const an = t.at ? TATK[t.ty] : sp > .15 ? 'Running_A' : 'Idle';
+      const an = t.at ? (t.ty === 'archer' ? '1H_Ranged_Shoot' : TATK[ct]) : sp > .15 ? 'Running_A' : 'Idle';
       if (C.anim !== an) { crowd.play(C.hd, an, true, an === 'Running_A' ? 1.15 : 1); C.anim = an; }
     }
     for (const [id, C] of tlv) if (!seen.has(id)) { tlv.delete(id); crowd.play(C.hd, 'Death_A', false); C.t = 0; tdy.push(C); }
+    syncRobots(list.filter(t => t.ty === 'robot'), dt);
     for (let i = tdy.length - 1; i >= 0; i--) { const C = tdy[i]; C.t += dt; if (C.t > .8) crowd.place(C.hd, C.x, C.y - (C.t - .8) * 1.5, C.z, C.yaw, .92 / 2.4); if (C.t > 1.4) { crowd.remove(C.hd); tdy.splice(i, 1); } }
   }
   const fs = new Set();
@@ -267,6 +308,14 @@ function wallPost(lv, alone) {
   }
   return mergeGeometries(P);
 }
+function buildGate(body, dirs) { // 🚪 v102 gate: two stone towers, an arch and two wooden doors that swing open for heroes & soldiers
+  const a = dirs.length ? dirs[0] : 0, g = new THREE.Group(); g.rotation.y = -a; body.add(g); wseed = 55; const C = WCOL[1];
+  const tower = x => { const P = [part(BOX(.26, 1.55, .5), x, .37, 0, C.st, .05), part(BOX(.3, .1, .54), x, 1.18, 0, C.cap, .03), part(BOX(.12, .16, .12), x - .07, 1.31, .17, C.st2, .05), part(BOX(.12, .16, .12), x + .07, 1.31, -.17, C.st2, .05)]; return mergeGeometries(P); };
+  g.add(new THREE.Mesh(tower(-.42), WMAT)); g.add(new THREE.Mesh(tower(.42), WMAT));
+  g.add(new THREE.Mesh(mergeGeometries([part(BOX(1.1, .18, .5), 0, 1.02, 0, C.st2, .04), part(BOX(.5, .22, .06), 0, 1.25, .26, 0xd94a4a, 0)]), WMAT));
+  const leaf = (sx) => { const piv = new THREE.Group(); piv.position.set(sx * .29, 0, 0); const P = []; for (let i = 0; i < 3; i++) P.push(part(BOX(.095, .9, .06), -sx * (.05 + i * .1), .45, 0, i % 2 ? 0x9a6a3f : 0x7a5230, .08)); P.push(part(BOX(.3, .06, .075), -sx * .15, .25, 0, 0x4c4f57, 0)); P.push(part(BOX(.3, .06, .075), -sx * .15, .7, 0, 0x4c4f57, 0)); piv.add(new THREE.Mesh(mergeGeometries(P), WMAT)); g.add(piv); return piv; };
+  return { L: leaf(-1), R: leaf(1) };
+}
 const WG = new Map(); const wgeo = (k, f) => { if (!WG.has(k)) WG.set(k, f()); return WG.get(k); };
 const wlive = new Map();
 // list: [{id, lv, x, y, dirs:[angle,...], hp}]   (angles in world xz, atan2(dz, dx))
@@ -274,17 +323,19 @@ export function syncWalls(list, dt) {
   if (!scene) return false;
   const seen = new Set();
   for (const w of list) {
-    seen.add(w.id); const key = w.lv + ':' + w.dirs.map(a => a.toFixed(2)).join(','); let I = wlive.get(w.id);
+    seen.add(w.id); const key = (w.g ? 'g' : '') + w.lv + ':' + w.dirs.map(a => a.toFixed(2)).join(','); let I = wlive.get(w.id);
     if (I && I.key !== key) { scene.remove(I.grp); I = null; }
     if (!I) {
-      const grp = new THREE.Group(), alone = !w.dirs.length, body = new THREE.Group(); grp.add(body);
-      const post = new THREE.Mesh(wgeo('p' + w.lv + alone, () => wallPost(w.lv, alone)), WMAT); body.add(post);
-      for (const a of w.dirs) { const m = new THREE.Mesh(wgeo('s' + w.lv, () => wallSeg(w.lv, 1.02)), WMAT); m.rotation.y = -a; m.scale.x = 1 / 1.25; body.add(m); }
+      const grp = new THREE.Group(), alone = !w.dirs.length, body = new THREE.Group(); grp.add(body); let gate = null;
+      if (w.g) gate = buildGate(body, w.dirs);
+      else { const post = new THREE.Mesh(wgeo('p' + w.lv + alone, () => wallPost(w.lv, alone)), WMAT); body.add(post); }
+      for (const a of w.dirs) { const m = new THREE.Mesh(wgeo((w.g ? 'gs' : 's') + w.lv, () => wallSeg(w.lv, w.g ? .6 : 1.02)), WMAT); m.scale.x = 1 / 1.25; if (w.g) { const hold = new THREE.Group(); hold.rotation.y = -a; m.position.x = .42 / 1.25 * 1.25 * .8; hold.add(m); body.add(hold); } else { m.rotation.y = -a; body.add(m); } }
       body.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-      scene.add(grp); I = { grp, body, key, pop: wlive.has(w.id) ? .6 : 0, sh: 0 }; wlive.set(w.id, I);
+      scene.add(grp); I = { grp, body, key, gate, op: 0, pop: wlive.has(w.id) ? .6 : 0, sh: 0 }; wlive.set(w.id, I);
     }
     I.pop = Math.min(1, I.pop + dt * 2.6); const k = I.pop < 1 ? 1 - Math.pow(1 - I.pop, 3) * (1 - .35 * Math.sin(I.pop * 10)) : 1;
     if (w.hit) I.sh = 1; I.sh = Math.max(0, I.sh - dt * 5);
+    if (I.gate) { I.op += ((w.open ? 1 : 0) - I.op) * Math.min(1, dt * 7); I.gate.L.rotation.y = I.op * 1.5; I.gate.R.rotation.y = -I.op * 1.5; }
     I.grp.position.set(2 * w.x, ground(w.x, w.y), 2 * w.y); I.body.scale.set(1.25, 1.3 * k, 1.25);
     I.body.position.set(Math.sin(performance.now() * .09) * .05 * I.sh, 0, 0);
     const dmg = w.hp < .5 ? (.5 - w.hp) * .16 : 0; I.body.rotation.z = dmg * Math.sin(w.id * 3.1); I.body.rotation.x = dmg * Math.cos(w.id * 1.7);

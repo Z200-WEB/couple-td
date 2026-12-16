@@ -119,8 +119,19 @@ const TW = [
   { n: 'きんこう', cost: 120, gold: 25, col: 0xffd43b, desc: 'Waveごとに コインがでる', b: ['ぎんこう（りそく）', 'ふくぶくろ（ランダム）'] },
   { n: 'はたのとう', cost: 120, r: 1.6, buff: .3, col: 0xd0bfff, desc: 'まわりのタワーを はやくする', b: ['しんぐん（もっとはやく）', 'いやし（❤️かいふく）'] },
   { n: 'ねむりのとう', cost: 90, r: 2.3, d: 2, rt: 3, air: 1, sleep: 1.5, col: 0xb197fc, desc: 'てきを ねむらせる', b: ['ねむりのわ（ぜんぶ）', 'ながれぼし（つよい）'] },
-  { n: 'へいしのとりで', cost: 130, troops: 1, col: 0xff922b, desc: 'へいしが でてきて たたかう · 🚩で いちをきめる', b: ['きしだん（かたい）', 'まほうたい（とおくから）'] },
+  { n: 'ナイトのとりで', cost: 110, tt: 'knight', col: 0xff922b, desc: '🛡️ ナイトが かえるようになる · Lvで ナイトが つよくなる', b: ['てっぺき（HP+40%）', 'けんせい（こうげき+40%）'] },
+  // v102: troop towers — each one unlocks buying its soldier type (🚩 へいし, prep only) and makes them stronger with its level; archer & mage towers also shoot
+  { n: 'アーチャーのとう', cost: 110, tt: 'archer', r: 2.6, d: 6, rt: .8, air: 1, col: 0x8ce99a, desc: '🏹 アーチャーが かえる · じぶんも やをうつ', b: ['ながゆみ（HP+40%）', 'れんしゃ（こうげき+40%）'] },
+  { n: 'タンクのとりで', cost: 140, tt: 'tank', col: 0xadb5bd, desc: '🪨 タンクが かえる · かたくて てきを とめる', b: ['てつのたて（HP+40%）', 'とつげき（こうげき+40%）'] },
+  { n: 'ロボットこうじょう', cost: 220, tt: 'robot', col: 0x4dd4ac, desc: '🤖 ロボットが かえる（10たいまで）· そらのてきも うつ', b: ['そうこう（HP+40%）', 'ビーム（こうげき+40%）'] },
+  { n: 'まほうのとう', cost: 150, tt: 'mage', r: 2.4, d: 9, rt: 1.4, splash: .6, air: 1, col: 0xb197fc, desc: '🔮 まほうつかいが かえる · じぶんも まほうをうつ', b: ['けんじゃ（HP+40%）', 'だいまほう（こうげき+40%）'] },
+  { n: 'うちゅうせんきち', cost: 200, r: 3.6, d: 8, rt: .5, air: 1, ship: 1, col: 0x66d9e8, desc: '🚀 うちゅうせんが とびたって レーザー · そらのてきに 2ばい', b: ['せんたい（4き）', 'ぼかん（ビーム）'] },
 ];
+// v102 soldiers you buy with coins (🚩 flags, prep phase only). cost, hp, attack, reach, cooldown, speed; air = can hit flyers; arm = damage taken ×; spl = splash
+const TT = { knight: { n: 'ナイト', e: '🛡️', c: 30, hp: 180, d: 12, rng: .55, cd: .8, sp: 2.4, tw: 10 }, archer: { n: 'アーチャー', e: '🏹', c: 35, hp: 90, d: 10, rng: 2.6, cd: .9, sp: 2.3, air: 1, tw: 11 },
+  tank: { n: 'タンク', e: '🪨', c: 60, hp: 520, d: 6, rng: .55, cd: 1, sp: 1.8, arm: .6, tw: 12 }, robot: { n: 'ロボット', e: '🤖', c: 150, hp: 700, d: 28, rng: 3, cd: .6, sp: 2, air: 1, max: 10, tw: 13 },
+  mage: { n: 'まほうつかい', e: '🔮', c: 50, hp: 100, d: 15, rng: 2.4, cd: 1.3, sp: 2.2, air: 1, spl: .8, tw: 14 } };
+const TTK = ['knight', 'archer', 'tank', 'robot', 'mage'], TROOP_CAP = 60, FLAG_CAP = 5, GATE_COST = 60;
 const WL = [{ n: 'きのさく', cost: 20, hp: 600 }, { n: 'いしのさく', cost: 35, hp: 1500 }, { n: 'おしろのかべ', cost: 70, hp: 3600 }];
 const TR = [
   { n: 'トゲわな', cost: 40, dps: 18, desc: 'うえをとおる てきに ダメージ' },
@@ -257,7 +268,8 @@ function stats(tw) {
       case 9: if (b) s.d *= 12; else s.aoe = 1; break;
     }
   }
-  if (B.troops) { s.tn = Math.min(6, 2 + L); s.thp = 140 * Math.pow(1.45, L - 1); s.td = 10 * Math.pow(1.4, L - 1); s.kn = L === 4 && !tw.br; s.mg = L === 4 && tw.br; if (s.kn) { s.thp *= 1.9; s.td *= 1.15; } if (s.mg) { s.td *= 1.3; s.thp *= .8; } if (S && S.mods) s.td *= 1 + S.mods.tdmg + (S.mods.type[10] || 0); s.r = 0; s.d = 0; }
+  if (B.tt) s.tl = L; // troop tower level → its soldiers' strength (see trStats)
+  if (B.ship) { s.ships = L < 4 ? L : tw.br ? 1 : 4; if (L === 4 && tw.br) { s.beam = 1; s.d *= 5; s.rt = 1.3; s.splash = .9; } else if (L === 4) s.rt *= .8; s.multi = s.ships; }
   const o = HEX.get(hk(tw.q, tw.r));
   if (o && s.r && !s.buff) { s.hb = .5 * o.h; s.r += s.hb; }
   if (S && S.mods && s.r && !s.buff) s.r += S.mods.trng;
@@ -269,9 +281,9 @@ const wallMax = w => Math.round(WL[w.lv - 1].hp * (1 + .04 * ((S && S.wave) || 0
 
 
 // ---------------- roguelite cards ----------------
-const newMods = () => ({ tdmg: 0, trng: 0, tspd: 0, type: Array(11).fill(0), whp: 0, trap: 0, hdmg: 0, cd: 0, gold: 0, int: 0, crit: 0, air: 0, boss: 0, slow: 0, burn: 0, xp: 0, chain: 0, splash: 0 });
+const newMods = () => ({ tdmg: 0, trng: 0, tspd: 0, type: Array(16).fill(0), whp: 0, trap: 0, hdmg: 0, cd: 0, gold: 0, int: 0, crit: 0, air: 0, boss: 0, slow: 0, burn: 0, xp: 0, chain: 0, splash: 0 });
 const RAR = [{ n: 'ノーマル', c: '#a5b4fc', w: 60 }, { n: 'レア', c: '#5eead4', w: 30 }, { n: 'レジェンド', c: '#fcd34d', w: 10 }];
-const TWE = ['🏹', '💣', '🎯', '🔫', '❄️', '⚡', '🔥', '💰', '🚩', '💤', '🛡️'];
+const TWE = ['🏹', '💣', '🎯', '🔫', '❄️', '⚡', '🔥', '💰', '🚩', '💤', '🛡️', '🏹', '🪨', '🤖', '🔮', '🚀'];
 const CARDS = [
   { id: 'atk', e: '⚔️', n: 'ぶきみがき', r: 0, d: 'タワーのこうげき +15%', f: m => m.tdmg += .15 },
   { id: 'atk2', e: '🗡️', n: 'えいゆうのつるぎ', r: 1, d: 'タワーのこうげき +30%', f: m => m.tdmg += .3 },
@@ -365,7 +377,7 @@ function rebuildOcc() {
   for (const m of (S.mts || [])) for (const [q, r] of m.cells) OCC.set(hk(q, r), { k: 'm', o: m }); // 大地の怒り mountains
 }
 function relink() {
-  rebuildOcc();
+  rebuildOcc(); TFV++;
   for (const o of [...S.walls, ...S.traps]) { const c = hxy(o.q, o.r); o.x = c.x; o.y = c.y; }
   for (const t of S.towers) { const c = hxy(t.q, t.r); t.x = c.x; t.y = c.y; t.s = stats(t); t.rm = 1; t.iceCombo = 0; t.burnCombo = 0; t.moonCombo = 0; }
   for (const t of S.towers) for (const o of S.towers) {
@@ -430,7 +442,7 @@ function endWave() {
     if (s.heal) { S.hearts = Math.min(40, S.hearts + 1); fx({ k: 'txt', x: t.x, y: t.y, s: '+1❤️', c: '#ff8fab' }); }
   }
   if (S.mods.int) S.gold = S.gold.map(x => x + Math.min(150, Math.floor(x * S.mods.int)));
-  repairAll();
+  repairAll(); for (const t of S.troops || []) t.hp = t.max; // 🚩 survivors are fully healed for the next round
   fx({ k: 'banner', s: `Wave ${S.wave} クリア！ +${bonus}🪙\n🔧 かべとタワーを なおしたよ` });
   S.status = S.wave >= MAXW() ? 'win' : 'build';
   if (S.status === 'win') saveStars();
@@ -444,7 +456,7 @@ function saveGame() {
   if (role === 'guest') return;
   try {
     localStorage.setItem('ctd6-save', JSON.stringify({ stage: S.stage, cards: S.cards, shop: S.shop || {}, diff: S.diff, wave: S.wave, hearts: S.hearts, gold: S.gold, solo: S.solo,
-      towers: S.towers.map(t => [t.t, t.q, t.r, t.lv, t.br, t.own, t.spent]), walls: S.walls.map(w => [w.q, w.r, w.lv, w.own, w.spent]), traps: S.traps.map(p => [p.t, p.q, p.r, p.lv, p.own, p.spent]),
+      towers: S.towers.map(t => [t.t, t.q, t.r, t.lv, t.br, t.own, t.spent]), walls: S.walls.map(w => [w.q, w.r, w.lv, w.own, w.spent, w.g ? 1 : 0]), flags: (S.flags || []).map(f => [f.p, r2(f.x), r2(f.y), (S.troops || []).filter(t => t.fl === f.id).map(t => t.ty + ':' + t.spent).join(',')]), traps: S.traps.map(p => [p.t, p.q, p.r, p.lv, p.own, p.spent]),
       heroes: S.heroes.map(h => [h.k, h.lv, h.xp, h.sl, h.pk || 0]) }));
   } catch (e) {}
 }
@@ -746,7 +758,7 @@ function moveEnemy(e, dt) {
   const m = e.stunT > 0 ? 0 : (1 - e.slowF);
   const sp = E.sp * m * e.spMul * SPD * (E.fly ? FLYK : 1) * Math.sqrt((MAP.N || 16) / 16) * (e.hasteT > 0 ? 1.4 : 1) * (e.chT > 0 ? 3 : 1);
   e.at = 0;
-  if (e.blkT > 0 && !E.fly) { e.blkT -= dt; const t = S.troops && S.troops.find(t => t.id === e.blk && t.hp > 0); if (t && Math.hypot(t.x - e.x, t.y - e.y) < .9) { e.vx = (t.x - e.x) * .01; e.vy = (t.y - e.y) * .01; e.at = 1; if (e.stunT <= 0) t.hp -= edps(e) * .55 * (1 - e.slowF * .5) * dt; return; } }
+  if (e.blkT > 0 && !E.fly) { e.blkT -= dt; const t = S.troops && S.troops.find(t => t.id === e.blk && t.hp > 0); if (t && Math.hypot(t.x - e.x, t.y - e.y) < .9) { e.vx = (t.x - e.x) * .01; e.vy = (t.y - e.y) * .01; e.at = 1; if (e.stunT <= 0) t.hp -= edps(e) * .55 * (1 - e.slowF * .5) * ((TT[t.ty] && TT[t.ty].arm) || 1) * dt; return; } }
   if (e.kvx || e.kvy) {
     const nx = e.x + e.kvx * dt, ny = e.y + e.kvy * dt, hh = hexAt(nx, ny);
     if (E.fly || (hh && PASS[hh.t] && FLOW.has(hh.k) && !(OCC.has(hh.k) && OCC.get(hh.k).k !== 'p'))) { e.x = nx; e.y = ny; } else { e.kvx = e.kvy = 0; }
@@ -875,7 +887,7 @@ function step(dt) {
       fx({ k: 'zap', pts, tid: tw.id });
     } else for (const t of inR.slice(0, s.multi)) {
       if (s.splash) { for (const e of enemiesNear(t, s.splash, s.air)) { hurt(e, dmg, src); affect(e, src); } }
-      else { hurt(t, dmg, src); affect(t, src); }
+      else { hurt(t, dmg * (s.ships && EN[t.ty].fly ? 2 : 1), src); affect(t, src); }
       fx({ k: 'shot', a: [tw.x, tw.y, r2(t.x), r2(t.y)], t: tw.t, tid: tw.id, boom: s.splash });
     }
   }
@@ -914,7 +926,9 @@ function detached(ty, p) { const E = EN[ty], hp = Math.round(E.hp * hpMul(S.wave
 
 // ---------------- troops (barracks) ----------------
 const TROOP_TY = ['knight', 'barbarian', 'rogue'];
-const okLand = (x, y) => { const h = hexAt(x, y); return h && PASS[h.t] && h.t !== 'goal' && !(OCC.has(h.k) && OCC.get(h.k).k !== 'p'); };
+const wallBlk = o => { const oc = o && OCC.get(o.k); return !!oc && ((oc.k === 'w' && !oc.o.g) || oc.k === 'm'); }; // v102: walls block heroes & soldiers — only 🚪 gates let them through
+const tWalk = o => !!o && !!PASS[o.t] && !wallBlk(o);
+const okLand = (x, y) => { const h = hexAt(x, y); return h && PASS[h.t] && h.t !== 'goal' && !(OCC.has(h.k) && OCC.get(h.k).k !== 'p' && !(OCC.get(h.k).k === 'w' && OCC.get(h.k).o.g)); };
 function rallyDefault(tw) {
   // one step toward where enemies come from (higher flow)
   const o = HEX.get(hk(tw.q, tw.r)); let best = null, bd = -1;
@@ -924,41 +938,73 @@ function rallyDefault(tw) {
 function tMove(t, tx, ty, sp, dt) {
   const dx = tx - t.x, dy = ty - t.y, L = Math.hypot(dx, dy); if (L < .03) { t.vx = t.vy = 0; return true; }
   const v = Math.min(L, sp * dt), nx = t.x + dx / L * v, ny = t.y + dy / L * v;
-  const ok = (x, y) => { const h = hexAt(x, y); return h && PASS[h.t] && !(OCC.has(h.k) && (OCC.get(h.k).k === 'w' || OCC.get(h.k).k === 'm')); };
-  if (ok(nx, ny)) { t.x = nx; t.y = ny; } else if (ok(nx, t.y)) t.x = nx; else if (ok(t.x, ny)) t.y = ny; else { t.x = nx; t.y = ny; }
+  const cur = hexAt(t.x, t.y), stuck = !tWalk(cur), ok = (x, y) => { const h = hexAt(x, y); return h && (h === cur ? true : stuck ? !!PASS[h.t] : tWalk(h)); };
+  if (ok(nx, ny)) { t.x = nx; t.y = ny; } else if (ok(nx, t.y)) t.x = nx; else if (ok(t.x, ny)) t.y = ny;
   t.vx = dx / L * sp; t.vy = dy / L * sp; return L < .1;
 }
+let TFV = 0; // bumps whenever walls/towers change → soldiers' path fields rebuild
+function tField(F) { // BFS distance field from a flag over hexes soldiers can walk (through gates, never through walls)
+  if (F.ff && F.ffv === TFV) return F.ff;
+  const st = hexAt(F.x, F.y), d = new Map(); if (st) { d.set(st.k, 0); const Q = [st]; for (let i = 0; i < Q.length; i++) { const o = Q[i], v = d.get(o.k); for (const n of o.nb) if (!d.has(n.k) && tWalk(n)) { d.set(n.k, v + 1); Q.push(n); } } }
+  F.ff = d; F.ffv = TFV; return d;
+}
+function troopGo(t, F, Rx, Ry, sp, dt) {
+  const h = hexAt(t.x, t.y), ff = tField(F), d0 = h ? ff.get(h.k) : undefined;
+  if (d0 === undefined || d0 <= 1) return tMove(t, Rx, Ry, sp, dt);
+  let best = null, bd = d0; for (const n of h.nb) { const d = ff.get(n.k); if (d !== undefined && d < bd) { bd = d; best = n; } }
+  return best ? tMove(t, best.x, best.y, sp, dt) : tMove(t, Rx, Ry, sp, dt);
+}
+function trLv(ty) { let L = 0, br = -1; for (const tw of S.towers) if (TW[tw.t].tt === ty && tw.lv > L) { L = tw.lv; br = tw.lv === 4 ? tw.br : -1; } return [L, br]; }
+function trStats(ty) { const T = TT[ty], [L0, br] = trLv(ty), L = Math.max(1, L0), M = S.mods; let hp = T.hp * Math.pow(1.4, L - 1), d = T.d * Math.pow(1.35, L - 1); if (br === 0) hp *= 1.4; if (br === 1) d *= 1.4; if (M) d *= 1 + M.tdmg + (M.type[T.tw] || 0); return { hp, d, L: L0 }; }
+const myTroops = p => (S.troops || []).filter(t => t.p === p);
 function stepTroops(dt) {
-  if (!S.troops) S.troops = [];
-  const wave = S.status === 'wave', byId = new Map(S.towers.map(t => [t.id, t]));
-  S.troops = S.troops.filter(t => { if (t.hp > 0 && byId.has(t.tw)) return true; fx({ k: 'tdie', x: r2(t.x), y: r2(t.y), id: t.id }); return false; });
-  for (const tw of S.towers) {
-    const s = tw.s; if (!s || !s.tn) continue;
-    if (tw.rx === undefined || !okLand(tw.rx, tw.ry)) [tw.rx, tw.ry] = rallyDefault(tw);
-    const mine = S.troops.filter(t => t.tw === tw.id);
-    for (const t of mine) { const f = t.hp / t.max; t.max = Math.round(s.thp); t.hp = Math.min(t.max, f * t.max); t.d = s.td; t.rng = (s.mg || t.ty === 'mage') ? 2.4 : .55; }
-    if (mine.length < s.tn) { tw.tT = (tw.tT ?? 0) - dt; if (tw.tT <= 0) { tw.tT = wave ? 6 : .4; const used = new Set(mine.map(t => t.slot)); let slot = 0; while (used.has(slot)) slot++;
-      const ty = s.mg ? (slot % 3 === 2 ? 'rogue' : 'mage') : s.kn ? (slot % 2 ? 'barbarian' : 'knight') : TROOP_TY[slot % 3];
-      S.troops.push({ id: ++uid, ty, tw: tw.id, slot, x: tw.x, y: tw.y + .3, hp: Math.round(s.thp), max: Math.round(s.thp), d: s.td, rng: ty === 'mage' ? 2.4 : .55, cd: 0, vx: 0, vy: 0, at: 0, tgt: 0 }); fx({ k: 'tspawn', x: r2(tw.x), y: r2(tw.y) }); } }
-    else tw.tT = wave ? 6 : .4;
-  }
+  if (!S.troops) S.troops = []; if (!S.flags) S.flags = [];
+  const wave = S.status === 'wave', fById = new Map(S.flags.map(f => [f.id, f]));
+  S.troops = S.troops.filter(t => { if (t.hp > 0 && fById.has(t.fl)) return true; if (t.hp <= 0) fx({ k: 'tdie', x: r2(t.x), y: r2(t.y), id: t.id }); return false; });
+  const ST = {}; for (const k of TTK) ST[k] = trStats(k);
+  const per = new Map(); for (const t of S.troops) { let a = per.get(t.fl); if (!a) per.set(t.fl, a = []); a.push(t); }
   const eById = wave ? new Map(S.enemies.map(e => [e.id, e])) : null, eng = new Map();
-  for (const t of S.troops) {
-    const tw = byId.get(t.tw), n = Math.max(1, tw.s.tn), a = t.slot / n * 6.28 + .4, rr = n > 1 ? .5 : 0, Rx = tw.rx + Math.cos(a) * rr, Ry = tw.ry + Math.sin(a) * rr * .8;
-    t.cd -= dt; t.at = Math.max(0, t.at - dt);
-    let e = wave && t.tgt ? eById.get(t.tgt) : null;
-    if (e && (e.hp <= 0 || Math.hypot(e.x - tw.rx, e.y - tw.ry) > 2.9 || (EN[e.ty].fly && t.rng < 1))) e = null;
-    if (wave && !e) { let bd = 1e9; for (const o of S.enemies) { if (o.hp <= 0 || (EN[o.ty].fly && t.rng < 1)) continue; const dr = Math.hypot(o.x - tw.rx, o.y - tw.ry); if (dr > 2.4) continue; const d = Math.hypot(o.x - t.x, o.y - t.y) + (eng.get(o.id) || 0) * 1.2; if (d < bd) { bd = d; e = o; } } }
-    t.tgt = e ? e.id : 0;
-    if (e) {
-      eng.set(e.id, (eng.get(e.id) || 0) + 1);
-      const d = Math.hypot(e.x - t.x, e.y - t.y);
-      if (d > t.rng) tMove(t, e.x, e.y, 2.5, dt);
-      else { t.vx = (e.x - t.x) * .01; t.vy = (e.y - t.y) * .01;
-        if (t.rng < 1 && !EN[e.ty].fly) { e.blk = t.id; e.blkT = .25; }
-        if (t.cd <= 0) { t.cd = t.rng > 1 ? 1.1 : .8; t.at = .45; hurt(e, t.d, { troop: 1 }); if (t.rng < 1) knock(t, [e], .6); fx({ k: 'tatk', a: [r2(t.x), r2(t.y), r2(e.x), r2(e.y)], m: t.rng > 1 ? 1 : 0 }); } }
-    } else { tMove(t, Rx, Ry, 2.2, dt); t.hp = Math.min(t.max, t.hp + t.max * (wave ? .03 : .3) * dt); }
-  }
+  for (const [fid, arr] of per) { const F = fById.get(fid);
+    arr.forEach((t, i) => {
+      const T = TT[t.ty], st = ST[t.ty], f = t.hp / t.max; t.max = Math.round(st.hp); t.hp = Math.min(t.max, f * t.max); t.d = st.d; t.rng = T.rng;
+      const a = i * 2.4, rr = i ? .42 * Math.sqrt(i) : 0, Rx = F.x + Math.cos(a) * rr, Ry = F.y + Math.sin(a) * rr * .8, reach = T.rng > 1 ? 3.2 : 2.4;
+      t.cd -= dt; t.at = Math.max(0, t.at - dt);
+      let e = wave && t.tgt ? eById.get(t.tgt) : null;
+      if (e && (e.hp <= 0 || Math.hypot(e.x - F.x, e.y - F.y) > reach + .5 || (EN[e.ty].fly && !T.air))) e = null;
+      if (wave && !e) { let bd = 1e9; for (const o of S.enemies) { if (o.hp <= 0 || (EN[o.ty].fly && !T.air)) continue; const dr = Math.hypot(o.x - F.x, o.y - F.y); if (dr > reach) continue; const d = Math.hypot(o.x - t.x, o.y - t.y) + (eng.get(o.id) || 0) * 1.2; if (d < bd) { bd = d; e = o; } } }
+      t.tgt = e ? e.id : 0;
+      if (e) {
+        eng.set(e.id, (eng.get(e.id) || 0) + 1);
+        const d = Math.hypot(e.x - t.x, e.y - t.y);
+        if (d > T.rng) tMove(t, e.x, e.y, T.sp * 1.05, dt);
+        else { t.vx = (e.x - t.x) * .01; t.vy = (e.y - t.y) * .01;
+          if (T.rng < 1 && !EN[e.ty].fly) { e.blk = t.id; e.blkT = .25; if (t.ty === 'tank') for (const o of enemiesNear(t, .8)) if (!EN[o.ty].fly && !(o.blkT > 0)) { o.blk = t.id; o.blkT = .25; } } // 🪨 a tank holds back everyone around it
+          if (t.cd <= 0) { t.cd = T.cd; t.at = .45; const src = { troop: 1, tw: T.tw };
+            if (T.spl) for (const o of enemiesNear(e, T.spl, 1)) hurt(o, t.d, src); else hurt(e, t.d, src);
+            if (T.rng < 1) knock(t, [e], .6); fx({ k: 'tatk', a: [r2(t.x), r2(t.y), r2(e.x), r2(e.y)], m: T.rng > 1 ? 1 : 0, ty: t.ty }); } }
+      } else { troopGo(t, F, Rx, Ry, T.sp, dt); t.hp = Math.min(t.max, t.hp + t.max * (wave ? .03 : .5) * dt); }
+      if (wave && T.rng > 1) for (const o of enemiesNear(t, .7)) if (!EN[o.ty].fly && o.stunT <= 0) t.hp -= edps(o) * .3 * dt; // ranged soldiers get hit when enemies walk right into them
+    }); }
+}
+function troopAct(p, a) { // 🚩 flags & buying soldiers (host)
+  if (!S.flags) S.flags = []; if (!S.troops) S.troops = [];
+  const mine = myTroops(p), F = a.fl !== undefined ? S.flags.find(f => f.id === a.fl && f.p === p) : null;
+  if (a.a === 'flag') { if (!okLand(a.x, a.y)) return msg(p, '🚩 そこには おけないよ');
+    if (a.id) { const G = S.flags.find(f => f.id === a.id && f.p === p); if (!G) return; G.x = a.x; G.y = a.y; G.ffv = -1; for (const t of S.troops) if (t.fl === G.id) t.tgt = 0; }
+    else { if (S.flags.filter(f => f.p === p).length >= FLAG_CAP) return msg(p, `🚩 はたは ${FLAG_CAP}こまでだよ`); S.flags.push({ id: ++uid, p, x: a.x, y: a.y }); }
+    fx({ k: 'rally', x: r2(a.x), y: r2(a.y) }); return; }
+  if (a.a === 'unflag') { const i = S.flags.findIndex(f => f.id === a.id && f.p === p); if (i < 0) return; let g = 0; S.troops = S.troops.filter(t => { if (t.fl !== a.id) return true; g += Math.floor(t.spent * .5); return false; }); S.gold[p] += g; S.flags.splice(i, 1); if (g) msg(p, `+${g}🪙`); return; }
+  if (!F) return;
+  const T = TT[a.ty]; if (!T) return;
+  if (a.a === 'buy') {
+    if (S.status === 'wave') return msg(p, '⏳ へいしは じゅんびタイムだけ かえるよ');
+    if (!trLv(a.ty)[0]) return msg(p, `🔒 ${TW[T.tw].n}を たてよう`);
+    if (mine.length >= TROOP_CAP) return msg(p, `👥 へいしは ${TROOP_CAP}にんまで`);
+    if (T.max && mine.filter(t => t.ty === a.ty).length >= T.max) return msg(p, `${T.e} ${T.n}は ${T.max}たいまで`);
+    if (S.gold[p] < T.c) return msg(p, 'コインがたりないよ 🥲');
+    S.gold[p] -= T.c; const st = trStats(a.ty); let sx0 = F.x, sy0 = F.y, bd = 1e9; for (const tw of S.towers) if (TW[tw.t].tt === a.ty) { const d = Math.hypot(tw.x - F.x, tw.y - F.y); if (d < bd) { bd = d; sx0 = tw.x; sy0 = tw.y + .4; } } // they march out of their tower
+    S.troops.push({ id: ++uid, ty: a.ty, p, fl: F.id, spent: T.c, x: sx0, y: sy0, hp: Math.round(st.hp), max: Math.round(st.hp), d: st.d, rng: T.rng, cd: 0, vx: 0, vy: 0, at: 0, tgt: 0 }); fx({ k: 'tspawn', x: r2(sx0), y: r2(sy0) }); return; }
+  if (a.a === 'tsell') { let k = -1, lo = 2; S.troops.forEach((t, i) => { if (t.fl === F.id && t.ty === a.ty && t.hp / t.max < lo) { lo = t.hp / t.max; k = i; } }); if (k < 0) return; const g = Math.floor(S.troops[k].spent * .5); S.gold[p] += g; S.troops.splice(k, 1); return; }
 }
 // ---------------- summons: 九尾氷神 (nine-tailed ice fox spirit) ----------------
 function stepSums(dt) {
@@ -1054,7 +1100,7 @@ function handle(p, a) {
       break;
     }
     case 'wup': {
-      const w = S.walls.find(t => t.id === a.id); if (!w || w.lv >= 3) return;
+      const w = S.walls.find(t => t.id === a.id); if (!w || w.lv >= 3 || w.g) return;
       const c = Math.round(WL[w.lv].cost * WCOST); if (S.gold[p] < c) return msg(p, 'コインがたりないよ 🥲');
       S.gold[p] -= c; w.spent += c; w.lv++; w.hp = w.max = wallMax(w); relink(); const q = hxy(w.q, w.r); fx({ k: 'build', x: q.x, y: q.y, up: 1, w: 1 });
       break;
@@ -1067,6 +1113,14 @@ function handle(p, a) {
     }
     case 'sell': {
       for (const arr of [T, S.walls, S.traps]) { const i = arr.findIndex(t => t.id === a.id); if (i < 0) continue; const g = Math.floor(arr[i].spent * .7); S.gold[p] += g; const c = hxy(arr[i].q, arr[i].r); fx({ k: 'txt', x: c.x, y: c.y, s: `+${g}🪙`, c: '#ffe066' }); arr.splice(i, 1); relink(); break; }
+      break;
+    }
+    case 'flag': case 'unflag': case 'buy': case 'tsell': troopAct(p, a); break;
+    case 'gate': {
+      if (over || !canBuild('w', o)) return;
+      if (S.status === 'wave' && enemyOnHex(o)) return msg(p, 'てきがいるところには たてられないよ');
+      const c = Math.round(GATE_COST * WCOST); if (S.gold[p] < c) return msg(p, 'コインがたりないよ 🥲');
+      S.gold[p] -= c; const w = { id: ++uid, q: o.q, r: o.r, lv: 2, g: 1, own: p, spent: c }; w.hp = w.max = wallMax(w); S.walls.push(w); relink(); fx({ k: 'build', x: o.x, y: o.y, w: 1 });
       break;
     }
     case 'rally': { const tw = T.find(t => t.id === a.id); if (!tw || !TW[tw.t].troops) return; if (Math.hypot(a.x - tw.x, a.y - tw.y) > 3.6) return msg(p, '🚩 もうすこし ちかくに おいてね'); if (!okLand(a.x, a.y)) return msg(p, '🚩 そこには おけないよ'); tw.rx = a.x; tw.ry = a.y; for (const t of S.troops || []) if (t.tw === tw.id) t.tgt = 0; fx({ k: 'rally', x: r2(a.x), y: r2(a.y) }); break; }
@@ -1096,8 +1150,8 @@ function snapshot() {
     he: S.heroes.map(h => [h.k, r2(h.x), r2(h.y), h.lv, Math.floor(h.xp), h.f, h.fl, h.a, r2(h.atkT), h.cds.map(c => Math.ceil(c)), Math.ceil(h.hp ?? 999), h.dn ? 1 : 0, r2(h.rv || 0), (h.sl || []).map(o => o.id + o.lv).join(','), h.pk || 0, h.off ? h.off.join(',') : '']),
     cl: S.clones.map(c => [c.k, r2(c.x), r2(c.y), c.f, c.fl, r2(c.atkT)]),
     tw: S.towers.map(t => [t.id, t.t, t.q, t.r, t.lv, t.br, t.own, t.spent, Math.ceil(t.hp), t.max, t.rx === undefined ? null : r2(t.rx), t.rx === undefined ? null : r2(t.ry)]),
-    tr: (S.troops || []).map(t => [t.id, t.ty, r2(t.x), r2(t.y), Math.ceil(t.hp), t.max, t.at > 0 ? 1 : 0, r2(t.vx), r2(t.vy)]),
-    wl2: S.walls.map(w => [w.id, w.q, w.r, w.lv, w.own, w.spent, Math.ceil(w.hp), w.max]),
+    tr: (S.troops || []).map(t => [t.id, t.ty, r2(t.x), r2(t.y), Math.ceil(t.hp), t.max, t.at > 0 ? 1 : 0, r2(t.vx), r2(t.vy), t.p, t.fl]), fl: (S.flags || []).map(f => [f.id, f.p, r2(f.x), r2(f.y)]),
+    wl2: S.walls.map(w => [w.id, w.q, w.r, w.lv, w.own, w.spent, Math.ceil(w.hp), w.max, w.g ? 1 : 0]),
     tp: S.traps.map(p => [p.id, p.t, p.q, p.r, p.lv, p.own, p.spent]),
     en: S.enemies.map(e => [e.id, e.ty, EN[e.ty].horde ? r1(e.x) : r2(e.x), EN[e.ty].horde ? r1(e.y) : r2(e.y), Math.ceil(e.hp), e.max, e.ph, (e.stunT > 0 ? 1 : 0) | (e.slowT > 0 ? 2 : 0) | (e.burnT > 0 ? 4 : 0) | (e.sh > 0 ? 8 : 0) | (e.af & 112) | (e.at ? 128 : 0) | (e.liftT > 0 ? 256 : 0) | (e.petT > 0 ? 512 : 0), r2(e.vx * sm), r2(e.vy * sm)]),
     sm: (S.sums || []).map(s => [s.id, r2(s.x), r2(s.y), s.st, r2(s.hp / s.max), r2(s.vx || 0), r2(s.vy || 0)]), mt: (S.mts || []).map(m => [m.id, r2(m.x), r2(m.y), m.cells]), zn: S.zones.filter(z => !z.inv).map(z => [r2(z.x), r2(z.y), z.r, z.c]), fx: fxq.splice(0) };
@@ -1112,8 +1166,8 @@ function onSnapshot(m) {
     heroes: m.he.map(([k, x, y, lv, xp, f, fl, a, atkT, cds, hp, dn, rv, sl, pk, off], i) => { const o = prevHeroes && prevHeroes[i]; return { k, x, y, lv, xp, f, fl, a, atkT, cds, hp, dn, rv, sl: sl ? sl.split(',').map(t => ({ id: t.slice(0, 2), lv: +t.slice(2) })) : [], pk: pk || 0, off: off ? off.split(',') : null, vx: o ? o.vx ?? x : x, vy: o ? o.vy ?? y : y }; }),
     clones: m.cl.map(([k, x, y, f, fl, atkT]) => ({ k, x, y, f, fl, atkT })), enemies: en, zones: m.zn.map(([x, y, r, c]) => ({ x, y, r, c })),
     towers: m.tw.map(([id, t, q, r, lv, br, own, spent, hp, max, rx, ry]) => { const c = hxy(q, r); return { id, t, q, r, x: c.x, y: c.y, lv, br, own, spent, hp, max, rx: rx ?? undefined, ry: ry ?? undefined }; }),
-    troops: (m.tr || []).map(([id, ty, x, y, hp, max, at, vx, vy]) => ({ id, ty, x, y, hp, max, at, vx, vy })),
-    walls: m.wl2.map(([id, q, r, lv, own, spent, hp, max]) => { const c = hxy(q, r); return { id, q, r, x: c.x, y: c.y, lv, own, spent, hp, max }; }), mts: (m.mt || []).map(([id, x, y, cells]) => ({ id, x, y, cells, hp: 1, max: 1 })),
+    troops: (m.tr || []).map(([id, ty, x, y, hp, max, at, vx, vy, p, fl]) => ({ id, ty, x, y, hp, max, at, vx, vy, p, fl })), flags: (m.fl || []).map(([id, p, x, y]) => ({ id, p, x, y })),
+    walls: m.wl2.map(([id, q, r, lv, own, spent, hp, max, g]) => { const c = hxy(q, r); return { id, q, r, x: c.x, y: c.y, lv, own, spent, hp, max, g }; }), mts: (m.mt || []).map(([id, x, y, cells]) => ({ id, x, y, cells, hp: 1, max: 1 })),
     traps: m.tp.map(([id, t, q, r, lv, own, spent]) => { const c = hxy(q, r); return { id, t, q, r, x: c.x, y: c.y, lv, own, spent }; }) };
   rebuildOcc(); const sig = S.walls.map(w => w.id + ':' + (w.hp / w.max * 4 | 0)).join() + '|' + S.mts.map(m => m.id).join() + '|' + S.towers.map(t => t.id + ':' + (t.hp / t.max * 4 | 0)).join(); if (sig !== guestSig) { guestSig = sig; computeFlow(); }
   if (local && S.heroes[me]) { S.heroes[me].x = local.x; S.heroes[me].y = local.y; S.heroes[me].f = local.f; S.heroes[me].fl = local.fl; }
@@ -1198,7 +1252,8 @@ async function beginGame(cont) {
     S.wave = sv.wave; S.hearts = sv.hearts; if (sv.diff) S.diff = sv.diff; S.gold = sv.gold.slice(0, keys.length);
     const own = o => Math.min(o, keys.length - 1);
     S.towers = sv.towers.map(([t, q, r, lv, br, o, spent]) => ({ id: ++uid, t, q, r, lv, br, own: own(o), spent, cd: 0 }));
-    S.walls = (sv.walls || []).map(([q, r, lv, o, spent]) => ({ id: ++uid, q, r, lv, own: own(o), spent }));
+    S.walls = (sv.walls || []).map(([q, r, lv, o, spent, g]) => ({ id: ++uid, q, r, lv, own: own(o), spent, g: g ? 1 : 0 }));
+    S.flags = []; S.troops = []; for (const [p, x, y, ls] of sv.flags || []) { const F = { id: ++uid, p: own(p), x, y }; S.flags.push(F); for (const it of (ls ? ls.split(',') : [])) { const [ty, spent] = it.split(':'); if (TT[ty]) S.troops.push({ id: ++uid, ty, p: F.p, fl: F.id, spent: +spent, x, y, hp: 1, max: 1, d: 0, rng: TT[ty].rng, cd: 0, vx: 0, vy: 0, at: 0, tgt: 0 }); } }
     S.traps = (sv.traps || []).map(([t, q, r, lv, o, spent]) => { const c = hxy(q, r); return { id: ++uid, t, q, r, x: c.x, y: c.y, lv, own: own(o), spent, cd: 0 }; });
     S.heroes.forEach((h, i) => { const o = sv.heroes[i]; if (o) { h.lv = Math.min(MAXLV, o[1]); h.xp = o[2]; if (Array.isArray(o[3]) && o[3].length) h.sl = o[3].filter(x => SPL[x.id]).slice(0, MAXSL); h.pk = o[4] || 0; if (h.pk) h.off = rollSpellCards(h); } });
     S.np = PORTN(S.wave);
@@ -1226,8 +1281,9 @@ let toastT = 0;
 function toast(s, ms = 1800) { const t = $('toast'); t.textContent = s; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
 function closeSheet() { $('sheet').classList.add('hide'); sel = null; scene && scene.select(null); }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const TIR = { 11: 0, 12: 10, 13: 3, 14: 9, 15: 5 }; // v102 new towers borrow an icon row until they get their own art
 function towerIcon(t, look, w) {
-  const fw = 120, fh = 180, k = w / fw, H = fh * k;
+  const fw = 120, fh = 180, k = w / fw, H = fh * k; if (t > 10) t = TIR[t] ?? 10;
   return `background-image:url(towers3d.webp${V});background-size:${5 * w}px ${11 * H}px;background-position:${-look * w}px ${-(t * H) - H * .12}px;height:${H * .8}px`;
 }
 function structIcon(frame, w) {
@@ -1248,7 +1304,8 @@ function openBuild(o) {
     h += `<div class="desc" id="tdesc">${o.h ? `⛰️ たかいところ：しゃてい +${(.5 * o.h).toFixed(1)}` : 'タワーをえらんでね'}</div>`;
   } else if (buildTab === 'w') {
     const c = Math.round(WL[0].cost * WCOST);
-    h += `<div class="grid3"><button class="tcard big ${g < c ? 'no' : ''}" data-w="1"><div class="ti" style="${structIcon(24, 84)}"></div><span>${WL[0].n}</span>${coin(c)}</button><div class="desc">かべで みちをふさごう！<br>てきは まわりみちするか かべをこわそうとする。<br>Waveがおわると ぜんぶ なおるよ 🔧</div></div>`;
+    const gc = Math.round(GATE_COST * WCOST);
+    h += `<div class="grid3"><button class="tcard big ${g < c ? 'no' : ''}" data-w="1"><div class="ti" style="${structIcon(24, 84)}"></div><span>${WL[0].n}</span>${coin(c)}</button><button class="tcard big ${g < gc ? 'no' : ''}" data-gate="1"><div class="ti gatei">🚪</div><span>もん</span>${coin(gc)}</button><div class="desc">🚪 もんは ヒーローと へいしだけ とおれる。<br>かべで みちをふさごう！<br>てきは まわりみちするか かべをこわそうとする。<br>Waveがおわると ぜんぶ なおるよ 🔧</div></div>`;
   } else {
     h += `<div class="grid3">` + TR.map((B, i) => `<button class="tcard big ${g < B.cost ? 'no' : ''}" data-p="${i}"><div class="ti" style="${structIcon(21 + i, 84)}"></div><span>${B.n}</span>${coin(B.cost)}</button>`).join('') + `</div><div class="desc">わなは みちをふさがないよ · そらのてきには きかない</div>`;
   }
@@ -1263,6 +1320,7 @@ function openBuild(o) {
     const inf = []; if (st) { if (st.d) inf.push(`⚔️ ${Math.round(st.d)}`); if (st.r) inf.push(`📏 ${st.r.toFixed(1)}`); if (st.gold) inf.push(`🪙 +${st.gold}/wave`); if (st.tn) inf.push(`💂 ×${st.tn}`); if (st.slow) inf.push(`🐢 ${Math.round(st.slow * 100)}%`); }
     confirmBox(b, `<b>${esc(B.n)}</b> · 🪙${c}<br>${esc(B.desc)}${inf.length ? '<br>' + inf.join(' · ') : ''}${S.gold[me] < c ? '<br>⚠️ コインがたりないよ' : ''}`, S.gold[me] >= c, () => act({ a: 'build', t: i, q: o.q, r: o.r }));
   });
+  sh.querySelectorAll('[data-gate]').forEach(b => b.onclick = () => { const c = Math.round(GATE_COST * WCOST); confirmBox(b, `<b>🚪 もん</b> · 🪙${c}<br>ヒーローと へいしが ちかづくと ひらく · てきには かべと おなじ`, S.gold[me] >= c, () => act({ a: 'gate', q: o.q, r: o.r })); });
   sh.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { const c = Math.round(WL[0].cost * WCOST); confirmBox(b, `<b>${WL[0].n}</b> · 🪙${c}<br>てきのみちを ふさぐ`, S.gold[me] >= c, () => act({ a: 'wall', q: o.q, r: o.r })); });
   sh.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const B = TR[+b.dataset.p]; confirmBox(b, `<b>${B.n}</b> · 🪙${B.cost}<br>${B.desc}`, S.gold[me] >= B.cost, () => act({ a: 'trap', t: +b.dataset.p, q: o.q, r: o.r })); });
 }
@@ -1277,9 +1335,9 @@ function openTower(tw) {
     const same = S.towers.filter(t => t.t === tw.t && t.lv < 3); if (same.length > 1) { const tot = same.reduce((a, t) => a + upCost(t), 0); h += `<div class="row"><button class="gold" data-upall>⬆️ おなじタワー ぜんぶ (${same.length}こ) · ${tot}</button></div>`; } }
   else if (tw.lv === 3) h += `<div class="desc">⭐ Lv4 のすがたをえらんでね（🪙${upCost(tw)}）</div><div class="brs">${B.b.map((b, i) => `<button data-br="${i}" ${g < upCost(tw) ? 'disabled' : ''}><div class="ti" style="${towerIcon(tw.t, 3 + i, 48)}"></div>${esc(b)}</button>`).join('')}</div><div class="row">${sell}</div>`;
   else h += `<div class="desc">👑 さいだいレベル！</div><div class="row">${sell}</div>`;
-  if (B.troops) h += `<div class="row"><button data-rally>🚩 はたを うごかす</button></div>`;
+  if (B.tt) { const T = TT[B.tt]; h += `<div class="desc">${T.e} ${T.n} Lv${trLv(B.tt)[0]} · ❤️${Math.round(trStats(B.tt).hp)} · ⚔️${Math.round(trStats(B.tt).d)}</div><div class="row"><button class="gold" data-army>🚩 へいしを かう</button></div>`; }
   const sh = $('sheet'); sh.innerHTML = h; sh.classList.remove('hide');
-  const rb = sh.querySelector('[data-rally]'); if (rb) rb.onclick = () => { closeSheet(); rallyMode = tw.id; toast('🚩 はたを おくばしょを タップしてね'); };
+  const ab = sh.querySelector('[data-army]'); if (ab) ab.onclick = () => openArmy();
   const up = sh.querySelector('[data-up]'); if (up) up.onclick = () => { act({ a: 'up', id: tw.id }); closeSheet(); };
   const ua = sh.querySelector('[data-upall]'); if (ua) ua.onclick = () => { act({ a: 'upall', t: tw.t }); closeSheet(); };
   sh.querySelectorAll('[data-br]').forEach(b => b.onclick = () => { act({ a: 'up', id: tw.id, br: +b.dataset.br }); closeSheet(); });
@@ -1288,9 +1346,9 @@ function openTower(tw) {
 function openWall(w) {
   sel = { q: w.q, r: w.r, id: w.id }; scene.select(sel);
   const g = S.gold[me], L = WL[w.lv - 1];
-  let h = sheetHead(`${L.n} · Lv${w.lv}`, g) + `<div class="tw"><div class="ti" style="${structIcon(24 + w.lv - 1, 70)};width:70px"></div><div class="desc">てきのみちを ふさぐ<br>${hpBar(w)}</div></div>`;
+  let h = w.g ? sheetHead('🚪 もん', g) + `<div class="tw"><div class="ti gatei">🚪</div><div class="desc">ヒーローと へいしだけ とおれる · てきには かべ<br>${hpBar(w)}</div></div>` : sheetHead(`${L.n} · Lv${w.lv}`, g) + `<div class="tw"><div class="ti" style="${structIcon(24 + w.lv - 1, 70)};width:70px"></div><div class="desc">てきのみちを ふさぐ<br>${hpBar(w)}</div></div>`;
   const sell = `<button data-sell>${gi('sell')} うる +${Math.floor(w.spent * .7)}</button>`;
-  if (w.lv < 3) { const c = Math.round(WL[w.lv].cost * WCOST); h += `<div class="row"><button class="gold" data-up ${g < c ? 'disabled' : ''}>${gi('up')} ${WL[w.lv].n} · ${c}</button>${sell}</div>`; }
+  if (w.lv < 3 && !w.g) { const c = Math.round(WL[w.lv].cost * WCOST); h += `<div class="row"><button class="gold" data-up ${g < c ? 'disabled' : ''}>${gi('up')} ${WL[w.lv].n} · ${c}</button>${sell}</div>`; }
   else h += `<div class="row">${sell}</div>`;
   const sh = $('sheet'); sh.innerHTML = h; sh.classList.remove('hide');
   const up = sh.querySelector('[data-up]'); if (up) up.onclick = () => { act({ a: 'wup', id: w.id }); closeSheet(); };
@@ -1318,12 +1376,35 @@ function pickHex(X, Y) {
   }
   return null;
 }
-let rallyMode = 0, buildMode = false;
+let rallyMode = 0, buildMode = false, flagMode = 0, flagSel = 0;
+function openArmy() { // v102 🚩 soldiers: up to 5 flags, any mix per flag, bought in the prep phase only
+  if (!S) return; if (buildMode) setBuildMode(false);
+  const g = S.gold[me], my = (S.flags || []).filter(f => f.p === me), tr = (S.troops || []).filter(t => t.p === me), wave = S.status === 'wave';
+  if (!my.find(f => f.id === flagSel)) flagSel = my.length ? my[0].id : 0;
+  let h = sheetHead(`🚩 へいし · 👥${tr.length}/${TROOP_CAP}`, g);
+  h += `<div class="flags">` + my.map((f, i) => `<button data-fs="${f.id}" class="${f.id === flagSel ? 'on' : ''}">🚩${i + 1}<small>${tr.filter(t => t.fl === f.id).length}</small></button>`).join('') + (my.length < FLAG_CAP ? `<button data-fnew>＋🚩</button>` : '') + `</div>`;
+  if (!my.length) h += `<div class="desc">まず「＋🚩」で はたを おこう！<br>へいしは はたのまわりで まもるよ（はた ${FLAG_CAP}こまで）</div>`;
+  else {
+    h += `<div class="army">` + TTK.map(ty => { const T = TT[ty], L = trLv(ty)[0], n = tr.filter(t => t.fl === flagSel && t.ty === ty).length, tot = tr.filter(t => t.ty === ty).length, full = tr.length >= TROOP_CAP || (T.max && tot >= T.max);
+      return `<div class="arow ${L ? '' : 'lock'}"><span class="ae">${T.e}</span><span class="an">${T.n}<small>${L ? `Lv${L} · 🪙${T.c}${T.max ? ` · ${tot}/${T.max}` : ''}` : `🔒 ${TW[T.tw].n}を たてよう`}</small></span><button data-sell1="${ty}" ${n ? '' : 'disabled'}>−</button><b>${n}</b><button class="gold" data-buy="${ty}" ${!L || wave || full || g < T.c ? 'disabled' : ''}>＋</button></div>`; }).join('') + `</div>`;
+    h += `<div class="row"><button data-fmove>📍 はたを うごかす</button><button data-fdel>✖ はたを けす</button></div><div class="desc">${wave ? '⏳ へいしは じゅんびタイムだけ かえるよ' : '−で うると はんがく もどるよ · いきのこった へいしは つぎのWaveで ぜんかいふく'}</div>`;
+  }
+  const sh = $('sheet'); sh.innerHTML = h; sh.classList.remove('hide');
+  const again = () => setTimeout(() => { if (!$('sheet').classList.contains('hide')) openArmy(); }, role === 'guest' ? 260 : 30);
+  sh.querySelectorAll('[data-fs]').forEach(b => b.onclick = () => { flagSel = +b.dataset.fs; openArmy(); });
+  const nw = sh.querySelector('[data-fnew]'); if (nw) nw.onclick = () => { closeSheet(); flagMode = 'new'; toast('🚩 はたを おくばしょを タップしてね'); };
+  const mv = sh.querySelector('[data-fmove]'); if (mv) mv.onclick = () => { closeSheet(); flagMode = flagSel; toast('📍 あたらしい ばしょを タップしてね'); };
+  const dl = sh.querySelector('[data-fdel]'); if (dl) dl.onclick = () => { act({ a: 'unflag', id: flagSel }); again(); };
+  sh.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { act({ a: 'buy', fl: flagSel, ty: b.dataset.buy }); again(); });
+  sh.querySelectorAll('[data-sell1]').forEach(b => b.onclick = () => { act({ a: 'tsell', fl: flagSel, ty: b.dataset.sell1 }); again(); });
+}
+$('bArmy') && ($('bArmy').onclick = () => openArmy());
 function setBuildMode(on) { buildMode = on; const b = $('bBuild'); if (b) b.classList.toggle('on', on); if (!on) closeSheet(); if (scene) scene.bmSig = null; toast(on ? '🔨 たてるモード：じめんを タップしてね' : '🔨 たてるモード おわり', 1200); }
 $('bBuild') && ($('bBuild').onclick = () => setBuildMode(!buildMode));
 function onMapTap(X, Y) {
   if (!S || ['lose', 'win'].includes(S.status)) return;
   if (rallyMode) { const id = rallyMode; rallyMode = 0; const [x, y] = unP(X, Y); act({ a: 'rally', id, x: r2(x), y: r2(y) }); return; }
+  if (flagMode) { const id = flagMode; flagMode = 0; const [x, y] = unP(X, Y); act(id === 'new' ? { a: 'flag', x: r2(x), y: r2(y) } : { a: 'flag', id, x: r2(x), y: r2(y) }); if (id === 'new') setTimeout(() => { const my = (S.flags || []).filter(f => f.p === me); if (my.length) flagSel = my[my.length - 1].id; openArmy(); }, role === 'guest' ? 300 : 30); else setTimeout(openArmy, role === 'guest' ? 300 : 30); return; }
   $('emoBox').classList.add('hide');
   if (!buildMode && !(TUTX.i >= 1 && TUTX.i <= 2)) { closeSheet(); return; } // the map only builds in 🔨 build mode
   const o = pickHex(X, Y); if (!o) return closeSheet();
@@ -1700,13 +1781,14 @@ class Main extends Phaser.Scene {
   syncTroops(dt) {
     const U = U3(); if (!U || !U.syncTroops || !on3()) return;
     const tr = S.troops || [];
-    U.syncTroops(tr, S.towers.filter(t => TW[t.t] && TW[t.t].troops && t.rx !== undefined).map(t => ({ id: t.id, x: t.rx, y: t.ry, sel: (sel && sel.id === t.id) || rallyMode === t.id })), dt);
+    U.syncTroops(tr, (S.flags || []).map(f => ({ id: f.id, x: f.x, y: f.y, mine: f.p === me, sel: flagSel === f.id || flagMode === f.id })), dt);
     for (const t of tr) if (t.hp < t.max) this.bar(sx(t.x), sy(t.x, t.y, hAt(t.x, t.y) + 1.25), 22, t.hp / t.max, 0x69db7c);
+    if (U.syncSpace) U.syncSpace(S.towers.filter(t => t.t === 15).map(t => ({ id: t.id, x: t.x, y: t.y, r: 3.6, n: t.lv < 4 ? t.lv : t.br ? 1 : 4, big: t.lv === 4 && t.br ? 1 : 0 })), S.enemies.filter(e => e.hp > 0), dt); // 🚀
   }
   bar(X, Y, w, f, col) { const g = this.barG; g.fillStyle(0x2b2238, 1).fillRoundedRect(X - w / 2 - 2, Y - 2, w + 4, 8, 4); g.fillStyle(f > .5 ? col : f > .25 ? 0xfcc419 : 0xff6b6b, 1).fillRoundedRect(X - w / 2, Y, Math.max(3, w * Math.max(0, f)), 4, 2); }
   syncWalls() {
     const seen = new Set(), st = MF.struct, sc = 1 / st.ss, oy = st.oy, wk = new Set(S.walls.map(w => hk(w.q, w.r))), U = U3(), now = this.time.now;
-    const ok3 = !!(U && U.syncWalls && U.towersOK() && U.syncWalls(S.walls.map(w => { const v = this.walls.get(w.id); return { id: w.id, lv: w.lv, x: hxy(w.q, w.r).x, y: hxy(w.q, w.r).y, hp: w.hp / w.max, hit: !!(v && v.lhp !== undefined && w.hp < v.lhp - 1), dirs: NB.filter(([dq, dr]) => wk.has(hk(w.q + dq, w.r + dr))).map(([dq, dr]) => Math.atan2(dr * S3 / 2, dq + dr / 2)) }; }), this.game.loop.delta / 1000));
+    const ok3 = !!(U && U.syncWalls && U.towersOK() && U.syncWalls(S.walls.map(w => { const v = this.walls.get(w.id); return { id: w.id, lv: w.lv, x: hxy(w.q, w.r).x, y: hxy(w.q, w.r).y, hp: w.hp / w.max, hit: !!(v && v.lhp !== undefined && w.hp < v.lhp - 1), dirs: NB.filter(([dq, dr]) => wk.has(hk(w.q + dq, w.r + dr))).map(([dq, dr]) => Math.atan2(dr * S3 / 2, dq + dr / 2)), g: w.g, open: w.g ? (S.heroes.some(h => !h.dn && Math.hypot(h.x - hxy(w.q, w.r).x, h.y - hxy(w.q, w.r).y) < 1.5) || (S.troops || []).some(t => Math.hypot(t.x - hxy(w.q, w.r).x, t.y - hxy(w.q, w.r).y) < 1.3)) : 0 }; }), this.game.loop.delta / 1000));
     for (const w of S.walls) {
       seen.add(w.id);
       const c = hxy(w.q, w.r), X = sx(c.x), Y = sy(c.x, c.y), mask = NB.map(([dq, dr]) => wk.has(hk(w.q + dq, w.r + dr)) ? 1 : 0).join('');
@@ -2074,8 +2156,9 @@ class Main extends Phaser.Scene {
         const cfg = TSHOT[f.t] || ['fx_spark_01', 0xffffff, .2], [x1, y1, x2, y2] = f.a, X1 = sx(x1), Y1 = U3() && U3().towersOK() ? sy(x1, y1, hAt(x1, y1) + U3().towerTop(f.tid)) : sy(x1, y1) - 115, X2 = sx(x2), Y2 = sy(x2, y2) - 14;
         if (U3() && U3().towerAim) U3().towerAim(f.tid, x2, y2);
         this.recoil(f.tid);
-        const pdur = Math.min(260, 90 + Math.hypot(X2 - X1, Y2 - Y1) * .6) * (f.t === 2 ? 2.2 : f.t === 1 ? 1.4 : 1), p3 = window.W3D && W3D.vfx && U3() && U3().towersOK() && [0, 1, 2, 3, 4, 6, 9].includes(f.t);
-        if (p3) W3D.vfx('proj', { t: f.t, x1, y1, x2, y2, h1: Math.max(0, hAt(x1, y1)) + U3().towerTop(f.tid), h2: Math.max(0, hAt(x2, y2)) + .45, dur: pdur / 1000 });
+        const pdur = Math.min(260, 90 + Math.hypot(X2 - X1, Y2 - Y1) * .6) * (f.t === 2 ? 2.2 : f.t === 1 ? 1.4 : 1), p3 = window.W3D && W3D.vfx && U3() && U3().towersOK() && [0, 1, 2, 3, 4, 6, 9, 11, 14].includes(f.t);
+        if (f.t === 15 && U3() && U3().shipLaser) { U3().shipLaser(f.tid, x2, y2, !!f.boom); if (f.boom) this.time.delayedCall(200, () => W3D.vfx('boom', { x: x2, y: y2, r: f.boom * .8 })); Snd.play('zap'); break; } // 🚀 lasers come from the ships themselves
+        if (p3) W3D.vfx('proj', { t: f.t === 11 ? 0 : f.t === 14 ? 9 : f.t, x1, y1, x2, y2, h1: Math.max(0, hAt(x1, y1)) + U3().towerTop(f.tid), h2: Math.max(0, hAt(x2, y2)) + .45, dur: pdur / 1000 });
         (p3 ? (a, b, c, d, e, f2, g2, h2, cb) => this.time.delayedCall(h2, cb) : this.proj.bind(this))(X1, Y1, X2, Y2, cfg[0], cfg[1], cfg[2], pdur, () => { if (p3) { if (f.boom) { if (f.t !== 1 && f.t !== 2) W3D.vfx('boom', { x: x2, y: y2, r: f.boom * .8 }); if (Math.random() < .5) W3D.flash(x2, y2, 0xffa040, 4, 300); Snd.play('boom'); } return; } if (f.t === 0 || f.t === 3) this.efx('t_arrow', X2, Y2, 40); if (f.boom) { this.efx('t_boom', X2, Y2 - 6, f.boom * CW * 2.6); this.shock(X2, Y2, f.boom, cfg[1]); if (window.W3D && Math.random() < .5) W3D.flash(x2, y2, 0xffa040, 4, 300); this.burst(X2, Y2, 'fx_smoke_04', 0xcccccc, 5, 60, 500, .25); Snd.play('boom'); } }, f.t !== 0, f.t === 6);
         if (this.cameras.main.worldView.contains(X1, Y1 + 60)) Snd.play(f.t === 1 || f.t === 2 ? 'thud' : f.t === 4 ? 'ice' : 'tshot');
         break;
@@ -2177,7 +2260,7 @@ class Main extends Phaser.Scene {
       const mv = JOY.on && Math.hypot(JOY.x, JOY.y) > .2 && !(window.__castLock > performance.now()); // 詠唱: rooted while summoning
       if (mv) {
         const sp = h.dn ? 0 : 3.2, nx = local.x + JOY.x * sp * dt, ny = local.y + JOY.y * sp * dt / SN * .85;
-        const ok = (x, y) => { const o = hexAt(x, y); return o && HWALK[o.t]; };
+        const cur = hexAt(local.x, local.y), stuck = wallBlk(cur), ok = (x, y) => { const o = hexAt(x, y); return o && HWALK[o.t] && (stuck || o === cur || !wallBlk(o)); }; // v102: no more walking over walls — use a 🚪 gate
         if (ok(nx, ny)) { local.x = nx; local.y = ny; } else if (ok(nx, local.y)) local.x = nx; else if (ok(local.x, ny)) local.y = ny;
         if (Math.abs(JOY.x) > Math.abs(JOY.y) * .8) { local.f = 'right'; local.fl = JOY.x < 0 ? 1 : 0; } else { local.f = JOY.y > 0 ? 'down' : 'up'; local.fl = 0; }
       } else if (h.atkT > 0 && h.f) { local.f = h.f; local.fl = h.fl; }
