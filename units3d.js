@@ -5,7 +5,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Crowd } from './crowd.js?v=6';
-const V = '?v=29';
+const V = '?v=30';
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 let scene, ground = () => 0, atlasMat = null;
 // target world height per monster (≈ old sprite px / 38)
@@ -23,12 +23,12 @@ export const TOWER3D = [
   { m: 'building_market_yellow', b: 'building_market_yellow', gem: 0xffd43b, s: 1.15 },
   { m: 'building_church_blue', b: 'building_church_blue', gem: 0xd0bfff, s: 1.0 },
   { m: 'building_tower_B_blue', b: 'building_tower_base_blue', gem: 0xb197fc, k: { bt: 'tower-square-bottom-b', md: 'tower-square-middle-a', tp: 'tower-round-roof-c', w: 'tower-round-crystals', c: 'p', cr: 1 } },
-  { m: 'building_barracks_blue', b: 'building_barracks_blue', gem: 0xff922b, s: .6 },
-  { m: 'building_tower_A_green', b: 'building_tower_base_green', gem: 0x8ce99a, k: { bt: 'tower-square-bottom-b', md: 'tower-square-middle-b', tp: 'tower-square-top-b', w: 'weapon-ballista', c: 'g' } }, // v102 archer
-  { m: 'building_barracks_blue', b: 'building_barracks_blue', gem: 0xadb5bd, s: .66 }, // tank fort
-  { m: 'building_tower_B_green', b: 'building_tower_base_green', gem: 0x4dd4ac, k: { bt: 'tower-square-bottom-c', md: 'tower-square-middle-c', tp: 'tower-square-top-c', w: 'weapon-turret', c: 't' } }, // robot factory
+  { m: 'building_barracks_blue', b: 'building_barracks_blue', gem: 0xff922b, s: .6, c: { s: 1.3, w: 'flag-wide', ws: 1.1, L: [['tower-square-base-color', 'tower-square-top'], ['tower-square-mid-door', 'tower-square-top-color'], ['tower-square-base-color', 'tower-square-mid-door', 'tower-square-top-color'], ['tower-square-base-color', 'tower-square-mid-door', 'tower-square-top-roof-high-windows']] } }, // v103 knight keep (Kenney Castle Kit)
+  { m: 'building_tower_A_green', b: 'building_tower_base_green', gem: 0x8ce99a, c: { s: 1.35, aim: 'siege-ballista', as: .6, L: [['tower-hexagon-base', 'tower-hexagon-top-wood'], ['tower-hexagon-base', 'tower-hexagon-mid', 'tower-hexagon-top-wood'], ['tower-hexagon-base', 'tower-hexagon-mid', 'tower-hexagon-mid', 'tower-hexagon-top-wood'], ['tower-hexagon-base', 'tower-hexagon-mid', 'tower-hexagon-mid', 'tower-hexagon-mid', 'tower-hexagon-top-wood']] } }, // v103 archer (Castle Kit hex tower + ballista)
+  { m: 'building_barracks_blue', b: 'building_barracks_blue', gem: 0xadb5bd, s: .66, c: { s: 1.6, w: 'flag', ws: .9, L: [['tower-square-arch', 'tower-square-top'], ['tower-square-arch', 'tower-square-top-color'], ['tower-square-arch', 'tower-square-top-color'], ['tower-square-arch', 'tower-square-top-roof-high']] } }, // v103 tank gatehouse
+  { m: 'building_tower_B_green', b: 'building_tower_base_green', gem: 0x4dd4ac, c: { s: .78, L: [['basemodule_garage'], ['basemodule_garage', 'roofmodule_solarpanels'], ['basemodule_garage', 'roofmodule_solarpanels'], ['basemodule_E']], side: { 3: 'windturbine_tall', 4: 'windturbine_tall' } } }, // v103 robot factory (KayKit Space Base Bits)
   { m: 'building_tower_B_blue', b: 'building_tower_base_blue', gem: 0xb197fc, k: { bt: 'tower-round-bottom-b', md: 'tower-round-middle-b', tp: 'tower-round-roof-c', w: 'tower-round-crystals', c: 'p', cr: 1 } }, // mage
-  { m: 'building_tower_A_blue', b: 'building_tower_base_blue', gem: 0x66d9e8, k: { bt: 'tower-round-bottom-a', md: 'tower-round-middle-a', tp: 'tower-round-top-a', w: 'tower-round-crystals', c: 'b', cr: 1 } }, // spaceship base
+  { m: 'building_tower_A_blue', b: 'building_tower_base_blue', gem: 0x66d9e8, c: { s: .66, L: [['landingpad_large', 'lander_B'], ['landingpad_large', 'lander_B'], ['landingpad_large', 'lander_A'], ['landingpad_large', 'structure_tall', 'lander_A']] } }, // v103 spaceship base (KayKit)
 ];
 const BR = [0xffd36b, 0xff7ab8];
 const cache = new Map();
@@ -183,12 +183,29 @@ const TWM = new Map(); let towersReady = false;
 const tlive = new Map();
 export function preloadTowers() {
   const urls = new Set(); TOWER3D.forEach(d => { urls.add(d.m); urls.add(d.b); });
+  const cp = Promise.all(KC_PARTS.map(n => load('kc/' + n + (n.includes('_') ? '.gltf' : '.glb') + V).then(g => { const o = g.scene; o.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; if (m.material.map) m.material.map.magFilter = THREE.NearestFilter; m.material.metalness = 0; m.material.roughness = .7; } }); o.updateMatrixWorld(true); KC.set(n, { o, b: new THREE.Box3().setFromObject(o) }); }))).catch(e => console.warn('kc', e)); // v103 Kenney Castle Kit (CC0) + KayKit Space Base Bits (CC0)
   const kp = load('ktd.glb' + V).then(g => { g.scene.traverse(o => { if (o.parent === g.scene) { const b = new THREE.Box3().setFromObject(o); KTD.set(o.name, { o, h: b.max.y, min: b.min.y }); } }); }).catch(e => console.warn('ktd', e));
-  return Promise.all([kp, ...[...urls].map(u => load(u + '.gltf' + V).then(g => { g.scene.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(g.scene); TWM.set(u, { scene: g.scene, top: box.max.y }); }))]).then(() => { towersReady = true; }).catch(e => console.warn('towers', e));
+  return Promise.all([kp, cp, ...[...urls].map(u => load(u + '.gltf' + V).then(g => { g.scene.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(g.scene); TWM.set(u, { scene: g.scene, top: box.max.y }); }))]).then(() => { towersReady = true; }).catch(e => console.warn('towers', e));
 }
 export const towersOK = () => towersReady;
 function towerMats(root) { root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (atlasMat) o.material = atlasMat; } }); }
-const KTD = new Map(), KMAT = {};
+const KC_PARTS = ['tower-square-base', 'tower-square-base-color', 'tower-square-mid-door', 'tower-square-top', 'tower-square-top-color', 'tower-square-top-roof-high', 'tower-square-top-roof-high-windows', 'tower-square-arch', 'tower-hexagon-base', 'tower-hexagon-mid', 'tower-hexagon-top-wood', 'siege-ballista', 'flag', 'flag-wide', 'metal-gate', 'basemodule_garage', 'basemodule_E', 'roofmodule_solarpanels', 'landingpad_large', 'lander_A', 'lander_B', 'structure_tall', 'windturbine_tall'];
+const KTD = new Map(), KMAT = {}, KC = new Map(); // KC: v103 Kenney Castle Kit + KayKit Space Base Bits parts (kc.glb)
+function kcPart(n) { const P = KC.get(n); if (!P) return null; const o = P.o.clone(true); const c = P.b.getCenter(new THREE.Vector3()); o.position.set(-c.x, -P.b.min.y, -c.z); const w = new THREE.Group(); w.add(o); return { o: w, h: P.b.max.y - P.b.min.y }; }
+function buildKC(t, lv, br) { // stacked kit pieces; weapon (if any) sits on an aim pivot like the KTD towers
+  const D = TOWER3D[t].c, grp = new THREE.Group(), body = new THREE.Group(); grp.add(body);
+  const s = D.s * [0, 1, 1.04, 1.08, 1.12][lv]; body.scale.setScalar(s);
+  let y = 0; for (const n of D.L[lv - 1]) { const p = kcPart(n); if (!p) continue; p.o.position.y = y; body.add(p.o); y += p.h; }
+  const sd = D.side && D.side[lv]; if (sd) { const p = kcPart(sd); if (p) { p.o.position.set(.95, 0, -.6); p.o.scale.setScalar(.55); body.add(p.o); } }
+  const aim = new THREE.Group(); aim.position.y = y; body.add(aim); let wh = 0;
+  if (D.aim) { const p = kcPart(D.aim); if (p) { p.o.scale.setScalar(D.as || 1); p.o.rotation.y = -Math.PI / 2; aim.add(p.o); wh = p.h * (D.as || 1); } }
+  if (D.w) { const p = kcPart(D.w); if (p) { p.o.scale.setScalar(D.ws || 1); p.o.position.y = y - .02; body.add(p.o); wh = Math.max(wh, p.h * (D.ws || 1) * .6); } }
+  const top = (y + wh) * s, gem = new THREE.Object3D(); gem.position.y = top; grp.add(gem);
+  let ring = null;
+  if (lv >= 4) { ring = new THREE.Mesh(new THREE.TorusGeometry(.95, .07, 8, 40), new THREE.MeshStandardMaterial({ color: BR[br ? 1 : 0], emissive: BR[br ? 1 : 0], emissiveIntensity: 1.3, metalness: .6, roughness: .3 })); ring.rotation.x = Math.PI / 2; ring.position.y = .12; grp.add(ring); }
+  scene.add(grp);
+  return { grp, body, gem, ring, top: top + .2, key: t + ':' + lv + ':' + br, base: s, rec: 0, pop: 1, aim, ayaw: Math.random() * 6.28, tyaw: null, ktd: 1, cr: !D.aim };
+}
 function kmat(c) { if (!KMAT[c]) { const tx = new THREE.TextureLoader().load('ktd/c_' + c + '.webp' + V); tx.flipY = false; tx.colorSpace = THREE.SRGBColorSpace; tx.magFilter = THREE.NearestFilter; KMAT[c] = new THREE.MeshStandardMaterial({ map: tx, roughness: .65, metalness: 0 }); } return KMAT[c]; }
 function kpart(name, c) { const P = KTD.get(name); if (!P) return null; const o = P.o.clone(true); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.traverse(m => { if (m.isMesh) { m.material = kmat(c); m.castShadow = true; m.receiveShadow = true; } }); return { o, h: P.h, min: P.min }; }
 function buildKTD(t, lv, br) {
@@ -212,6 +229,7 @@ function buildKTD(t, lv, br) {
   return { grp, body, gem, ring, top: top + .2, key: t + ':' + lv + ':' + br, base: s, rec: 0, pop: 1, aim, ayaw: Math.random() * 6.28, tyaw: null, ktd: 1, cr: K.cr };
 }
 function buildTower(t, lv, br) {
+  if (TOWER3D[t].c && KC.size) return buildKC(t, lv, br);
   if (TOWER3D[t].k && KTD.size) return buildKTD(t, lv, br);
   const D = TOWER3D[t], name = lv <= 1 ? D.b : D.m, M = TWM.get(name), grp = new THREE.Group();
   const body = M.scene.clone(true); towerMats(body); grp.add(body);
@@ -236,7 +254,7 @@ export function syncTowers(list, dt) {
     I.rec = Math.max(0, I.rec - dt * 6);
     I.grp.position.set(2 * tw.x, ground(tw.x, tw.y), 2 * tw.y); I.grp.scale.set(k, k * (1 - I.rec * .12), k);
     if (I.ktd) {
-      if (I.cr) I.aim.rotation.y = now * .8 + tw.id;
+      if (I.cr) { if (I.aim.children.length) I.aim.rotation.y = now * .8 + tw.id; }
       else { if (I.tyaw == null || now - (I.aimT || 0) > 2.5) I.tyaw = I.ayaw + Math.sin(now * .4 + tw.id) * .02; let d = I.tyaw - I.aim.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); I.aim.rotation.y += d * Math.min(1, dt * 10); I.ayaw = I.aim.rotation.y; }
       I.aim.position.z = 0; if (I.rec > 0 && !I.cr) { I.aim.children[0] && (I.aim.children[0].position.z = -I.rec * .08); }
       if (I.ring) I.ring.rotation.z = now * 1.5;
@@ -314,6 +332,8 @@ function buildGate(body, dirs) { // 🚪 v102 gate: two stone towers, an arch an
   g.add(new THREE.Mesh(tower(-.42), WMAT)); g.add(new THREE.Mesh(tower(.42), WMAT));
   g.add(new THREE.Mesh(mergeGeometries([part(BOX(1.1, .18, .5), 0, 1.02, 0, C.st2, .04), part(BOX(.5, .22, .06), 0, 1.25, .26, 0xd94a4a, 0)]), WMAT));
   const leaf = (sx) => { const piv = new THREE.Group(); piv.position.set(sx * .29, 0, 0); const P = []; for (let i = 0; i < 3; i++) P.push(part(BOX(.095, .9, .06), -sx * (.05 + i * .1), .45, 0, i % 2 ? 0x9a6a3f : 0x7a5230, .08)); P.push(part(BOX(.3, .06, .075), -sx * .15, .25, 0, 0x4c4f57, 0)); P.push(part(BOX(.3, .06, .075), -sx * .15, .7, 0, 0x4c4f57, 0)); piv.add(new THREE.Mesh(mergeGeometries(P), WMAT)); g.add(piv); return piv; };
+  const pc = kcPart('metal-gate'); // v103 iron portcullis (Castle Kit) that rises for heroes & soldiers
+  if (pc) { const piv = new THREE.Group(); pc.o.rotation.y = Math.PI / 2; pc.o.scale.set(.86, 1.3, 1); piv.add(pc.o); g.add(piv); return { P: piv }; }
   return { L: leaf(-1), R: leaf(1) };
 }
 const WG = new Map(); const wgeo = (k, f) => { if (!WG.has(k)) WG.set(k, f()); return WG.get(k); };
@@ -335,7 +355,7 @@ export function syncWalls(list, dt) {
     }
     I.pop = Math.min(1, I.pop + dt * 2.6); const k = I.pop < 1 ? 1 - Math.pow(1 - I.pop, 3) * (1 - .35 * Math.sin(I.pop * 10)) : 1;
     if (w.hit) I.sh = 1; I.sh = Math.max(0, I.sh - dt * 5);
-    if (I.gate) { I.op += ((w.open ? 1 : 0) - I.op) * Math.min(1, dt * 7); I.gate.L.rotation.y = I.op * 1.5; I.gate.R.rotation.y = -I.op * 1.5; }
+    if (I.gate) { I.op += ((w.open ? 1 : 0) - I.op) * Math.min(1, dt * (w.open ? 5 : 3)); if (I.gate.P) I.gate.P.position.y = I.op * .82; else { I.gate.L.rotation.y = I.op * 1.5; I.gate.R.rotation.y = -I.op * 1.5; } }
     I.grp.position.set(2 * w.x, ground(w.x, w.y), 2 * w.y); I.body.scale.set(1.25, 1.3 * k, 1.25);
     I.body.position.set(Math.sin(performance.now() * .09) * .05 * I.sh, 0, 0);
     const dmg = w.hp < .5 ? (.5 - w.hp) * .16 : 0; I.body.rotation.z = dmg * Math.sin(w.id * 3.1); I.body.rotation.x = dmg * Math.cos(w.id * 1.7);
