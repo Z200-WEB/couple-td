@@ -20,7 +20,7 @@
 - `vfx3d.js` — VFX core, imports `elemfx.js?v=` and `qfx.js` (three.quarks particles)
 - `elemfx.js` — spell VFX: `SPELLS[hero+slot]` e.g. `shino5`, `mike6`, `taro5`, plus helpers (`mfx`, `magicCircle`, `spikes`, `fall`, `flatBand`, `groundCut`, `bolt3`, `bigHit`, `kick`...)
 - `sound.js` — `Snd.sfx(name,{v,rate,dur})`, `Snd.duck`; ultimate sounds listed in `UFILES`, files in `sfx/*.mp3`
-- **Cache versions must be bumped on every deploy**: elemfx `?v=` inside vfx3d.js → vfx3d `?v=` inside world3d.js → world3d/game/sound `?v=` inside index.html. (Current: game v99, world3d v115, vfx3d v95, elemfx v77, sound v27, sfxgen v4, units3d v45.)
+- **Cache versions must be bumped on every deploy**: elemfx `?v=` inside vfx3d.js → vfx3d `?v=` inside world3d.js → world3d/game/sound `?v=` inside index.html. (Current: game v100, world3d v115, vfx3d v95, elemfx v77, sound v27, sfxgen v4, units3d v45.)
 - Deploy (Claude, when GitHub isn't linked to the session): in the user's Chrome open /upload/main, rebuild each changed file in-page from raw.githubusercontent at HEAD + line patches, check lengths, set them on the file input via DataTransfer, commit directly to main, then confirm the new `?v=` is live on Pages.
 - Deploy = upload changed files at https://github.com/Z200-WEB/couple-td/upload/main (sounds: /upload/main/sfx) → "Commit directly to main" → wait ~100 s for Pages.
 
@@ -92,5 +92,6 @@
    - v106 spells: level-ups give no spell cards (only HP); spells are bought at the 🪄 magic shop TW[16] まほうのみせ (one per player; Lv2/3 = -10/-20%, L4 -40% or -30% + 🪙80/wave) via action 'spbuy' {c:'n:id'|'u:id'}; prices SP_LEARN 220, SP_UP to Lv2..4 = 260/420/650 (× discount). UI: openMagic() from the 🪄 button (#bMagic, next to 🚩) or the shop's tower sheet; without a shop it offers to go build one.
    - v106 soldiers: each 🚩 flag has a mode (f.m 'a' ⚔️ default / 'd' 🛡️, action 'fmode', toggle in openArmy). ⚔️ soldiers chase the nearest enemy anywhere during a wave and come back after; 🛡️ keep the old ±2.4/3.2 leash. Enemies now stop and fight ANY soldier they bump into (troopTouch via per-step TGRID/TBYID grid).
    - v106 scenery: mapgen put() skips ~45% of trees/rocks/bushes/grass by a position hash (RNG sequence unchanged). mapgen v29.
+   - v107 PC controls (game.js, after setBuildMode): body.pc when the pointer isn't coarse → joystick hidden, key badges on buttons (CSS), #kbhelp line (auto-hides after 15 s, H toggles). Keys: WASD/arrows drive JOY (kbJoy), 1–5 cast slot aimed at the mouse (MOUSE from Phaser pointermove → unP → cast tx/ty; outside a wave or with no recent mouse it falls back to the button's normal tap), 6 love, B build, F soldiers, M magic shop, Enter/Space start wave, Esc closes. Ignored while typing in inputs.
    - Next: user check of 宵断ち/黒月閃, then 🌑 spell 2 (影領域 / 黒猫領域展開) — ask the user first; 天の川 parked for a star spell.
 4. Later: element reactions / couple fusion (🔥+⛰️ lava already works as the first one).

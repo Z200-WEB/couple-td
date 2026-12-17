@@ -414,6 +414,12 @@ button:active:not(:disabled){transform:translateY(2px) scale(.9);transition-dura
 #port{position:absolute!important;left:calc(14px + env(safe-area-inset-left));bottom:calc(150px + env(safe-area-inset-bottom));width:58px!important;height:58px;border-radius:50%!important;pointer-events:auto;z-index:6}
 #port b{bottom:4px!important;font-size:11px!important}
 #bBuild{position:absolute;z-index:6;right:calc(262px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:56px;height:56px;padding:0;border-radius:50%;font-size:26px;background:radial-gradient(circle at 50% 30%,#ffd58a,#c9781e);box-shadow:0 0 0 2.5px #fff6,0 4px 10px #0007}
+body.pc #joy{display:none!important}
+body.pc #bBuild::after,body.pc #bArmy::after,body.pc #bMagic::after,body.pc #bReady::after,body.pc #spells .sp::before{position:absolute;top:-4px;left:-4px;min-width:16px;height:16px;padding:0 3px;border-radius:5px;background:#fff;color:#222;font:800 10px/16px system-ui,sans-serif;text-align:center;box-shadow:0 1px 3px #0008;pointer-events:none;z-index:3}
+body.pc #bBuild::after{content:'B'}body.pc #bArmy::after{content:'F'}body.pc #bMagic::after{content:'M'}body.pc #bReady::after{content:'Enter';top:-8px}
+body.pc #spells .sp{position:relative}body.pc #spells .sp:nth-child(1)::before{content:'1'}body.pc #spells .sp:nth-child(2)::before{content:'2'}body.pc #spells .sp:nth-child(3)::before{content:'3'}body.pc #spells .sp:nth-child(4)::before{content:'4'}body.pc #spells .sp:nth-child(5)::before{content:'5'}body.pc #spells .sp:nth-child(6)::before{content:'6'}
+.sp.kbhit{transform:scale(.9)}
+#kbhelp{position:absolute;left:50%;top:calc(46px + env(safe-area-inset-top));transform:translateX(-50%);max-width:62vw;text-align:center;z-index:5;font:700 11px/1.5 system-ui,sans-serif;color:#fff;background:#000a;border-radius:10px;padding:6px 10px;pointer-events:none;display:none;transition:opacity .6s}body.pc #kbhelp{display:block}body.pc #kbhelp.off{opacity:0}
 #bMagic{position:absolute;z-index:6;right:calc(388px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:56px;height:56px;padding:0;border-radius:50%;font-size:26px;background:radial-gradient(circle at 50% 30%,#fcc2d7,#c2255c);box-shadow:0 0 0 2.5px #fff6,0 4px 10px #0006}
 .lbtn{overflow:visible}.lbtn span{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);font-size:10px;font-weight:800;color:#fff;background:#0009;border-radius:8px;padding:1px 6px;white-space:nowrap;pointer-events:none}
 .mode{display:flex;gap:6px;margin:8px 0 4px}.mode button{flex:1;padding:10px 6px;border-radius:14px;font-size:15px;background:#ffffff14;line-height:1.2}.mode button small{display:block;font-size:10px;opacity:.8;font-weight:600}.mode button.on{background:#ffe066;color:#3b2a00;box-shadow:0 0 0 2px #fff8}
@@ -519,6 +525,7 @@ button:active:not(:disabled){transform:translateY(2px) scale(.9);transition-dura
   <div id="banner"></div>
   <div id="tut" class="hide panel"></div>
   <div id="joy"><div id="knob"></div></div>
+  <div id="kbhelp">⌨️ WASD いどう · 1〜5 まほう（マウスの ほうへ）· B たてる · F へいし · M まほうや · Enter スタート · Esc とじる · H ヘルプ</div>
   <button id="follow"></button>
   <button id="bBuild" title="build">🔨</button>
   <button id="bArmy" class="lbtn" title="army">🚩<span>へいし</span></button>
@@ -549,7 +556,7 @@ button:active:not(:disabled){transform:translateY(2px) scale(.9);transition-dura
 <script src="spglyph.js?v=2"></script>
 <script src="sfxgen.js?v=4"></script>
 <script src="sound.js?v=27"></script>
-<script src="game.js?v=99"></script>
+<script src="game.js?v=100"></script>
 <script>
 document.getElementById('bSpeed').innerHTML = gi('fast');
 document.getElementById('bGift').innerHTML = gi('gift');

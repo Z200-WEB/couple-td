@@ -1540,6 +1540,28 @@ function renderSpells() {
   $('portXp').style.width = (h.lv >= MAXLV ? 100 : Math.min(100, h.xp / xpNeed(h.lv) * 100)) + '%';
   const pp = $('portPick'); if (pp) { pp.classList.toggle('hide', !(h.pk > 0)); pp.textContent = h.pk > 1 ? '🃏' + h.pk : '🃏'; }
 }
+// ---- v107 💻 PC controls: WASD / arrows move, 1–5 spells (aimed at the mouse), 6 love, B build, F soldiers, M magic, Enter/Space start, Esc close ----
+const MOUSE = { wx: 0, wy: 0, t: 0 }, KEYS = new Set(); let kbMove = false;
+const PC = !(window.matchMedia && matchMedia('(pointer:coarse)').matches); if (PC) document.body.classList.add('pc');
+function kbJoy() { let x = 0, y = 0; if (KEYS.has('a') || KEYS.has('arrowleft')) x--; if (KEYS.has('d') || KEYS.has('arrowright')) x++; if (KEYS.has('w') || KEYS.has('arrowup')) y--; if (KEYS.has('s') || KEYS.has('arrowdown')) y++;
+  if (x || y) { const l = Math.hypot(x, y); JOY.x = x / l; JOY.y = y / l; JOY.on = true; kbMove = true; if (scene) scene.follow = true; } else if (kbMove) { kbMove = false; JOY.on = false; JOY.x = JOY.y = 0; } }
+function kbCast(i) { if (!S || !spBtns[i]) return; const h = S.heroes[me]; if (i < 5 && !(h && h.sl && h.sl[i])) return openMagic();
+  if (i < 5 && performance.now() - MOUSE.t < 4000 && S.status === 'wave') { const [tx, ty] = unP(MOUSE.wx, MOUSE.wy); act({ a: 'cast', s: i, tx: r2(tx), ty: r2(ty) }); Snd.play('tap'); spBtns[i].classList.add('kbhit'); setTimeout(() => spBtns[i].classList.remove('kbhit'), 150); }
+  else spBtns[i].onclick(); }
+document.addEventListener('keydown', e => {
+  const tg = e.target; if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.tagName === 'SELECT' || tg.isContentEditable)) return; if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { KEYS.add(k); kbJoy(); e.preventDefault(); return; }
+  if (e.repeat) return;
+  if (k >= '1' && k <= '6') { kbCast(+k - 1); e.preventDefault(); }
+  else if (k === 'b') $('bBuild').click(); else if (k === 'f') openArmy(); else if (k === 'm') openMagic();
+  else if (k === 'enter' || k === ' ') { if (S && S.status === 'build') $('bReady').click(); e.preventDefault(); }
+  else if (k === 'escape') { if (buildMode) setBuildMode(false); closeSheet(); }
+  else if (k === 'h') $('kbhelp').classList.toggle('off');
+});
+setTimeout(() => { const kh = $('kbhelp'); if (kh) kh.classList.add('off'); }, 15000);
+document.addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (KEYS.delete(k)) kbJoy(); });
+window.addEventListener('blur', () => { KEYS.clear(); kbJoy(); });
 $('bReady').onclick = () => { if (!S || S.status !== 'build') return; if (S.picked && !S.picked[me]) { cardKey = ''; renderCards(); return; } act({ a: 'ready' }); };
 $('bSpeed').onclick = () => act({ a: 'speed' });
 function openShop() {
@@ -1746,6 +1768,7 @@ class Main extends Phaser.Scene {
     });
     this.input.on('pointerup', p => { if (pinch) { if (!this.input.manager.pointers.some(q => q.isDown)) pinch = null; return; } if (down && !down.moved) onMapTap(p.worldX, p.worldY); down = null; });
     this.input.on('wheel', (p, o, dx, dy) => this.setZoom(this.lz * (dy > 0 ? .9 : 1.1)));
+    this.input.on('pointermove', p => { if (p.pointerType === 'mouse' || p.wasTouch === false) { MOUSE.wx = p.worldX; MOUSE.wy = p.worldY; MOUSE.t = performance.now(); } }); // v107 PC: spells aim at the mouse
     window.addEventListener('resize', () => setTimeout(() => this.layout(), 60));
     this.lz = .8; this.cameras.main.setZoom(.8 * RS);
     this.layout();
