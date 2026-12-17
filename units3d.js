@@ -5,7 +5,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Crowd } from './crowd.js?v=6';
-const V = '?v=30';
+const V = '?v=31';
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 let scene, ground = () => 0, atlasMat = null;
 // target world height per monster (≈ old sprite px / 38)
@@ -110,15 +110,22 @@ export function syncMonsters(list, dt) {
 // ---- friendly troops (same GPU crowd) + rally flags ----
 const TROOP_CT = { knight: 'knight', archer: 'rogue', tank: 'barbarian', mage: 'mage' }; // v102 soldier type → baked crowd model
 const rlive = new Map(), rdy = [];
-function syncRobots(list, dt) { // 🤖 robots are few (≤10 each) so they are real skinned models
-  if (list.length && !MON.has('robot')) { preloadMonsters(['robot']); return; }
-  const seen = new Set();
-  for (const t of list) { seen.add(t.id); let I = rlive.get(t.id); if (!I) { I = makeInst('robot'); I.born = 0; rlive.set(t.id, I); }
+let RB = null, RBP = null; // v105 🤖 "low poly mech" by KI NG (Sketchfab, CC BY 4.0) — split into body + two legs on hip pivots, animated in code
+function robotModel() { if (!RBP) RBP = load('mon_robot.glb' + V).then(g => { const mat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .25, roughness: .55 }); g.scene.traverse(o => { if (o.isMesh) { if (!o.geometry.attributes.normal) { o.geometry = o.geometry.toNonIndexed(); o.geometry.computeVertexNormals(); } o.material = mat; o.castShadow = true; o.receiveShadow = true; } }); RB = g.scene; }).catch(e => console.warn('robot', e)); return RBP; }
+function syncRobots(list, dt) {
+  if (list.length && !RB) { robotModel(); return; }
+  const seen = new Set(), now = performance.now() / 1000;
+  for (const t of list) { seen.add(t.id); let I = rlive.get(t.id);
+    if (!I) { const grp = new THREE.Group(), m = RB.clone(true); m.scale.setScalar(1.35); grp.add(m); scene.add(grp); const body = m.getObjectByName('body'); I = { grp, m, body, by: body ? body.position.y : 0, bz: body ? body.position.z : 0, hl: m.getObjectByName('hipL'), hr: m.getObjectByName('hipR'), born: 0, yaw: 0, ph: Math.random() * 6, rec: 0, walk: 0 }; rlive.set(t.id, I); }
     I.born = Math.min(1, I.born + dt * 3); I.grp.scale.setScalar(Math.max(.01, I.born));
-    const sp = Math.hypot(t.vx, t.vy); if (sp > .05) { const yaw = Math.atan2(t.vx, t.vy); let d = yaw - I.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); I.yaw += d * Math.min(1, dt * 12); }
-    I.grp.position.set(2 * t.x, ground(t.x, t.y), 2 * t.y); I.grp.rotation.y = I.yaw; setAnim(I, t.at ? 'atk' : sp > .15 ? 'move' : (I.act.Idle ? 'Idle' : 'move')); I.mixer.update(dt); }
-  for (const [id, I] of rlive) if (!seen.has(id)) { rlive.delete(id); if (I.act.death) { setAnim(I, 'death'); I.t = 0; rdy.push(I); } else drop(I.grp); }
-  for (let i = rdy.length - 1; i >= 0; i--) { const I = rdy[i]; I.t += dt; I.mixer.update(dt); if (I.t > 1.2) { drop(I.grp); rdy.splice(i, 1); } }
+    const sp = Math.hypot(t.vx, t.vy); if (sp > .05) { const yaw = Math.atan2(t.vx, t.vy); let d = yaw - I.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); I.yaw += d * Math.min(1, dt * 8); }
+    I.walk += ((sp > .15 && !t.at ? 1 : 0) - I.walk) * Math.min(1, dt * 6); I.ph += dt * 7 * I.walk;
+    if (t.at && I.rec <= 0) I.rec = 1; I.rec = Math.max(0, I.rec - dt * 5);
+    const sw = Math.sin(I.ph) * .5 * I.walk; if (I.hl) I.hl.rotation.x = sw; if (I.hr) I.hr.rotation.x = -sw;
+    if (I.body) { I.body.position.y = I.by + Math.abs(Math.cos(I.ph)) * .014 * I.walk + Math.sin(now * 2 + t.id) * .004; I.body.position.z = I.bz - I.rec * .03; I.body.rotation.y = Math.sin(now * .9 + t.id) * .08 * (1 - I.walk); }
+    I.grp.position.set(2 * t.x, ground(t.x, t.y), 2 * t.y); I.grp.rotation.y = I.yaw; I.grp.rotation.z = Math.sin(I.ph) * .03 * I.walk; }
+  for (const [id, I] of rlive) if (!seen.has(id)) { rlive.delete(id); I.t = 0; rdy.push(I); }
+  for (let i = rdy.length - 1; i >= 0; i--) { const I = rdy[i]; I.t += dt; I.grp.rotation.x = Math.min(1.3, I.t * 2.5); I.grp.position.y -= dt * .6; if (I.t > 1.1) { scene.remove(I.grp); rdy.splice(i, 1); } }
 }
 // ---- 🚀 spaceship towers: ships hover over their tower and fly out to circle the enemy they shoot ----
 const slive = new Map(), beams = []; let shipM = null, shipP = null;
