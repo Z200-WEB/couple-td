@@ -79,7 +79,8 @@ function genMap(stage) {
   for (const o of all) if (o.t === 'land' && R() < .06) { const ups = nbrs(o).filter(n => (n.t === 'land' || n.t === 'goal') && n.h === o.h + 1); if (ups.length) { o.t = 'ramp'; o.to = pick(ups); } }
   // decor
   const decor = [], town = [];
-  const put = (arr, m, x, y, z, rot = 0, s = 1) => arr.push([m, +x.toFixed(3), +y.toFixed(3), +z.toFixed(3), rot, s]);
+  const THIN = /tree|Tree|Bush|Rock|rock|Grass|stump|log|mushroom|Mushroom|Fern|stone_large|cactus|hill_single/, thin = (m, x, z) => { const h = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return h - Math.floor(h) > .45; }; // v106: about half the trees/rocks/bushes are skipped (position hash, so the RNG sequence and the map stay the same)
+  const put = (arr, m, x, y, z, rot = 0, s = 1) => { if (arr === decor && y > -2 && THIN.test(m) && thin(m, x, z)) return; arr.push([m, +x.toFixed(3), +y.toFixed(3), +z.toFixed(3), rot, s]); };
   for (const o of all) {
     const [x, z] = wxz(o.q, o.r), top = o.h;
     const F = T.nf, nf = a => 'nf_' + pick(a), edge = (n, d) => { const [nx, nz] = wxz(n.q, n.r); return [x + (nx - x) * d, z + (nz - z) * d]; };

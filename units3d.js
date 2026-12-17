@@ -5,7 +5,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Crowd } from './crowd.js?v=6';
-const V = '?v=31';
+const V = '?v=32';
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 let scene, ground = () => 0, atlasMat = null;
 // target world height per monster (≈ old sprite px / 38)
@@ -29,6 +29,7 @@ export const TOWER3D = [
   { m: 'building_tower_B_green', b: 'building_tower_base_green', gem: 0x4dd4ac, c: { s: .78, L: [['basemodule_garage'], ['basemodule_garage', 'roofmodule_solarpanels'], ['basemodule_garage', 'roofmodule_solarpanels'], ['basemodule_E']], side: { 3: 'windturbine_tall', 4: 'windturbine_tall' } } }, // v103 robot factory (KayKit Space Base Bits)
   { m: 'building_tower_B_blue', b: 'building_tower_base_blue', gem: 0xb197fc, k: { bt: 'tower-round-bottom-b', md: 'tower-round-middle-b', tp: 'tower-round-roof-c', w: 'tower-round-crystals', c: 'p', cr: 1 } }, // mage
   { m: 'building_tower_A_blue', b: 'building_tower_base_blue', gem: 0x66d9e8, c: { s: .66, L: [['landingpad_large', 'lander_B'], ['landingpad_large', 'lander_B'], ['landingpad_large', 'lander_A'], ['landingpad_large', 'structure_tall', 'lander_A']] } }, // v103 spaceship base (KayKit)
+  { m: 'building_tower_B_blue', b: 'building_tower_base_blue', gem: 0xf783ac, c: { s: 1.3, w: 'flag-pennant', ws: 1, L: [['tower-hexagon-base', 'tower-hexagon-roof'], ['tower-hexagon-base', 'tower-hexagon-mid', 'tower-hexagon-roof'], ['tower-hexagon-base', 'tower-hexagon-mid', 'tower-hexagon-roof'], ['tower-hexagon-base', 'tower-hexagon-mid', 'tower-hexagon-mid', 'tower-hexagon-roof']] } }, // v106 🪄 magic shop
 ];
 const BR = [0xffd36b, 0xff7ab8];
 const cache = new Map();
@@ -196,7 +197,7 @@ export function preloadTowers() {
 }
 export const towersOK = () => towersReady;
 function towerMats(root) { root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (atlasMat) o.material = atlasMat; } }); }
-const KC_PARTS = ['tower-square-base', 'tower-square-base-color', 'tower-square-mid-door', 'tower-square-top', 'tower-square-top-color', 'tower-square-top-roof-high', 'tower-square-top-roof-high-windows', 'tower-square-arch', 'tower-hexagon-base', 'tower-hexagon-mid', 'tower-hexagon-top-wood', 'siege-ballista', 'flag', 'flag-wide', 'metal-gate', 'basemodule_garage', 'basemodule_E', 'roofmodule_solarpanels', 'landingpad_large', 'lander_A', 'lander_B', 'structure_tall', 'windturbine_tall'];
+const KC_PARTS = ['tower-square-base', 'tower-square-base-color', 'tower-square-mid-door', 'tower-square-top', 'tower-square-top-color', 'tower-square-top-roof-high', 'tower-square-top-roof-high-windows', 'tower-square-arch', 'tower-hexagon-base', 'tower-hexagon-mid', 'tower-hexagon-top-wood', 'siege-ballista', 'flag', 'flag-wide', 'flag-pennant', 'tower-hexagon-roof', 'metal-gate', 'basemodule_garage', 'basemodule_E', 'roofmodule_solarpanels', 'landingpad_large', 'lander_A', 'lander_B', 'structure_tall', 'windturbine_tall'];
 const KTD = new Map(), KMAT = {}, KC = new Map(); // KC: v103 Kenney Castle Kit + KayKit Space Base Bits parts (kc.glb)
 function kcPart(n) { const P = KC.get(n); if (!P) return null; const o = P.o.clone(true); const c = P.b.getCenter(new THREE.Vector3()); o.position.set(-c.x, -P.b.min.y, -c.z); const w = new THREE.Group(); w.add(o); return { o: w, h: P.b.max.y - P.b.min.y }; }
 function buildKC(t, lv, br) { // stacked kit pieces; weapon (if any) sits on an aim pivot like the KTD towers

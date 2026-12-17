@@ -414,6 +414,14 @@ button:active:not(:disabled){transform:translateY(2px) scale(.9);transition-dura
 #port{position:absolute!important;left:calc(14px + env(safe-area-inset-left));bottom:calc(150px + env(safe-area-inset-bottom));width:58px!important;height:58px;border-radius:50%!important;pointer-events:auto;z-index:6}
 #port b{bottom:4px!important;font-size:11px!important}
 #bBuild{position:absolute;z-index:6;right:calc(262px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:56px;height:56px;padding:0;border-radius:50%;font-size:26px;background:radial-gradient(circle at 50% 30%,#ffd58a,#c9781e);box-shadow:0 0 0 2.5px #fff6,0 4px 10px #0007}
+#bMagic{position:absolute;z-index:6;right:calc(388px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:56px;height:56px;padding:0;border-radius:50%;font-size:26px;background:radial-gradient(circle at 50% 30%,#fcc2d7,#c2255c);box-shadow:0 0 0 2.5px #fff6,0 4px 10px #0006}
+.lbtn{overflow:visible}.lbtn span{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);font-size:10px;font-weight:800;color:#fff;background:#0009;border-radius:8px;padding:1px 6px;white-space:nowrap;pointer-events:none}
+.mode{display:flex;gap:6px;margin:8px 0 4px}.mode button{flex:1;padding:10px 6px;border-radius:14px;font-size:15px;background:#ffffff14;line-height:1.2}.mode button small{display:block;font-size:10px;opacity:.8;font-weight:600}.mode button.on{background:#ffe066;color:#3b2a00;box-shadow:0 0 0 2px #fff8}
+.mgh{font-weight:800;font-size:13px;margin:8px 2px 4px;color:#ffe9f3}.mgh .disc{background:#2b8a3e;color:#fff;border-radius:8px;padding:1px 6px;font-size:11px}
+.mgg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:7px}
+.mgc{display:grid;grid-template-columns:40px 1fr;grid-template-rows:auto auto auto;align-items:center;text-align:left;gap:1px 6px;padding:8px;border-radius:14px;background:linear-gradient(160deg,#3a4280,#1c2048);box-shadow:inset 0 0 0 2px var(--rc);min-height:74px}
+.mgc .ce{grid-row:1/span 3;font-size:30px}.mgc b{font-size:13px;color:#fff}.mgc small{font-size:10px;color:#e2dbff;line-height:1.3}.mgc em{grid-column:1/span 2;font-style:normal;font-size:12px;color:#ffe08a;text-align:right}
+.mgc .pips{font-style:normal;font-size:10px;color:#ffd36b;letter-spacing:1px}.mgc .rec{font-style:normal;font-size:10px;color:#69db7c;font-weight:800}.mgc.poor{opacity:.55}.mgc.mx{opacity:.7}
 #bArmy{position:absolute;z-index:6;right:calc(326px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:56px;height:56px;padding:0;border-radius:50%;font-size:26px;background:radial-gradient(circle at 50% 30%,#a5d8ff,#1c7ed6);box-shadow:0 0 0 2.5px #fff6,0 4px 10px #0006}
 .flags{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px}.flags button{min-width:54px;padding:6px 8px;border-radius:12px}.flags button.on{background:#ffe066;color:#3b2a00}.flags small{display:block;font-size:11px;opacity:.8}
 .army{display:flex;flex-direction:column;gap:6px}.arow{display:flex;align-items:center;gap:8px;background:#0002;border-radius:12px;padding:6px 8px}.arow.lock{opacity:.55}.arow .ae{font-size:24px;width:30px;text-align:center}.arow .an{flex:1;font-weight:800}.arow .an small{display:block;font-weight:600;font-size:11px;opacity:.85}.arow b{min-width:26px;text-align:center;font-size:18px}.arow button{width:40px;height:36px;padding:0;font-size:20px;border-radius:10px}
@@ -423,8 +431,8 @@ button:active:not(:disabled){transform:translateY(2px) scale(.9);transition-dura
 #joy{bottom:calc(16px + env(safe-area-inset-bottom))!important}
 #follow{left:calc(150px + env(safe-area-inset-left))!important;right:auto!important;bottom:calc(18px + env(safe-area-inset-bottom))!important}
 .tcard.pick{box-shadow:0 0 0 3px #ffe08a,0 0 14px #ffe08a99;transform:translateY(-2px)}
-@media (max-height:430px){#dock{transform:scale(.84)!important}#bBuild{right:calc(222px + env(safe-area-inset-right));width:50px;height:50px;font-size:23px}#bArmy{right:calc(280px + env(safe-area-inset-right));width:50px;height:50px;font-size:23px}#port{bottom:calc(134px + env(safe-area-inset-bottom))}}
-@media (orientation:portrait){#joy{bottom:calc(20px + env(safe-area-inset-bottom))!important}#port{bottom:calc(160px + env(safe-area-inset-bottom))}#bReady{bottom:calc(240px + env(safe-area-inset-bottom))!important}#bBuild{right:calc(14px + env(safe-area-inset-right));bottom:calc(240px + env(safe-area-inset-bottom))}#bArmy{right:calc(14px + env(safe-area-inset-right));bottom:calc(304px + env(safe-area-inset-bottom))}}
+@media (max-height:430px){#dock{transform:scale(.84)!important}#bBuild{right:calc(222px + env(safe-area-inset-right));width:50px;height:50px;font-size:23px}#bArmy{right:calc(280px + env(safe-area-inset-right));width:50px;height:50px;font-size:23px}#bMagic{right:calc(336px + env(safe-area-inset-right));width:50px;height:50px;font-size:23px}#port{bottom:calc(134px + env(safe-area-inset-bottom))}}
+@media (orientation:portrait){#joy{bottom:calc(20px + env(safe-area-inset-bottom))!important}#port{bottom:calc(160px + env(safe-area-inset-bottom))}#bReady{bottom:calc(240px + env(safe-area-inset-bottom))!important}#bBuild{right:calc(14px + env(safe-area-inset-right));bottom:calc(240px + env(safe-area-inset-bottom))}#bArmy{right:calc(14px + env(safe-area-inset-right));bottom:calc(304px + env(safe-area-inset-bottom))}#bMagic{right:calc(14px + env(safe-area-inset-right));bottom:calc(374px + env(safe-area-inset-bottom))}}
 
 @media (orientation:landscape){
   #sheet{left:calc(6px + env(safe-area-inset-left))!important;right:auto!important;top:calc(6px + env(safe-area-inset-top))!important;bottom:calc(6px + env(safe-area-inset-bottom))!important;margin:0!important;width:min(430px,56vw);max-width:none!important;max-height:none!important;border-radius:20px!important;padding:8px 10px!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
@@ -513,7 +521,8 @@ button:active:not(:disabled){transform:translateY(2px) scale(.9);transition-dura
   <div id="joy"><div id="knob"></div></div>
   <button id="follow"></button>
   <button id="bBuild" title="build">🔨</button>
-  <button id="bArmy" title="army">🚩</button>
+  <button id="bArmy" class="lbtn" title="army">🚩<span>へいし</span></button>
+  <button id="bMagic" class="lbtn" title="magic">🪄<span>まほう</span></button>
   <button id="bReady" class="gold">▶ スタート</button>
 <div id="port"><img id="portImg"><b id="portLv">Lv1</b><i id="portXp"></i><span id="portPick" class="hide">🃏</span></div>
   <div id="dock" class="panel">
@@ -532,15 +541,15 @@ button:active:not(:disabled){transform:translateY(2px) scale(.9);transition-dura
 
 <script>(function(){var n=0;window.__err=function(m){try{if(n++>4)return;var d=document.getElementById('errbox');if(!d){d=document.createElement('div');d.id='errbox';d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:99999;max-width:70vw;background:rgba(40,20,40,.85);color:#ffd6e7;font:11px/1.3 monospace;padding:6px 8px;border-radius:8px;pointer-events:auto';d.onclick=function(){d.remove()};document.body.appendChild(d)}d.textContent='⚠ '+String(m).slice(0,160);localStorage.setItem('ctd-lasterr',String(m).slice(0,300));setTimeout(function(){d&&d.remove()},9000)}catch(e){}};window.addEventListener('error',function(e){window.__err((e.message||'error')+' @'+(e.filename||'').split('/').pop()+':'+e.lineno)});window.addEventListener('unhandledrejection',function(e){window.__err('promise: '+(e.reason&&e.reason.message||e.reason))})})();</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three.quarks":"https://cdn.jsdelivr.net/npm/three.quarks@0.15.7/dist/three.quarks.esm.min.js","quarks.core":"https://cdn.jsdelivr.net/npm/quarks.core@0.15.7/dist/quarks.core.esm.js"}}</script>
-<script type="module" src="world3d.js?v=114"></script>
+<script type="module" src="world3d.js?v=115"></script>
 <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js"></script>
-<script src="mapgen.js?v=28"></script>
+<script src="mapgen.js?v=29"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script src="icons.js?v=12"></script>
 <script src="spglyph.js?v=2"></script>
 <script src="sfxgen.js?v=4"></script>
 <script src="sound.js?v=27"></script>
-<script src="game.js?v=97"></script>
+<script src="game.js?v=99"></script>
 <script>
 document.getElementById('bSpeed').innerHTML = gi('fast');
 document.getElementById('bGift').innerHTML = gi('gift');

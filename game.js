@@ -116,7 +116,7 @@ const TW = [
   { n: 'こおりのとう', cost: 70, r: 2.3, d: 3, rt: .9, air: 1, slow: .4, col: 0x74c0fc, desc: 'てきをおそくする', b: ['こおりづけ（もっとおそく）', 'ふぶき（ぜんぶ）'] },
   { n: 'いかずちのとう', cost: 110, r: 2.5, d: 11, rt: 1.2, air: 1, chain: 3, col: 0xffe066, desc: 'つぎつぎ とびうつる', b: ['10れんさ', 'あらし（2ばいはやい）'] },
   { n: 'ほのおのとう', cost: 100, r: 1.9, d: 3, rt: 1, burn: 7, splash: .6, col: 0xff6b6b, desc: 'もやしつづける · そらはだめ', b: ['かざん（2ばい）', 'ドラゴン（そらOK）'] },
-  { n: 'きんこう', cost: 120, gold: 25, col: 0xffd43b, desc: 'Waveごとに コインがでる', b: ['ぎんこう（りそく）', 'ふくぶくろ（ランダム）'] },
+  { n: 'きんこう', cost: 120, gold: 1, col: 0xffd43b, desc: '🏦 Waveごとに コインがでる（てきを たおしても コインは でないよ）· 2こめからは たかくなる', b: ['ぎんこう（りそく）', 'ふくぶくろ（ランダム）'] },
   { n: 'はたのとう', cost: 120, r: 1.6, buff: .3, col: 0xd0bfff, desc: 'まわりのタワーを はやくする', b: ['しんぐん（もっとはやく）', 'いやし（❤️かいふく）'] },
   { n: 'ねむりのとう', cost: 90, r: 2.3, d: 2, rt: 3, air: 1, sleep: 1.5, col: 0xb197fc, desc: 'てきを ねむらせる', b: ['ねむりのわ（ぜんぶ）', 'ながれぼし（つよい）'] },
   { n: 'ナイトのとりで', cost: 110, tt: 'knight', col: 0xff922b, desc: '🛡️ ナイトが かえるようになる · Lvで ナイトが つよくなる', b: ['てっぺき（HP+40%）', 'けんせい（こうげき+40%）'] },
@@ -126,6 +126,7 @@ const TW = [
   { n: 'ロボットこうじょう', cost: 220, tt: 'robot', col: 0x4dd4ac, desc: '🤖 ロボットが かえる（10たいまで）· そらのてきも うつ', b: ['そうこう（HP+40%）', 'ビーム（こうげき+40%）'] },
   { n: 'まほうのとう', cost: 150, tt: 'mage', r: 2.4, d: 9, rt: 1.4, splash: .6, air: 1, col: 0xb197fc, desc: '🔮 まほうつかいが かえる · じぶんも まほうをうつ', b: ['けんじゃ（HP+40%）', 'だいまほう（こうげき+40%）'] },
   { n: 'うちゅうせんきち', cost: 200, r: 3.6, d: 8, rt: .5, air: 1, ship: 1, col: 0x66d9e8, desc: '🚀 うちゅうせんが とびたって レーザー · そらのてきに 2ばい', b: ['せんたい（4き）', 'ぼかん（ビーム）'] },
+  { n: 'まほうのみせ', cost: 150, mshop: 1, col: 0xf783ac, desc: '🪄 まほうを かったり つよくしたり できる（1つだけ）· Lvで まほうが やすくなる', b: ['やすうり（-40%）', 'まりょくの いずみ（-30% · Waveごとに 🪙+80）'] },
 ];
 // v102 soldiers you buy with coins (🚩 flags, prep phase only). cost, hp, attack, reach, cooldown, speed; air = can hit flyers; arm = damage taken ×; spl = splash
 const TT = { knight: { n: 'ナイト', e: '🛡️', c: 30, hp: 180, d: 12, rng: .55, cd: .8, sp: 2.4, tw: 10 }, archer: { n: 'アーチャー', e: '🏹', c: 35, hp: 90, d: 10, rng: 2.6, cd: .9, sp: 2.3, air: 1, tw: 11 },
@@ -169,7 +170,10 @@ let diffKey = localStorage.getItem('ctd5-diff') || 'n';
 const D = () => DIFF[(S && S.diff) || diffKey] || DIFF.n;
 const hpMul = w => HPK * D().hp * ((STAGES[STAGE] || {}).hp || 1) * (1 + .12 * (w - 1) + QK * (w - 1) * (w - 1)) * (1 + .08 * Math.max(0, w - 6));
 let INFL = .04;
-const twCost = t => Math.round(TW[t].cost * (1 + INFL * ((S && S.towers && S.towers.length) || 0)));
+const twCost = (t, p = me) => Math.round(TW[t].cost * (1 + INFL * ((S && S.towers && S.towers.length) || 0)) * (TW[t].gold ? 1 + .5 * ((S && S.towers) || []).filter(o => o.t === t && o.own === p).length : 1)); // v106: every extra 🏦 bank of yours costs +50%
+const BANKP = [0, 90, 180, 300, 450], bankPay = L => Math.round(BANKP[L] * (1 + .05 * ((S && S.wave) || 0))); // v106 bank income per wave (grows with the wave)
+const castlePay = w => 150 + 20 * w; // 🏰 base income every wave, so nobody gets stuck without a bank
+const bossPay = (E, w) => E.boss === 2 ? 600 + 40 * w : 250 + 20 * w; // bosses still drop a big purse
 const upCost = tw => Math.round(TW[tw.t].cost * .75 * tw.lv);
 const xpNeed = lv => Math.round(20 * Math.pow(lv, 1.2));
 const PORTN = w => w < 4 ? 1 : w < 8 ? 2 : w < 13 ? 3 : w < 19 ? 4 : w < 26 ? 5 : 6;
@@ -252,7 +256,7 @@ function stats(tw) {
   const B = TW[tw.t], L = tw.lv, m = Math.pow(1.5, L - 1);
   const s = { r: (B.r || 0) + .2 * (L - 1), d: (B.d || 0) * m, rt: B.rt || 1, air: B.air, arrow: B.arrow, splash: B.splash || 0, strong: B.strong, multi: 1, pierce: 0, aoe: 0,
     slow: B.slow ? Math.min(.6, B.slow + .05 * (L - 1)) : 0, sleep: B.sleep ? B.sleep + .25 * (L - 1) : 0, chain: B.chain ? B.chain + (L - 1) : 0,
-    burn: B.burn ? B.burn * m : 0, buff: B.buff ? B.buff + .1 * (L - 1) : 0, gold: B.gold ? B.gold * L : 0, hb: 0 };
+    burn: B.burn ? B.burn * m : 0, buff: B.buff ? B.buff + .1 * (L - 1) : 0, gold: B.gold ? bankPay(L) : 0, hb: 0 };
   if (L === 4) {
     const b = tw.br;
     switch (tw.t) {
@@ -268,6 +272,7 @@ function stats(tw) {
       case 9: if (b) s.d *= 12; else s.aoe = 1; break;
     }
   }
+  if (B.mshop) { s.disc = L < 4 ? [0, 0, .1, .2][L] : tw.br ? .3 : .4; s.mshopG = L === 4 && tw.br ? 80 : 0; } // 🪄 spell discount
   if (B.tt) s.tl = L; // troop tower level → its soldiers' strength (see trStats)
   if (B.ship) { s.ships = L < 4 ? L : tw.br ? 1 : 4; if (L === 4 && tw.br) { s.beam = 1; s.d *= 5; s.rt = 1.3; s.splash = .9; } else if (L === 4) s.rt *= .8; s.multi = s.ships; }
   const o = HEX.get(hk(tw.q, tw.r));
@@ -281,9 +286,9 @@ const wallMax = w => Math.round(WL[w.lv - 1].hp * (1 + .04 * ((S && S.wave) || 0
 
 
 // ---------------- roguelite cards ----------------
-const newMods = () => ({ tdmg: 0, trng: 0, tspd: 0, type: Array(16).fill(0), whp: 0, trap: 0, hdmg: 0, cd: 0, gold: 0, int: 0, crit: 0, air: 0, boss: 0, slow: 0, burn: 0, xp: 0, chain: 0, splash: 0 });
+const newMods = () => ({ tdmg: 0, trng: 0, tspd: 0, type: Array(17).fill(0), whp: 0, trap: 0, hdmg: 0, cd: 0, gold: 0, int: 0, crit: 0, air: 0, boss: 0, slow: 0, burn: 0, xp: 0, chain: 0, splash: 0 });
 const RAR = [{ n: 'ノーマル', c: '#a5b4fc', w: 60 }, { n: 'レア', c: '#5eead4', w: 30 }, { n: 'レジェンド', c: '#fcd34d', w: 10 }];
-const TWE = ['🏹', '💣', '🎯', '🔫', '❄️', '⚡', '🔥', '💰', '🚩', '💤', '🛡️', '🏹', '🪨', '🤖', '🔮', '🚀'];
+const TWE = ['🏹', '💣', '🎯', '🔫', '❄️', '⚡', '🔥', '💰', '🚩', '💤', '🛡️', '🏹', '🪨', '🤖', '🔮', '🚀', '🪄'];
 const CARDS = [
   { id: 'atk', e: '⚔️', n: 'ぶきみがき', r: 0, d: 'タワーのこうげき +15%', f: m => m.tdmg += .15 },
   { id: 'atk2', e: '🗡️', n: 'えいゆうのつるぎ', r: 1, d: 'タワーのこうげき +30%', f: m => m.tdmg += .3 },
@@ -360,7 +365,7 @@ function heroStart(i) {
 }
 function newHero(k, x, y) { return { k, x, y, lv: 1, xp: 0, sl: [{ id: START_SP[k], lv: 1 }], pk: 0, off: null, cds: [0, 0, 0, 0, 0], cd: 0, f: 'down', fl: 0, a: 0, atkT: 0, mvT: 0 }; }
 function freshState(heroKeys) {
-  return { wave: 0, status: 'build', hearts: 20, gold: heroKeys.map(() => role === 'solo' ? 650 : 450), towers: [], walls: [], traps: [], enemies: [], spawn: [], spawnT: 0,
+  return { wave: 0, status: 'build', hearts: 20, gold: heroKeys.map(() => role === 'solo' ? 800 : 600), towers: [], walls: [], traps: [], enemies: [], spawn: [], spawnT: 0,
     heroes: heroKeys.map((k, i) => { const p = heroStart(i); return newHero(k, p.x, p.y); }), shieldT: 0, buffT: 0, ready: [0, 0], speed: 1,
     love: { usedW: -99, p: [-99, -99] }, time: 0, solo: role === 'solo', stage: STAGE, maxw: STAGES[STAGE].waves, mods: newMods(), shop: {}, cards: [], offer: [null, null], picked: [1, 1], zones: [], clones: [], pend: [], wt: 1, diff: diffKey, slowT: 0, np: 1 };
 }
@@ -432,12 +437,13 @@ function startWave() {
   fx({ k: 'portals', n: np, nw: newP ? 1 : 0 });
 }
 function endWave() {
-  const bonus = 20 + S.wave * 3; addGold(bonus);
+  const bonus = castlePay(S.wave); addGold(bonus);
   S.hearts = Math.min(40, S.hearts + 2); // v40: the castle mends a little after every wave (the wave cards used to do this)
   for (const t of S.towers) {
     const s = t.s; let g = s.gold || 0;
-    if (s.bank) g += Math.min(80, Math.floor(S.gold[t.own] * .1));
-    if (s.lucky) g = 10 + rnd(70 + S.wave * 6);
+    if (s.bank) g += Math.min(150 + S.wave * 10, Math.floor(S.gold[t.own] * .1));
+    if (s.lucky) g = Math.round(g * (.5 + Math.random() * 1.7));
+    if (s.mshopG) g += s.mshopG;
     if (g) { S.gold[t.own] += g; fx({ k: 'txt', x: t.x, y: t.y, s: `+${g}🪙`, c: '#ffe066' }); }
     if (s.heal) { S.hearts = Math.min(40, S.hearts + 1); fx({ k: 'txt', x: t.x, y: t.y, s: '+1❤️', c: '#ff8fab' }); }
   }
@@ -456,7 +462,7 @@ function saveGame() {
   if (role === 'guest') return;
   try {
     localStorage.setItem('ctd6-save', JSON.stringify({ stage: S.stage, cards: S.cards, shop: S.shop || {}, diff: S.diff, wave: S.wave, hearts: S.hearts, gold: S.gold, solo: S.solo,
-      towers: S.towers.map(t => [t.t, t.q, t.r, t.lv, t.br, t.own, t.spent]), walls: S.walls.map(w => [w.q, w.r, w.lv, w.own, w.spent, w.g ? 1 : 0]), flags: (S.flags || []).map(f => [f.p, r2(f.x), r2(f.y), (S.troops || []).filter(t => t.fl === f.id).map(t => t.ty + ':' + t.spent).join(',')]), traps: S.traps.map(p => [p.t, p.q, p.r, p.lv, p.own, p.spent]),
+      towers: S.towers.map(t => [t.t, t.q, t.r, t.lv, t.br, t.own, t.spent]), walls: S.walls.map(w => [w.q, w.r, w.lv, w.own, w.spent, w.g ? 1 : 0]), flags: (S.flags || []).map(f => [f.p, r2(f.x), r2(f.y), (S.troops || []).filter(t => t.fl === f.id).map(t => t.ty + ':' + t.spent).join(','), f.m === 'd' ? 1 : 0]), traps: S.traps.map(p => [p.t, p.q, p.r, p.lv, p.own, p.spent]),
       heroes: S.heroes.map(h => [h.k, h.lv, h.xp, h.sl, h.pk || 0]) }));
   } catch (e) {}
 }
@@ -510,7 +516,7 @@ function gainXp(amount, killer) {
     if (h.lv >= MAXLV) return;
     h.xp += amount * (i === killer ? 1.5 : 1);
     while (h.lv < MAXLV && h.xp >= xpNeed(h.lv)) {
-      h.xp -= xpNeed(h.lv); h.lv++; h.pk = (h.pk || 0) + 1; if (!h.off) h.off = rollSpellCards(h);
+      h.xp -= xpNeed(h.lv); h.lv++; // v106: level-ups only make the hero tougher — spells are bought at the 🪄 magic shop
       fx({ k: 'lvup', p: i, lv: h.lv, sp: '🃏' });
     }
   });
@@ -753,12 +759,15 @@ function bossAI(e, E, dt) { // v101: castle-sized bosses — roar / charge (dino
   if (k === 'final' && e.rage) for (const o of enemiesNear(e, 8)) if (o !== e) o.hasteT = 4;
   e.aT = ice ? 9 : 7;
 }
+let TGRID = null, TBYID = null;
+function troopTouch(e) { const cx = Math.floor(e.x), cy = Math.floor(e.y); let best = null, bd = .62; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const a = TGRID.get((cx + i) + ',' + (cy + j)); if (a) for (const t of a) { const d = Math.hypot(t.x - e.x, t.y - e.y); if (d < bd) { bd = d; best = t; } } } return best; }
 function moveEnemy(e, dt) {
   const E = EN[e.ty];
   const m = e.stunT > 0 ? 0 : (1 - e.slowF);
   const sp = E.sp * m * e.spMul * SPD * (E.fly ? FLYK : 1) * Math.sqrt((MAP.N || 16) / 16) * (e.hasteT > 0 ? 1.4 : 1) * (e.chT > 0 ? 3 : 1);
   e.at = 0;
-  if (e.blkT > 0 && !E.fly) { e.blkT -= dt; const t = S.troops && S.troops.find(t => t.id === e.blk && t.hp > 0); if (t && Math.hypot(t.x - e.x, t.y - e.y) < .9) { e.vx = (t.x - e.x) * .01; e.vy = (t.y - e.y) * .01; e.at = 1; if (e.stunT <= 0) t.hp -= edps(e) * .55 * (1 - e.slowF * .5) * ((TT[t.ty] && TT[t.ty].arm) || 1) * dt; return; } }
+  if (!E.fly && !(e.blkT > 0) && TGRID && TGRID.size) { const t = troopTouch(e); if (t) { e.blk = t.id; e.blkT = .3; } } // v106 ⚔️ enemies stop and fight any soldier they bump into
+  if (e.blkT > 0 && !E.fly) { e.blkT -= dt; const t = TBYID && TBYID.get(e.blk); if (t && Math.hypot(t.x - e.x, t.y - e.y) < .9) { e.vx = (t.x - e.x) * .01; e.vy = (t.y - e.y) * .01; e.at = 1; if (e.stunT <= 0) t.hp -= edps(e) * .55 * (1 - e.slowF * .5) * ((TT[t.ty] && TT[t.ty].arm) || 1) * dt; return; } }
   if (e.kvx || e.kvy) {
     const nx = e.x + e.kvx * dt, ny = e.y + e.kvy * dt, hh = hexAt(nx, ny);
     if (E.fly || (hh && PASS[hh.t] && FLOW.has(hh.k) && !(OCC.has(hh.k) && OCC.get(hh.k).k !== 'p'))) { e.x = nx; e.y = ny; } else { e.kvx = e.kvy = 0; }
@@ -838,6 +847,7 @@ function step(dt) {
   S.flowT = (S.flowT || 0) - dt; if (S.flowT <= 0) { S.flowT = .5; computeFlow(); }
   const leaks = [];
   separate();
+  TBYID = new Map(); TGRID = new Map(); for (const t of S.troops || []) { if (t.hp <= 0) continue; TBYID.set(t.id, t); const k = Math.floor(t.x) + ',' + Math.floor(t.y); let a = TGRID.get(k); if (!a) TGRID.set(k, a = []); a.push(t); }
   for (const e of S.enemies) {
     const E = EN[e.ty];
     if (e.petT > 0) e.petT -= dt; e.stunT = Math.max(0, e.stunT - dt); e.slowT = Math.max(0, e.slowT - dt); if (!e.slowT) e.slowF = 0;
@@ -907,7 +917,7 @@ function step(dt) {
   for (const e of S.enemies) {
     const E = EN[e.ty];
     if (e.hp <= 0) {
-      const g = Math.round(E.g * (e.af & 32 ? 3 : 1) * (1 + S.mods.gold)); addGold(g); gainXp(g * .7 * (1 + S.mods.xp), e.last);
+      const xg = Math.round(E.g * (e.af & 32 ? 3 : 1) * (1 + S.mods.gold)), g = E.boss ? Math.round(bossPay(E, S.wave) * (1 + S.mods.gold)) : 0; if (g) addGold(g); gainXp(xg * .7 * (1 + S.mods.xp), e.last); // v106: no coins for kills (banks pay), bosses still drop a purse
       fx({ k: 'pop', x: r2(e.x), y: r2(e.y), ty: e.ty, g, el: e.af & 32, id: e.id });
       if (E.split) for (let k = 0; k < 8; k++) keep.push(detached(E.split, e));
       continue;
@@ -967,11 +977,11 @@ function stepTroops(dt) {
   for (const [fid, arr] of per) { const F = fById.get(fid);
     arr.forEach((t, i) => {
       const T = TT[t.ty], st = ST[t.ty], f = t.hp / t.max; t.max = Math.round(st.hp); t.hp = Math.min(t.max, f * t.max); t.d = st.d; t.rng = T.rng;
-      const a = i * 2.4, rr = i ? .42 * Math.sqrt(i) : 0, Rx = F.x + Math.cos(a) * rr, Ry = F.y + Math.sin(a) * rr * .8, reach = T.rng > 1 ? 3.2 : 2.4;
+      const a = i * 2.4, rr = i ? .42 * Math.sqrt(i) : 0, Rx = F.x + Math.cos(a) * rr, Ry = F.y + Math.sin(a) * rr * .8, atk = wave && F.m !== 'd', reach = atk ? 1e9 : T.rng > 1 ? 3.2 : 2.4; // v106: ⚔️ flags send their soldiers after every enemy on the map during a wave
       t.cd -= dt; t.at = Math.max(0, t.at - dt);
       let e = wave && t.tgt ? eById.get(t.tgt) : null;
       if (e && (e.hp <= 0 || Math.hypot(e.x - F.x, e.y - F.y) > reach + .5 || (EN[e.ty].fly && !T.air))) e = null;
-      if (wave && !e) { let bd = 1e9; for (const o of S.enemies) { if (o.hp <= 0 || (EN[o.ty].fly && !T.air)) continue; const dr = Math.hypot(o.x - F.x, o.y - F.y); if (dr > reach) continue; const d = Math.hypot(o.x - t.x, o.y - t.y) + (eng.get(o.id) || 0) * 1.2; if (d < bd) { bd = d; e = o; } } }
+      if (wave && !e) { let bd = 1e9; for (const o of S.enemies) { if (o.hp <= 0 || (EN[o.ty].fly && !T.air)) continue; if (!atk && Math.hypot(o.x - F.x, o.y - F.y) > reach) continue; const d = Math.hypot(o.x - t.x, o.y - t.y) + (eng.get(o.id) || 0) * (atk ? .6 : 1.2); if (d < bd) { bd = d; e = o; } } }
       t.tgt = e ? e.id : 0;
       if (e) {
         eng.set(e.id, (eng.get(e.id) || 0) + 1);
@@ -983,7 +993,6 @@ function stepTroops(dt) {
             if (T.spl) for (const o of enemiesNear(e, T.spl, 1)) hurt(o, t.d, src); else hurt(e, t.d, src);
             if (T.rng < 1) knock(t, [e], .6); fx({ k: 'tatk', a: [r2(t.x), r2(t.y), r2(e.x), r2(e.y)], m: T.rng > 1 ? 1 : 0, ty: t.ty }); } }
       } else { troopGo(t, F, Rx, Ry, T.sp, dt); t.hp = Math.min(t.max, t.hp + t.max * (wave ? .03 : .5) * dt); }
-      if (wave && T.rng > 1) for (const o of enemiesNear(t, .7)) if (!EN[o.ty].fly && o.stunT <= 0) t.hp -= edps(o) * .3 * dt; // ranged soldiers get hit when enemies walk right into them
     }); }
 }
 function troopAct(p, a) { // 🚩 flags & buying soldiers (host)
@@ -993,10 +1002,11 @@ function troopAct(p, a) { // 🚩 flags & buying soldiers (host)
     if (a.id) { const G = S.flags.find(f => f.id === a.id && f.p === p); if (!G) return; G.x = a.x; G.y = a.y; G.ffv = -1; for (const t of S.troops) if (t.fl === G.id) t.tgt = 0; }
     else { if (S.flags.filter(f => f.p === p).length >= FLAG_CAP) return msg(p, `🚩 はたは ${FLAG_CAP}こまでだよ`); S.flags.push({ id: ++uid, p, x: a.x, y: a.y }); }
     fx({ k: 'rally', x: r2(a.x), y: r2(a.y) }); return; }
+  if (a.a === 'fmode') { const G = S.flags.find(f => f.id === a.id && f.p === p); if (G) G.m = a.m === 'd' ? 'd' : 'a'; return; }
   if (a.a === 'unflag') { const i = S.flags.findIndex(f => f.id === a.id && f.p === p); if (i < 0) return; let g = 0; S.troops = S.troops.filter(t => { if (t.fl !== a.id) return true; g += Math.floor(t.spent * .5); return false; }); S.gold[p] += g; S.flags.splice(i, 1); if (g) msg(p, `+${g}🪙`); return; }
   if (!F) return;
   const T = TT[a.ty]; if (!T) return;
-  if (a.a === 'buy') {
+  if (a.a === 'tbuy') {
     if (S.status === 'wave') return msg(p, '⏳ へいしは じゅんびタイムだけ かえるよ');
     if (!trLv(a.ty)[0]) return msg(p, `🔒 ${TW[T.tw].n}を たてよう`);
     if (mine.length >= TROOP_CAP) return msg(p, `👥 へいしは ${TROOP_CAP}にんまで`);
@@ -1035,6 +1045,10 @@ function stepSums(dt) {
   window.__SUMS = S.sums.map(s => ({ id: s.id, x: s.x, y: s.y, st: s.st, hp: s.hp / s.max, vx: s.vx, vy: s.vy }));
 }
 // ---------------- teamwork: hero hp / revive / repair ----------------
+const SP_LEARN = 220, SP_UP = [0, 0, 260, 420, 650]; // v106 🪄 spell prices (learn / to Lv2..4)
+const spDisc = p => { let d = 0; for (const t of S.towers) if (TW[t.t].mshop && t.own === p) d = Math.max(d, t.s ? t.s.disc || 0 : 0); return d; };
+const hasMShop = p => S.towers.some(t => TW[t.t].mshop && t.own === p);
+const spPrice = (p, c) => { const [k, id] = c.split(':'), h = S.heroes[p], o = h && h.sl.find(x => x.id === id); return Math.round((k === 'n' ? SP_LEARN : SP_UP[(o ? o.lv : 0) + 1] || 9999) * (1 - spDisc(p))); };
 const heroMax = h => 120 + 25 * (Math.min(h.lv, 10) - 1) + 10 * Math.max(0, h.lv - 10);
 function teamStep(dt) {
   const wave = S.status === 'wave';
@@ -1069,7 +1083,8 @@ function handle(p, a) {
     case 'build': {
       const B = TW[a.t]; if (!B || over || !canBuild('t', o)) return;
       if (S.status === 'wave' && enemyOnHex(o)) return msg(p, 'てきがいるところには たてられないよ');
-      const cost = twCost(a.t); if (S.gold[p] < cost) return msg(p, 'コインがたりないよ 🥲');
+      if (TW[a.t].mshop && S.towers.some(o => o.t === a.t && o.own === p)) return msg(p, '🪄 まほうのみせは 1つで じゅうぶん！');
+      const cost = twCost(a.t, p); if (S.gold[p] < cost) return msg(p, 'コインがたりないよ 🥲');
       S.gold[p] -= cost; const tw = { id: ++uid, t: a.t, q: o.q, r: o.r, lv: 1, br: 0, own: p, spent: cost, cd: 0 }; tw.hp = tw.max = towerMax(tw); T.push(tw); relink(); fx({ k: 'build', x: o.x, y: o.y });
       break;
     }
@@ -1115,7 +1130,7 @@ function handle(p, a) {
       for (const arr of [T, S.walls, S.traps]) { const i = arr.findIndex(t => t.id === a.id); if (i < 0) continue; const g = Math.floor(arr[i].spent * .7); S.gold[p] += g; const c = hxy(arr[i].q, arr[i].r); fx({ k: 'txt', x: c.x, y: c.y, s: `+${g}🪙`, c: '#ffe066' }); arr.splice(i, 1); relink(); break; }
       break;
     }
-    case 'flag': case 'unflag': case 'buy': case 'tsell': troopAct(p, a); break;
+    case 'flag': case 'unflag': case 'tbuy': case 'tsell': case 'fmode': troopAct(p, a); break; // v106: was 'buy', which hid the 🏪 shop's own 'buy' case
     case 'gate': {
       if (over || !canBuild('w', o)) return;
       if (S.status === 'wave' && enemyOnHex(o)) return msg(p, 'てきがいるところには たてられないよ');
@@ -1130,6 +1145,9 @@ function handle(p, a) {
       else { const [t, id] = c.split(':'); const o = h.sl.find(x => x.id === id);
         if (t === 'u' && o && o.lv < 4) o.lv++; else if (t === 'n' && !o && h.sl.length < MAXSL) h.sl.push({ id, lv: 1 }); else return; }
       h.pk = Math.max(0, (h.pk || 1) - 1); h.off = h.pk > 0 ? rollSpellCards(h) : null; fx({ k: 'picked', p, c }); saveGame(); break; }
+    case 'spbuy': { const h = S.heroes[p]; if (!h || !hasMShop(p)) return msg(p, '🪄 まず まほうのみせを たてよう'); const [k, id] = String(a.c).split(':'); if (!SPL[id]) return;
+      const o = h.sl.find(x => x.id === id), c = spPrice(p, a.c); if (k === 'u' ? !(o && o.lv < 4) : (o || h.sl.length >= MAXSL)) return; if (S.gold[p] < c) return msg(p, 'コインがたりないよ 🥲');
+      S.gold[p] -= c; if (k === 'u') o.lv++; else h.sl.push({ id, lv: 1 }); fx({ k: 'picked', p, c: a.c }); saveGame(); break; }
     case 'card': { if (S.picked[p] || !S.offer[p] || !S.offer[p].includes(a.id)) return; S.picked[p] = 1; S.cards.push(a.id); applyCard(a.id, p); relink(); repairAll(); fx({ k: 'card', p, id: a.id }); saveGame(); break; }
     case 'ready': if (S.status !== 'build') return; if (!S.picked[p]) return msg(p, 'カードをえらんでね 🃏'); S.ready[p] = 1; if (S.solo || (S.ready[0] && S.ready[1])) startWave(); else msg(1 - p, '✅ あいてはじゅんびOK'); break;
     case 'buy': { const it = SHOPK[a.id]; if (!it) return; S.shop = S.shop || {}; const lv = S.shop[a.id] || 0; if (lv >= it.max) return; const c = shopCost(it, lv); if (S.gold[p] < c) return msg(p, 'コインが たりないよ'); S.gold[p] -= c; S.shop[a.id] = lv + 1; if (it.now) it.now(); rebuildMods(); relink(); repairAll(); fx({ k: 'buy', p, id: a.id }); saveGame(); break; }
@@ -1150,7 +1168,7 @@ function snapshot() {
     he: S.heroes.map(h => [h.k, r2(h.x), r2(h.y), h.lv, Math.floor(h.xp), h.f, h.fl, h.a, r2(h.atkT), h.cds.map(c => Math.ceil(c)), Math.ceil(h.hp ?? 999), h.dn ? 1 : 0, r2(h.rv || 0), (h.sl || []).map(o => o.id + o.lv).join(','), h.pk || 0, h.off ? h.off.join(',') : '']),
     cl: S.clones.map(c => [c.k, r2(c.x), r2(c.y), c.f, c.fl, r2(c.atkT)]),
     tw: S.towers.map(t => [t.id, t.t, t.q, t.r, t.lv, t.br, t.own, t.spent, Math.ceil(t.hp), t.max, t.rx === undefined ? null : r2(t.rx), t.rx === undefined ? null : r2(t.ry)]),
-    tr: (S.troops || []).map(t => [t.id, t.ty, r2(t.x), r2(t.y), Math.ceil(t.hp), t.max, t.at > 0 ? 1 : 0, r2(t.vx), r2(t.vy), t.p, t.fl]), fl: (S.flags || []).map(f => [f.id, f.p, r2(f.x), r2(f.y)]),
+    tr: (S.troops || []).map(t => [t.id, t.ty, r2(t.x), r2(t.y), Math.ceil(t.hp), t.max, t.at > 0 ? 1 : 0, r2(t.vx), r2(t.vy), t.p, t.fl]), fl: (S.flags || []).map(f => [f.id, f.p, r2(f.x), r2(f.y), f.m === 'd' ? 1 : 0]),
     wl2: S.walls.map(w => [w.id, w.q, w.r, w.lv, w.own, w.spent, Math.ceil(w.hp), w.max, w.g ? 1 : 0]),
     tp: S.traps.map(p => [p.id, p.t, p.q, p.r, p.lv, p.own, p.spent]),
     en: S.enemies.map(e => [e.id, e.ty, EN[e.ty].horde ? r1(e.x) : r2(e.x), EN[e.ty].horde ? r1(e.y) : r2(e.y), Math.ceil(e.hp), e.max, e.ph, (e.stunT > 0 ? 1 : 0) | (e.slowT > 0 ? 2 : 0) | (e.burnT > 0 ? 4 : 0) | (e.sh > 0 ? 8 : 0) | (e.af & 112) | (e.at ? 128 : 0) | (e.liftT > 0 ? 256 : 0) | (e.petT > 0 ? 512 : 0), r2(e.vx * sm), r2(e.vy * sm)]),
@@ -1166,7 +1184,7 @@ function onSnapshot(m) {
     heroes: m.he.map(([k, x, y, lv, xp, f, fl, a, atkT, cds, hp, dn, rv, sl, pk, off], i) => { const o = prevHeroes && prevHeroes[i]; return { k, x, y, lv, xp, f, fl, a, atkT, cds, hp, dn, rv, sl: sl ? sl.split(',').map(t => ({ id: t.slice(0, 2), lv: +t.slice(2) })) : [], pk: pk || 0, off: off ? off.split(',') : null, vx: o ? o.vx ?? x : x, vy: o ? o.vy ?? y : y }; }),
     clones: m.cl.map(([k, x, y, f, fl, atkT]) => ({ k, x, y, f, fl, atkT })), enemies: en, zones: m.zn.map(([x, y, r, c]) => ({ x, y, r, c })),
     towers: m.tw.map(([id, t, q, r, lv, br, own, spent, hp, max, rx, ry]) => { const c = hxy(q, r); return { id, t, q, r, x: c.x, y: c.y, lv, br, own, spent, hp, max, rx: rx ?? undefined, ry: ry ?? undefined }; }),
-    troops: (m.tr || []).map(([id, ty, x, y, hp, max, at, vx, vy, p, fl]) => ({ id, ty, x, y, hp, max, at, vx, vy, p, fl })), flags: (m.fl || []).map(([id, p, x, y]) => ({ id, p, x, y })),
+    troops: (m.tr || []).map(([id, ty, x, y, hp, max, at, vx, vy, p, fl]) => ({ id, ty, x, y, hp, max, at, vx, vy, p, fl })), flags: (m.fl || []).map(([id, p, x, y, d]) => ({ id, p, x, y, m: d ? 'd' : 'a' })),
     walls: m.wl2.map(([id, q, r, lv, own, spent, hp, max, g]) => { const c = hxy(q, r); return { id, q, r, x: c.x, y: c.y, lv, own, spent, hp, max, g }; }), mts: (m.mt || []).map(([id, x, y, cells]) => ({ id, x, y, cells, hp: 1, max: 1 })),
     traps: m.tp.map(([id, t, q, r, lv, own, spent]) => { const c = hxy(q, r); return { id, t, q, r, x: c.x, y: c.y, lv, own, spent }; }) };
   rebuildOcc(); const sig = S.walls.map(w => w.id + ':' + (w.hp / w.max * 4 | 0)).join() + '|' + S.mts.map(m => m.id).join() + '|' + S.towers.map(t => t.id + ':' + (t.hp / t.max * 4 | 0)).join(); if (sig !== guestSig) { guestSig = sig; computeFlow(); }
@@ -1253,7 +1271,7 @@ async function beginGame(cont) {
     const own = o => Math.min(o, keys.length - 1);
     S.towers = sv.towers.map(([t, q, r, lv, br, o, spent]) => ({ id: ++uid, t, q, r, lv, br, own: own(o), spent, cd: 0 }));
     S.walls = (sv.walls || []).map(([q, r, lv, o, spent, g]) => ({ id: ++uid, q, r, lv, own: own(o), spent, g: g ? 1 : 0 }));
-    S.flags = []; S.troops = []; for (const [p, x, y, ls] of sv.flags || []) { const F = { id: ++uid, p: own(p), x, y }; S.flags.push(F); for (const it of (ls ? ls.split(',') : [])) { const [ty, spent] = it.split(':'); if (TT[ty]) S.troops.push({ id: ++uid, ty, p: F.p, fl: F.id, spent: +spent, x, y, hp: 1, max: 1, d: 0, rng: TT[ty].rng, cd: 0, vx: 0, vy: 0, at: 0, tgt: 0 }); } }
+    S.flags = []; S.troops = []; for (const [p, x, y, ls, d] of sv.flags || []) { const F = { id: ++uid, p: own(p), x, y, m: d ? 'd' : 'a' }; S.flags.push(F); for (const it of (ls ? ls.split(',') : [])) { const [ty, spent] = it.split(':'); if (TT[ty]) S.troops.push({ id: ++uid, ty, p: F.p, fl: F.id, spent: +spent, x, y, hp: 1, max: 1, d: 0, rng: TT[ty].rng, cd: 0, vx: 0, vy: 0, at: 0, tgt: 0 }); } }
     S.traps = (sv.traps || []).map(([t, q, r, lv, o, spent]) => { const c = hxy(q, r); return { id: ++uid, t, q, r, x: c.x, y: c.y, lv, own: own(o), spent, cd: 0 }; });
     S.heroes.forEach((h, i) => { const o = sv.heroes[i]; if (o) { h.lv = Math.min(MAXLV, o[1]); h.xp = o[2]; if (Array.isArray(o[3]) && o[3].length) h.sl = o[3].filter(x => SPL[x.id]).slice(0, MAXSL); h.pk = o[4] || 0; if (h.pk) h.off = rollSpellCards(h); } });
     S.np = PORTN(S.wave);
@@ -1281,7 +1299,7 @@ let toastT = 0;
 function toast(s, ms = 1800) { const t = $('toast'); t.textContent = s; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
 function closeSheet() { $('sheet').classList.add('hide'); sel = null; scene && scene.select(null); }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const TIR = { 11: 0, 12: 10, 13: 3, 14: 9, 15: 5 }; // v102 new towers borrow an icon row until they get their own art
+const TIR = { 11: 0, 12: 10, 13: 3, 14: 9, 15: 5, 16: 9 }; // v102 new towers borrow an icon row until they get their own art
 function towerIcon(t, look, w) {
   const fw = 120, fh = 180, k = w / fw, H = fh * k; if (t > 10) t = TIR[t] ?? 10;
   return `background-image:url(towers3d.webp${V});background-size:${5 * w}px ${11 * H}px;background-position:${-look * w}px ${-(t * H) - H * .12}px;height:${H * .8}px`;
@@ -1300,7 +1318,7 @@ function openBuild(o) {
   if (!canBuild(buildTab, o)) buildTab = canBuild('w', o) ? 'w' : 't';
   let h = sheetHead('たてる', g) + `<div class="tabs">${tabs.map(([k, ic, n]) => `<button data-tab="${k}" class="${k === buildTab ? 'on' : ''} ${canBuild(k, o) ? '' : 'no'}">${gi(ic)}${n}</button>`).join('')}</div>`;
   if (buildTab === 't') {
-    h += `<div class="grid5">` + TW.map((B, i) => `<button class="tcard ${g < twCost(i) ? 'no' : ''}" data-t="${i}"><div class="ti" style="${towerIcon(i, 0, 60)}"></div><span>${esc(B.n)}</span>${coin(twCost(i))}</button>`).join('') + `</div>`;
+    h += `<div class="grid5">` + TW.map((B, i) => `<button class="tcard ${g < twCost(i) || (B.mshop && hasMShop(me)) ? 'no' : ''}" data-t="${i}"><div class="ti" style="${towerIcon(i, 0, 60)}"></div><span>${esc(B.n)}</span>${coin(twCost(i))}</button>`).join('') + `</div>`;
     h += `<div class="desc" id="tdesc">${o.h ? `⛰️ たかいところ：しゃてい +${(.5 * o.h).toFixed(1)}` : 'タワーをえらんでね'}</div>`;
   } else if (buildTab === 'w') {
     const c = Math.round(WL[0].cost * WCOST);
@@ -1336,8 +1354,10 @@ function openTower(tw) {
   else if (tw.lv === 3) h += `<div class="desc">⭐ Lv4 のすがたをえらんでね（🪙${upCost(tw)}）</div><div class="brs">${B.b.map((b, i) => `<button data-br="${i}" ${g < upCost(tw) ? 'disabled' : ''}><div class="ti" style="${towerIcon(tw.t, 3 + i, 48)}"></div>${esc(b)}</button>`).join('')}</div><div class="row">${sell}</div>`;
   else h += `<div class="desc">👑 さいだいレベル！</div><div class="row">${sell}</div>`;
   if (B.tt) { const T = TT[B.tt]; h += `<div class="desc">${T.e} ${T.n} Lv${trLv(B.tt)[0]} · ❤️${Math.round(trStats(B.tt).hp)} · ⚔️${Math.round(trStats(B.tt).d)}</div><div class="row"><button class="gold" data-army>🚩 へいしを かう</button></div>`; }
+  if (B.mshop) h += `<div class="desc">🪄 まほう -${Math.round((s.disc || 0) * 100)}%</div><div class="row"><button class="gold" data-magic>🪄 まほうを かう</button></div>`;
   const sh = $('sheet'); sh.innerHTML = h; sh.classList.remove('hide');
   const ab = sh.querySelector('[data-army]'); if (ab) ab.onclick = () => openArmy();
+  const mg = sh.querySelector('[data-magic]'); if (mg) mg.onclick = () => openMagic();
   const up = sh.querySelector('[data-up]'); if (up) up.onclick = () => { act({ a: 'up', id: tw.id }); closeSheet(); };
   const ua = sh.querySelector('[data-upall]'); if (ua) ua.onclick = () => { act({ a: 'upall', t: tw.t }); closeSheet(); };
   sh.querySelectorAll('[data-br]').forEach(b => b.onclick = () => { act({ a: 'up', id: tw.id, br: +b.dataset.br }); closeSheet(); });
@@ -1387,6 +1407,8 @@ function openArmy() { // v102 🚩 soldiers: up to 5 flags, any mix per flag, bo
   else {
     h += `<div class="army">` + TTK.map(ty => { const T = TT[ty], L = trLv(ty)[0], n = tr.filter(t => t.fl === flagSel && t.ty === ty).length, tot = tr.filter(t => t.ty === ty).length, full = tr.length >= TROOP_CAP || (T.max && tot >= T.max);
       return `<div class="arow ${L ? '' : 'lock'}"><span class="ae">${T.e}</span><span class="an">${T.n}<small>${L ? `Lv${L} · 🪙${T.c}${T.max ? ` · ${tot}/${T.max}` : ''}` : `🔒 ${TW[T.tw].n}を たてよう`}</small></span><button data-sell1="${ty}" ${n ? '' : 'disabled'}>−</button><b>${n}</b><button class="gold" data-buy="${ty}" ${!L || wave || full || g < T.c ? 'disabled' : ''}>＋</button></div>`; }).join('') + `</div>`;
+    const FM = my.find(f => f.id === flagSel), dm = FM && FM.m === 'd';
+    h += `<div class="mode"><button data-fm="a" class="${dm ? '' : 'on'}">⚔️ せめる<small>Waveで てきを おいかける</small></button><button data-fm="d" class="${dm ? 'on' : ''}">🛡️ まもる<small>はたの まわりで まつ</small></button></div>`;
     h += `<div class="row"><button data-fmove>📍 はたを うごかす</button><button data-fdel>✖ はたを けす</button></div><div class="desc">${wave ? '⏳ へいしは じゅんびタイムだけ かえるよ' : '−で うると はんがく もどるよ · いきのこった へいしは つぎのWaveで ぜんかいふく'}</div>`;
   }
   const sh = $('sheet'); sh.innerHTML = h; sh.classList.remove('hide');
@@ -1395,10 +1417,32 @@ function openArmy() { // v102 🚩 soldiers: up to 5 flags, any mix per flag, bo
   const nw = sh.querySelector('[data-fnew]'); if (nw) nw.onclick = () => { closeSheet(); flagMode = 'new'; toast('🚩 はたを おくばしょを タップしてね'); };
   const mv = sh.querySelector('[data-fmove]'); if (mv) mv.onclick = () => { closeSheet(); flagMode = flagSel; toast('📍 あたらしい ばしょを タップしてね'); };
   const dl = sh.querySelector('[data-fdel]'); if (dl) dl.onclick = () => { act({ a: 'unflag', id: flagSel }); again(); };
-  sh.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { act({ a: 'buy', fl: flagSel, ty: b.dataset.buy }); again(); });
+  sh.querySelectorAll('[data-fm]').forEach(b => b.onclick = () => { act({ a: 'fmode', id: flagSel, m: b.dataset.fm }); again(); });
+  sh.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { act({ a: 'tbuy', fl: flagSel, ty: b.dataset.buy }); again(); });
   sh.querySelectorAll('[data-sell1]').forEach(b => b.onclick = () => { act({ a: 'tsell', fl: flagSel, ty: b.dataset.sell1 }); again(); });
 }
 $('bArmy') && ($('bArmy').onclick = () => openArmy());
+function openMagic() { // v106 🪄 buy / level up spells with coins (needs your own magic shop)
+  if (!S) return; if (buildMode) setBuildMode(false);
+  const h = S.heroes[me], g = Math.floor(S.gold[me]), sh = $('sheet'); if (!h) return;
+  let html = sheetHead('🪄 まほうのみせ', g);
+  if (!hasMShop(me)) {
+    html += `<div class="desc" style="font-size:15px">🔒 まだ <b>まほうのみせ</b> が ないよ<br>🏗 から たてると まほうが かえるよ！</div><div class="row"><button class="gold" data-gobuild>🏗 たてにいく（🪙${twCost(16)}）</button></div>`;
+    sh.innerHTML = html; sh.classList.remove('hide');
+    sh.querySelector('[data-gobuild]').onclick = () => { closeSheet(); setBuildMode(true); toast('🪄 たてたい ばしょを タップ →「まほうのみせ」', 2600); };
+    return;
+  }
+  const el = HEROES[h.k].el, d = spDisc(me), card = (c, own) => { const I = cardInfo(c, h), A = I.A, e2 = spEl(I.id), pr = spPrice(me, c), mx = own && own.lv >= 4;
+    return `<button class="mgc${mx ? ' mx' : ''}${!mx && g < pr ? ' poor' : ''}" data-sp="${mx ? '' : c}" style="--rc:${A.u ? '#ffd36b' : hx6(ELC[e2])}"><span class="ce">${spIcon(A.h + A.s, A.col, A.e, A.u)}</span><b>${esc(A.n)}</b><small>${esc(spDesc(A))}</small>`
+      + (own ? `<i class="pips">${'●'.repeat(own.lv)}${'○'.repeat(4 - own.lv)}</i>` : e2 === el ? `<i class="rec">おすすめ</i>` : '') + `<em>${mx ? 'MAX' : (own ? '⬆️ ' : '✨ ') + coin(pr)}</em></button>`; };
+  html += `<div class="mgh">📖 もっている まほう（${h.sl.length}/${MAXSL}）${d ? ` <span class="disc">-${Math.round(d * 100)}%</span>` : ''}</div><div class="mgg">${h.sl.map(o => card('u:' + o.id, o)).join('')}</div>`;
+  if (h.sl.length < MAXSL) { const have = new Set(h.sl.map(o => o.id)), ids = SPIDS.filter(id => !have.has(id)).sort((a, b) => (spEl(b) === el) - (spEl(a) === el));
+    html += `<div class="mgh">✨ あたらしい まほう</div><div class="mgg">${ids.map(id => card('n:' + id)).join('')}</div>`; }
+  else html += `<div class="desc">まほうは ${MAXSL}こ まで · レベルを あげよう！</div>`;
+  sh.innerHTML = html; sh.classList.remove('hide');
+  sh.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { const c = b.dataset.sp; if (!c) return; if (Math.floor(S.gold[me]) < spPrice(me, c)) return toast('コインが たりないよ 🥲'); act({ a: 'spbuy', c }); Snd.play('up'); setTimeout(() => { if (!$('sheet').classList.contains('hide')) openMagic(); }, role === 'guest' ? 300 : 60); });
+}
+$('bMagic') && ($('bMagic').onclick = () => openMagic());
 function setBuildMode(on) { buildMode = on; const b = $('bBuild'); if (b) b.classList.toggle('on', on); if (!on) closeSheet(); if (scene) scene.bmSig = null; toast(on ? '🔨 たてるモード：じめんを タップしてね' : '🔨 たてるモード おわり', 1200); }
 $('bBuild') && ($('bBuild').onclick = () => setBuildMode(!buildMode));
 function onMapTap(X, Y) {
@@ -2203,7 +2247,7 @@ class Main extends Phaser.Scene {
       case 'trapboom': { const [X, Y] = P(f.x, f.y); if (window.W3D && W3D.vfx) W3D.vfx('shock', { x: f.x, y: f.y, col: 0xff8a30, r: 1.2 }); if (window.W3D) W3D.flash(f.x, f.y, 0xff8a30, 7, 500); this.efx('t_boom', X, Y - 10, 120); this.shock(X, Y, 1.25, 0xff922b); this.burst(X, Y, 'fx_smoke_04', 0x9a8f80, 8, 80, 700, .4); Snd.play('boom'); break; }
       case 'lvup': { if (window.W3D && W3D.vfx && S.heroes[f.p]) W3D.vfx('aura', { x: S.heroes[f.p].x, y: S.heroes[f.p].y, col: 0xffd43b }); if (f.p === me && S.status === 'wave') toast('🃏 Lv' + f.lv + '！ かおアイコンを タップして まほうを えらぼう', 2200);
         const v = this.heroSpr[f.p]; if (v) this.efx('lvup', v.c.x, v.c.y - 40, 150); if (v) { this.rune(v.c.x, v.c.y, 1.4, 0xffd43b, 1200, 'fx_magic_04'); this.burst(v.c.x, v.c.y - 30, 'fx_star_04', 0xffe066, 24, 180, 700, .25); this.floatText(v.c.x, v.c.y - 70, `LEVEL ${f.lv}!`, '#ffe066', 16); }
-        if (f.p === me) { Snd.play('up'); toast(f.sp ? `🎉 Lv${f.lv}！あたらしいまほう：${f.sp}` : `🎉 Lv${f.lv} にあがった！`, 2600); }
+        if (f.p === me) { Snd.play('up'); toast(`🎉 Lv${f.lv}！ ❤️ HP アップ`, 2400); }
         break;
       }
       case 'hurt': { const now = this.time.now; if (now - lastHurt > 250) { lastHurt = now; this.cameras.main.shake(160, .008); Snd.play('hurt'); } if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) {} const c = this.castle(); this.burst(c.x, c.y - 40, 'fx_spark_01', 0xff6b6b, 8, 100); $('hHeart').classList.remove('hit'); void $('hHeart').offsetWidth; $('hHeart').classList.add('hit'); break; }
@@ -2394,7 +2438,7 @@ if (DEV) {
       + `<div class="dr"><button class="cast" data-c="1">✨ ${spAt(dsp, dlv).n} ${dlv === 4 ? 'MAX' : 'Lv' + dlv}</button></div>`
       + `<div class="dr"><button data-z="1">🧟+20</button><button data-k="1">🧹</button><button data-w="1">▶Wave</button>${[.25, .5, 1].map(v => `<button data-v="${v}" class="${(window.__vfxTS || 1) === v ? 'on' : ''}">${v}x</button>`).join('')}<button data-zo="1.25">🔍+</button><button data-zo=".8">🔍−</button></div>`
       + `<div style="color:#ff8fa3;font-size:12px;padding:6px 4px 0;border-top:1px solid #ff4d6d66;margin-top:4px">🏰 タワー・へいし テスト</div>` // v104 dev tools for the soldier / gate / spaceship update
-      + `<div class="dr">${[10, 11, 12, 13, 14, 15].map(t => `<button data-tt="${t}" class="${t === dtw ? 'on' : ''}">${TWE[t]}</button>`).join('')}</div>`
+      + `<div class="dr">${[10, 11, 12, 13, 14, 15, 16].map(t => `<button data-tt="${t}" class="${t === dtw ? 'on' : ''}">${TWE[t]}</button>`).join('')}</div>`
       + `<div class="dr">${[1, 2, 3, 4].map(l => `<button data-tl="${l}" class="${l === dtl ? 'on' : ''}">${l === 4 ? 'MAX' : 'Lv' + l}</button>`).join('')}</div>`
       + `<div class="dr"><button class="cast" data-tp="1">🏗 ${TW[dtw].n} ${dtl === 4 ? 'MAX' : 'Lv' + dtl}</button></div>`
       + `<div class="dr"><button data-tall="1">🏰 ぜんぶ たてる</button><button data-g5="1">💰+5000</button><button data-prep="1">⏹ じゅんびへ</button></div>`
@@ -2406,7 +2450,7 @@ if (DEV) {
   const devPrep = () => { if (S.status !== 'wave') return; S.enemies = []; S.spawn = []; endWave(); };
   const devArmy = only => { const h = S.heroes[me]; S.gold[me] += 9999; const was = S.status; S.status = 'build';
     let F = (S.flags || []).filter(f => f.p === me).slice(-1)[0]; if (!F || only === 1) { const o = devHex('t', null, 2.4, 0) || hexAt(h.x + 2, h.y); troopAct(me, { a: 'flag', x: r2(o.x), y: r2(o.y) }); F = S.flags.filter(f => f.p === me).slice(-1)[0]; }
-    for (const ty of only === 1 ? TTK : [only]) { if (!trLv(ty)[0]) devTower(TT[ty].tw, 1); for (let i = 0; i < (only === 1 ? 4 : 3); i++) troopAct(me, { a: 'buy', fl: F.id, ty }); }
+    for (const ty of only === 1 ? TTK : [only]) { if (!trLv(ty)[0]) devTower(TT[ty].tw, 1); for (let i = 0; i < (only === 1 ? 4 : 3); i++) troopAct(me, { a: 'tbuy', fl: F.id, ty }); }
     S.status = was; };
   const devGate = () => { const h = S.heroes[me]; const c = devHex('w', null, 0, -2.6); if (!c) return toast('ばしょが ないよ'); S.gold[me] += 999; handle(me, { a: 'gate', q: c.q, r: c.r }); for (const n of c.nb) if (Math.abs(n.y - c.y) < .2 && canBuild('w', n)) handle(me, { a: 'wall', q: n.q, r: n.r }); };
   const spawnDummies = () => { const h = S && S.heroes[me]; if (!h) return; for (let i = 0; i < 20; i++) { const e = spawnEnemy(i % 3 ? 'zq_basic' : 'sk_minion', { x: h.x + 2.6 + Math.random() * 2, y: h.y - 1.2 + Math.random() * 2.4, noSpread: 1 }, Math.max(1, S.wave), true); e.spMul = 0; e.hp = e.max = e.max * 3; } };
@@ -2418,7 +2462,7 @@ if (DEV) {
     if (d.z) spawnDummies(); if (d.k) { S.enemies = []; S.spawn = []; }
     if (d.w && S.status === 'build') act({ a: 'ready' });
     if (d.tt) dtw = +d.tt; if (d.tl) dtl = +d.tl;
-    if (d.tp) devTower(dtw, dtl); if (d.tall) { const u = new Set(); for (const t of [10, 11, 12, 13, 14, 15]) devTower(t, dtl, u); }
+    if (d.tp) devTower(dtw, dtl); if (d.tall) { const u = new Set(); for (const t of [10, 11, 12, 13, 14, 15, 16]) devTower(t, dtl, u); }
     if (d.g5) S.gold[me] += 5000; if (d.prep) devPrep();
     if (d.arm) devArmy(d.arm === '1' ? 1 : d.arm); if (d.gate) devGate(); if (d.tclr) { S.troops = []; S.flags = []; }
     if (d.fly || d.walk) { const h = S.heroes[me]; for (let i = 0; i < (d.fly ? 10 : 15); i++) { const e = spawnEnemy(d.fly ? 'bee' : (i % 3 ? 'zq_basic' : 'sk_minion'), { x: h.x + 4 + Math.random() * 2.5, y: h.y - 1.5 + Math.random() * 3, noSpread: 1 }, Math.max(1, S.wave), true); if (d.fly) e.spMul = 0; } if (S.status === 'build') toast('Wave ちゅうだけ うごくよ ▶Wave'); }
